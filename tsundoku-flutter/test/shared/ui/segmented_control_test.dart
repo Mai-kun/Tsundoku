@@ -3,16 +3,36 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 
 void main() {
-  testWidgets('pending methods expose disabled segments without activation', (tester) async {
-    await tester.pumpWidget(MaterialApp(home:Scaffold(body:TsundokuSegmentedControl<String>(
-      value:'a', enabled:false,
-      options:const [SegmentedOption(value:'a',label:'One'),SegmentedOption(value:'b',label:'Two')],
-      onChanged:(_)=>fail('disabled option changed'),
-    ))));
-    await tester.tap(find.text('Two'),warnIfMissed:false);
-    expect(tester.getSemantics(find.text('Two')),isSemantics(isEnabled:false,hasTapAction:false,
-      label:'Two',isButton:true,hasEnabledState:true,hasSelectedState:true,
-    ));
+  testWidgets('pending methods expose disabled segments without activation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TsundokuSegmentedControl<String>(
+            value: 'a',
+            enabled: false,
+            options: const [
+              SegmentedOption(value: 'a', label: 'One'),
+              SegmentedOption(value: 'b', label: 'Two'),
+            ],
+            onChanged: (_) => fail('disabled option changed'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Two'), warnIfMissed: false);
+    expect(
+      tester.getSemantics(find.text('Two')),
+      isSemantics(
+        isEnabled: false,
+        hasTapAction: false,
+        label: 'Two',
+        isButton: true,
+        hasEnabledState: true,
+        hasSelectedState: true,
+      ),
+    );
   });
 
   testWidgets('instant selection moves the visible highlight in one frame', (

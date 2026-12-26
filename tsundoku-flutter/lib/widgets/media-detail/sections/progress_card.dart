@@ -265,7 +265,9 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                       else
                         _ProgressCounter(
                           value: widget.value,
-                          maximum: widget.total > 0 ? formatNumber(widget.total, locale) : null,
+                          maximum: widget.total > 0
+                              ? formatNumber(widget.total, locale)
+                              : null,
                           text:
                               widget.counterText ??
                               formatNumber(widget.value, locale),
@@ -691,21 +693,29 @@ class _ProgressCounterState extends State<_ProgressCounter> {
         onPressed: widget.onTap,
         // The action group must not move as a known count crosses 9 or 99.
         child: Stack(
-          alignment:Alignment.center,
-          children:[
-          if(widget.maximum case final sample?)
-            ExcludeSemantics(child:Opacity(opacity:0,child:Text.rich(TextSpan(text:sample),style:count.style))),
-          _animateProgress(context)
-            ? TweenAnimationBuilder<double>(
-                key: ValueKey(widget.value),
-                tween: Tween(begin: _hasValueChanged ? 1.06 : 1.0, end: 1.0),
-                duration: Workspace.settle,
-                curve: Workspace.curve,
-                builder: (context, scale, child) =>
-                    Transform.scale(scale: scale, child: child),
-                child: count,
-              )
-            : count,
+          alignment: Alignment.center,
+          children: [
+            if (widget.maximum case final sample?)
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: 0,
+                  child: Text.rich(TextSpan(text: sample), style: count.style),
+                ),
+              ),
+            _animateProgress(context)
+                ? TweenAnimationBuilder<double>(
+                    key: ValueKey(widget.value),
+                    tween: Tween(
+                      begin: _hasValueChanged ? 1.06 : 1.0,
+                      end: 1.0,
+                    ),
+                    duration: Workspace.settle,
+                    curve: Workspace.curve,
+                    builder: (context, scale, child) =>
+                        Transform.scale(scale: scale, child: child),
+                    child: count,
+                  )
+                : count,
           ],
         ),
       ),

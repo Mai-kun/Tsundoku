@@ -101,7 +101,9 @@ class HoverPrefetchScheduler {
   /// The cancellation belongs to this request. A previous card can leave
   /// after the next one has already scheduled its own hover.
   void Function()? schedule(String id, void Function(String id) prefetch) {
-    if (_sinceScroll.isRunning && _sinceScroll.elapsed < hoverIntent) return null;
+    if (_sinceScroll.isRunning && _sinceScroll.elapsed < hoverIntent) {
+      return null;
+    }
     _hoverTimer?.cancel();
     _hoverTimer = Timer(hoverIntent, () {
       prefetch(id);

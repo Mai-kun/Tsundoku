@@ -509,11 +509,14 @@ void main() {
         overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
         child: MaterialApp(
           theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          builder:(context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.3)),
             child: child!,
           ),
-          home: const Scaffold(body: SearchTab(section: SearchTabSection.order)),
+          home: const Scaffold(
+            body: SearchTab(section: SearchTabSection.order),
+          ),
         ),
       ),
     );
@@ -522,10 +525,10 @@ void main() {
     final row = find.byKey(const ValueKey('prio-anime-shikimori'));
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
-    final title = find.descendant(of: row, matching:find.text(name));
+    final title = find.descendant(of: row, matching: find.text(name));
     expect(title, findsOneWidget);
-    final hint = find.ancestor(of:title, matching:find.byType(Tooltip));
-    expect(tester.widget<Tooltip>(hint).message,name);
+    final hint = find.ancestor(of: title, matching: find.byType(Tooltip));
+    expect(tester.widget<Tooltip>(hint).message, name);
     expect(tester.widget<Text>(title).maxLines, 1);
     final next = find.byKey(const ValueKey('priority-heading-manga'));
     expect(

@@ -75,7 +75,9 @@ void main() {
       .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
       .value!;
 
-  testWidgets('increment target stays put at digit and shortcut boundaries', (tester) async {
+  testWidgets('increment target stays put at digit and shortcut boundaries', (
+    tester,
+  ) async {
     await pumpCard(tester, value: 9, total: 20, percent: 45);
     final target = tester.getRect(find.text('+1'));
     for (final n in [10, 15, 16]) {

@@ -566,9 +566,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 style: Theme.of(context).textTheme.bodyMedium,
                 decoration: InputDecoration(
                   isDense: true,
-                  enabledBorder: Theme.of(context).inputDecorationTheme.enabledBorder?.copyWith(
-                    borderSide: BorderSide(color: theme.borderSubtle),
-                  ),
+                  enabledBorder: Theme.of(context)
+                      .inputDecorationTheme
+                      .enabledBorder
+                      ?.copyWith(
+                        borderSide: BorderSide(color: theme.borderSubtle),
+                      ),
                   hintText: t.settingsModal.sections.searchHint,
                   prefixIcon:
                       value.text.trim().isNotEmpty &&

@@ -52,7 +52,10 @@ void main() {
       );
       final field = find.byType(TsundokuTextField);
       final theme = TsundokuTheme.of(tester.element(field));
-      expect(tester.widget<TsundokuTextField>(field).borderColor, theme.borderSubtle);
+      expect(
+        tester.widget<TsundokuTextField>(field).borderColor,
+        theme.borderSubtle,
+      );
       await tester.pumpAndSettle();
       final actions = find.byType(IconButton);
       final category = find.byKey(const ValueKey('search-category-filter'));

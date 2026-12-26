@@ -351,6 +351,12 @@ class Translations$appearance$en {
 	/// en: 'Custom color'
 	String get color => 'Custom color';
 
+	/// en: 'Custom color · inactive'
+	String get inactiveColor => 'Custom color · inactive';
+
+	/// en: 'Editing this color switches the accent to Custom.'
+	String get switchColorHint => 'Editing this color switches the accent to Custom.';
+
 	/// en: 'Choose a swatch or enter #RRGGBB.'
 	String get colorHint => 'Choose a swatch or enter #RRGGBB.';
 
@@ -369,8 +375,8 @@ class Translations$appearance$en {
 	/// en: 'Effective accent · {value}'
 	String effectiveColor({required Object value}) => 'Effective accent · ${value}';
 
-	/// en: 'Mix color'
-	String get picker => 'Mix color';
+	/// en: 'Customize color'
+	String get picker => 'Customize color';
 
 	/// en: 'Red'
 	String get red => 'Red';
@@ -809,14 +815,20 @@ class Translations$closeAppModal$en {
 	/// en: 'Cancel'
 	String get cancel => 'Cancel';
 
+	/// en: 'Exit'
+	String get confirmExit => 'Exit';
+
+	/// en: 'Minimize'
+	String get confirmTray => 'Minimize';
+
 	/// en: 'Stops the server, closes the window, and removes the tray icon.'
 	String get exitDescription => 'Stops the server, closes the window, and removes the tray icon.';
 
 	/// en: 'Exit Tsundoku completely'
 	String get exitTitle => 'Exit Tsundoku completely';
 
-	/// en: 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.'
-	String get forcePromptHint => 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.';
+	/// en: 'This choice applies once. The window close button (✕) still follows Settings → App.'
+	String get forcePromptHint => 'This choice applies once. The window close button (✕) still follows Settings → App.';
 
 	/// en: 'Remember my choice'
 	String get rememberChoice => 'Remember my choice';
@@ -10550,13 +10562,15 @@ extension on Translations {
 			'appearance.paletteDefault' => 'Choose Palette to restore its accent.',
 			'appearance.unavailable' => 'System color unavailable. Using the palette accent.',
 			'appearance.color' => 'Custom color',
+			'appearance.inactiveColor' => 'Custom color · inactive',
+			'appearance.switchColorHint' => 'Editing this color switches the accent to Custom.',
 			'appearance.colorHint' => 'Choose a swatch or enter #RRGGBB.',
 			'appearance.legacyHint' => 'Graphite replaces the old default. To keep the former indigo, enter #473BB8.',
 			'appearance.invalid' => 'Enter # followed by six HEX digits.',
 			'appearance.hex' => 'HEX color',
 			'appearance.swatch' => ({required Object value}) => 'Use ${value}',
 			'appearance.effectiveColor' => ({required Object value}) => 'Effective accent · ${value}',
-			'appearance.picker' => 'Mix color',
+			'appearance.picker' => 'Customize color',
 			'appearance.red' => 'Red',
 			'appearance.green' => 'Green',
 			'appearance.blue' => 'Blue',
@@ -10653,9 +10667,11 @@ extension on Translations {
 			'closeAppModal.backgroundTitle' => 'Minimize to tray',
 			'closeAppModal.backgroundToast' => 'Tsundoku runs in the background — see the tray icon. You can close this tab.',
 			'closeAppModal.cancel' => 'Cancel',
+			'closeAppModal.confirmExit' => 'Exit',
+			'closeAppModal.confirmTray' => 'Minimize',
 			'closeAppModal.exitDescription' => 'Stops the server, closes the window, and removes the tray icon.',
 			'closeAppModal.exitTitle' => 'Exit Tsundoku completely',
-			'closeAppModal.forcePromptHint' => 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.',
+			'closeAppModal.forcePromptHint' => 'This choice applies once. The window close button (✕) still follows Settings → App.',
 			'closeAppModal.rememberChoice' => 'Remember my choice',
 			'closeAppModal.stoppedDescription' => 'You can close this tab',
 			'closeAppModal.stoppedTitle' => 'Tsundoku has stopped',
@@ -10985,12 +11001,12 @@ extension on Translations {
 			'detail.fillMissingDone' => 'Empty fields filled from the source.',
 			'detail.fillMissingHint' => 'Only empty fields are filled from the chosen source. Anything already filled stays as is.',
 			'detail.fillMissingRunning' => 'Filling gaps…',
+			_ => null,
+		} ?? switch (path) {
 			'detail.fillMissingSource' => 'Source',
 			'detail.fillMissingSourcesFailed' => 'Could not load the source list.',
 			'detail.fillMissingTitle' => 'Fill missing data',
 			'detail.formatAnime' => 'Anime',
-			_ => null,
-		} ?? switch (path) {
 			'detail.formatBook' => 'Book',
 			'detail.formatGame' => 'Game',
 			'detail.formatLabel' => 'Format',
@@ -11499,12 +11515,12 @@ extension on Translations {
 			'genres.genres.science' => 'Science',
 			'genres.genres.seinen' => 'Seinen',
 			'genres.genres.self_help' => 'Self-Help',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.shooter' => 'Shooter',
 			'genres.genres.short' => 'Short',
 			'genres.genres.shoujo' => 'Shoujo',
 			'genres.genres.shounen' => 'Shounen',
-			_ => null,
-		} ?? switch (path) {
 			'genres.genres.simulation' => 'Simulation',
 			'genres.genres.slice_of_life' => 'Slice of Life',
 			'genres.genres.space' => 'Space',
@@ -12013,12 +12029,12 @@ extension on Translations {
 			'mediaDetailUi.fillMissing.checking' => 'Checking source...',
 			'mediaDetailUi.fillMissing.allFilled' => '✓ All main fields are already filled.',
 			'mediaDetailUi.fillMissing.noSourceData' => 'no data in source',
+			_ => null,
+		} ?? switch (path) {
 			'mediaDetailUi.fillMissing.willFill' => 'will fill',
 			'mediaDetailUi.creator.averageScore' => ({required String score}) => 'Average score: ${score}',
 			'mediaDetailUi.creator.searchOtherWorks' => 'Search other works',
 			'mediaDetailUi.creator.inLibrary' => 'In your library:',
-			_ => null,
-		} ?? switch (path) {
 			'mediaDetailUi.creator.completed' => 'Completed:',
 			'mediaDetailUi.voice' => 'voice',
 			'navigation.anime' => 'Anime',
@@ -12527,12 +12543,12 @@ extension on Translations {
 			'settingsModal.sources.providerDescriptions.sociallib' => 'Combined MangaLib, RanobeLib and AnimeLib catalogs',
 			'settingsModal.sources.providerDescriptions.steam' => 'PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.',
 			'settingsModal.sources.providerDescriptions.tmdb' => 'Film and television catalog and ratings',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.browserSession.active' => 'Session active',
 			'settingsModal.sources.browserSession.activeFor' => ({required String source}) => '${source} session active:',
 			'settingsModal.sources.browserSession.detected' => ({required String source}) => 'Picked up ${source} authorization from the browser',
 			'settingsModal.sources.browserSession.detect' => 'Pick up the browser session',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.browserSession.fallbackHint' => ({required String site}) => 'Sign in to ${site} in your browser and try again',
 			'settingsModal.sources.browserSession.manualInput' => 'Enter the token manually',
 			'settingsModal.sources.browserSession.notFound' => ({required String source}) => 'No ${source} session found in browsers',
@@ -13041,12 +13057,12 @@ extension on Translations {
 			'stats.taste.traits.studio_connoisseur' => 'Studio connoisseur',
 			'stats.taste.traits.tech_and_space' => 'Tech and space',
 			'stats.taste.traits.treasure_hunter' => 'Treasure hunter',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.traits.uncompromising_taste' => 'Uncompromising taste',
 			'stats.taste.traits.visual_language' => 'Visual language',
 			'stats.taste.traits.visual_pacing' => 'Visual pacing',
 			'stats.taste.traits.warmhearted_tales' => 'Warmhearted tales',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.worldScore' => 'World rating',
 			'stats.taste.yourScore' => 'Your score',
 			'stats.title' => 'Statistics',

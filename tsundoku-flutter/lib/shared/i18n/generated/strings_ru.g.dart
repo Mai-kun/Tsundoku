@@ -204,6 +204,8 @@ class _Translations$appearance$ru extends Translations$appearance$en {
 	@override String get paletteDefault => 'Выберите «Палитра», чтобы вернуть её цвет.';
 	@override String get unavailable => 'Системный цвет недоступен. Используется цвет палитры.';
 	@override String get color => 'Свой цвет';
+	@override String get inactiveColor => 'Свой цвет · не используется';
+	@override String get switchColorHint => 'При изменении цвета акцент переключится на «Свой».';
 	@override String get colorHint => 'Выберите образец или введите #RRGGBB.';
 	@override String get legacyHint => 'Графит заменил прежнюю тему. Чтобы вернуть цвет индиго, введите #473BB8.';
 	@override String get invalid => 'Введите # и шесть шестнадцатеричных цифр.';
@@ -485,9 +487,11 @@ class _Translations$closeAppModal$ru extends Translations$closeAppModal$en {
 	/// Cancel button on exit/tray prompt modal
 	@override String get cancel => 'Отмена';
 
+	@override String get confirmExit => 'Выйти';
+	@override String get confirmTray => 'Свернуть в трей';
 	@override String get exitDescription => 'Останавливает сервер, закрывает окно и выгружает иконку из трея.';
 	@override String get exitTitle => 'Полный выход из Tsundoku';
-	@override String get forcePromptHint => 'Окно открыто по нажатию кнопки завершения в панели приложения — здесь всегда можно разово выбрать действие. Для системного крестика окна (✕) действует сохранённая настройка в разделе Настройки → Приложение.';
+	@override String get forcePromptHint => 'Выбор действует один раз. Для кнопки ✕ сохраняется правило из раздела «Настройки → Приложение».';
 	@override String get rememberChoice => 'Запомнить мой выбор';
 	@override String get stoppedDescription => 'Эту вкладку можно закрыть';
 	@override String get stoppedTitle => 'Tsundoku успешно остановлен';
@@ -5563,6 +5567,8 @@ extension on TranslationsRu {
 			'appearance.paletteDefault' => 'Выберите «Палитра», чтобы вернуть её цвет.',
 			'appearance.unavailable' => 'Системный цвет недоступен. Используется цвет палитры.',
 			'appearance.color' => 'Свой цвет',
+			'appearance.inactiveColor' => 'Свой цвет · не используется',
+			'appearance.switchColorHint' => 'При изменении цвета акцент переключится на «Свой».',
 			'appearance.colorHint' => 'Выберите образец или введите #RRGGBB.',
 			'appearance.legacyHint' => 'Графит заменил прежнюю тему. Чтобы вернуть цвет индиго, введите #473BB8.',
 			'appearance.invalid' => 'Введите # и шесть шестнадцатеричных цифр.',
@@ -5666,9 +5672,11 @@ extension on TranslationsRu {
 			'closeAppModal.backgroundTitle' => 'Сворачивать в трей',
 			'closeAppModal.backgroundToast' => 'Tsundoku работает в фоне — иконка в системном трее. Можно закрыть вкладку.',
 			'closeAppModal.cancel' => 'Отмена',
+			'closeAppModal.confirmExit' => 'Выйти',
+			'closeAppModal.confirmTray' => 'Свернуть в трей',
 			'closeAppModal.exitDescription' => 'Останавливает сервер, закрывает окно и выгружает иконку из трея.',
 			'closeAppModal.exitTitle' => 'Полный выход из Tsundoku',
-			'closeAppModal.forcePromptHint' => 'Окно открыто по нажатию кнопки завершения в панели приложения — здесь всегда можно разово выбрать действие. Для системного крестика окна (✕) действует сохранённая настройка в разделе Настройки → Приложение.',
+			'closeAppModal.forcePromptHint' => 'Выбор действует один раз. Для кнопки ✕ сохраняется правило из раздела «Настройки → Приложение».',
 			'closeAppModal.rememberChoice' => 'Запомнить мой выбор',
 			'closeAppModal.stoppedDescription' => 'Эту вкладку можно закрыть',
 			'closeAppModal.stoppedTitle' => 'Tsundoku успешно остановлен',
@@ -5998,12 +6006,12 @@ extension on TranslationsRu {
 			'detail.fillMissingDone' => 'Пустые поля дополнены из источника.',
 			'detail.fillMissingHint' => 'Заполнит только пустые поля из выбранного источника. Уже заполненное не изменится.',
 			'detail.fillMissingRunning' => 'Дополняю поля…',
+			_ => null,
+		} ?? switch (path) {
 			'detail.fillMissingSource' => 'Источник',
 			'detail.fillMissingSourcesFailed' => 'Не удалось загрузить список источников.',
 			'detail.fillMissingTitle' => 'Дополнить данные',
 			'detail.formatAnime' => 'Аниме',
-			_ => null,
-		} ?? switch (path) {
 			'detail.formatBook' => 'Книга',
 			'detail.formatGame' => 'Игра',
 			'detail.formatLabel' => 'Формат',
@@ -6512,12 +6520,12 @@ extension on TranslationsRu {
 			'genres.genres.science' => 'Наука',
 			'genres.genres.seinen' => 'Сэйнэн',
 			'genres.genres.self_help' => 'Саморазвитие',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.shooter' => 'Шутер',
 			'genres.genres.short' => 'Короткометражка',
 			'genres.genres.shoujo' => 'Сёдзё',
 			'genres.genres.shounen' => 'Сёнэн',
-			_ => null,
-		} ?? switch (path) {
 			'genres.genres.simulation' => 'Симулятор',
 			'genres.genres.slice_of_life' => 'Повседневность',
 			'genres.genres.space' => 'Космос',
@@ -7026,12 +7034,12 @@ extension on TranslationsRu {
 			'mediaDetailUi.fillMissing.checking' => 'Проверка источника...',
 			'mediaDetailUi.fillMissing.allFilled' => '✓ Все основные поля тайтла уже заполнены.',
 			'mediaDetailUi.fillMissing.noSourceData' => 'нет данных в источнике',
+			_ => null,
+		} ?? switch (path) {
 			'mediaDetailUi.fillMissing.willFill' => 'будет заполнено',
 			'mediaDetailUi.creator.averageScore' => ({required String score}) => 'Средняя оценка: ${score}',
 			'mediaDetailUi.creator.searchOtherWorks' => 'Искать другие работы в базе',
 			'mediaDetailUi.creator.inLibrary' => 'В вашей коллекции:',
-			_ => null,
-		} ?? switch (path) {
 			'mediaDetailUi.creator.completed' => 'Завершено:',
 			'mediaDetailUi.voice' => 'сэйю',
 			'navigation.anime' => 'Аниме',
@@ -7540,12 +7548,12 @@ extension on TranslationsRu {
 			'settingsModal.sources.offline.dbDisableTitle' => 'Отключить эту базу из поиска',
 			'settingsModal.sources.offline.dbEnableTitle' => 'Включить эту базу в поиск',
 			'settingsModal.sources.offline.deleteDumpBtn' => 'Удалить исходный файл',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.offline.deleteDumpConfirm' => ({required String file}) => 'Удалить исходный дамп «${file}»? База .db останется рабочей, но для переиндексации понадобится снова скачать дамп.',
 			'settingsModal.sources.offline.deleteDumpDone' => 'Исходный дамп удалён',
 			'settingsModal.sources.offline.deleteDumpTooltip' => 'Удалить исходный файл (освободить место) — индексированная база останется',
 			'settingsModal.sources.offline.hint' => 'Чтобы подключить свои базы или обновить данные, поместите файлы в папку: data/offline/',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.offline.inactiveBadge' => 'Не активно',
 			'settingsModal.sources.offline.offlineModeActive' => 'Активен',
 			'settingsModal.sources.offline.offlineModeDesc' => 'Отключает любые сетевые запросы к внешним серверам. Поиск и метаданные работают только из локальных SQLite баз',
@@ -8054,12 +8062,12 @@ extension on TranslationsRu {
 			'timeBudget.options.h1_5' => '1.5 ч',
 			'timeBudget.options.h2_plus' => '2 ч+',
 			'timeBudget.options.m15' => '15 м',
+			_ => null,
+		} ?? switch (path) {
 			'timeBudget.options.m30' => '30 м',
 			'timeBudget.options.m45' => '45 м',
 			'timeBudget.reset' => 'Сбросить',
 			'timeBudget.summary' => ({required num finishable, required num fitting}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(finishable, few: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', many: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', one: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', other: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', zero: 'Подходит тайтлов: ${fitting}', ), 
-			_ => null,
-		} ?? switch (path) {
 			'timeBudget.unitHours' => 'ч',
 			'timeBudget.unitMin' => 'мин',
 			'timeBudget.chipMinutes' => ({required int minutes}) => '${minutes} м',

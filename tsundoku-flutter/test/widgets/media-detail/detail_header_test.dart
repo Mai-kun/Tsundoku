@@ -39,7 +39,17 @@ void main() {
         find.byKey(const ValueKey('synopsis-tab-underline')),
       );
       expect(marker.right, lessThanOrEqualTo(strip.right));
-      expect(find.byTooltip(title), findsOneWidget);
+      // The visible label already supplies the full screen-reader name.
+      // Inspect material_ui's tooltip directly, since RawTooltip omits it.
+      final hint = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const ValueKey('part2')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(hint.message, title);
+      expect(hint.excludeFromSemantics, isTrue);
+      expect(find.text(title), findsOneWidget);
       final all = find.byKey(const ValueKey('parts'));
       expect(
         tester.getSize(all).shortestSide,

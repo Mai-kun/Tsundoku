@@ -19,7 +19,7 @@ public static partial class SqliteSchemaInitializer
     /// с локализованных названий на канонические слаги (через GenreResolver).
     /// v3: гранулярные права ApiTokens (CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson).
     /// v4: same-category franchise metadata and review tables.
-    /// v5: explicit franchise confirmation and detachment of legacy auto-groups.
+    /// v5: explicit franchise confirmation and review of intact legacy memberships.
     /// v6: durable timestamps for completed external relation checks.
     /// v7: per-item cover blur overrides and Steam last-played timestamps.
     /// v8: remove scheduled update checks left on game rows.
@@ -319,23 +319,34 @@ public static partial class SqliteSchemaInitializer
 
         if (!existingColumns.Contains("IsUserConfirmed"))
         {
-            // Earlier schemas had no durable consent marker. Keep their group records for reference,
-            // return the members to the library, and let the next scan recompute old pending matches.
-            // Transfer group-level rejections to each departing item.
-            using var detach = connection.CreateCommand();
-            detach.Transaction = tx;
-            detach.CommandText = """
+            // Neither automatic nor manual legacy groups recorded consent. Keep their links and
+            // ranks. While library reads project them as singles, also enforce rejections per item.
+            using var review = connection.CreateCommand();
+            review.Transaction = tx;
+            review.CommandText = """
                 INSERT OR IGNORE INTO FranchiseSuggestionBlacklist (Id, MediaType, SourceKey, RejectedItemId, CreatedAt)
                 SELECT lower(hex(randomblob(16))), b.MediaType, 'item:' || lower(m.Id), b.RejectedItemId, b.CreatedAt
                 FROM FranchiseSuggestionBlacklist b
                 JOIN Franchises f ON b.SourceKey = 'franchise:' || lower(f.Id)
                 JOIN MediaItems m ON m.FranchiseId = f.Id
                 WHERE f.IsUserConfirmed = 0 AND m.Id <> b.RejectedItemId;
-                UPDATE MediaItems SET FranchiseId = NULL, FranchiseOrder = NULL
-                WHERE FranchiseId IN (SELECT Id FROM Franchises WHERE IsUserConfirmed = 0);
-                DELETE FROM FranchisePendingSuggestions WHERE Status = 'Pending';
+
+                -- Use the original group ID for its review. No target is visible until confirmation.
+                -- Match the scanner's sorted GUID JSON so a dismissed or pending set stays unique.
+                WITH members AS (
+                    SELECT FranchiseId, Id,
+                        CASE WHEN Movie_IsAnime = 1 OR TvShow_IsAnime = 1 THEN 'anime' ELSE lower(MediaType) END AS category
+                    FROM MediaItems WHERE FranchiseId IS NOT NULL
+                )
+                INSERT OR IGNORE INTO FranchisePendingSuggestions
+                    (Id, MediaType, MemberItemIdsJson, MatchConfidence, EvidenceSummary, Status, CreatedAt)
+                SELECT f.Id, min(m.category), json_group_array(lower(m.Id) ORDER BY m.Id), 0,
+                    'Legacy group · ' || coalesce(nullif(f.CustomTitle, ''), f.Name), 'Pending', datetime('now')
+                FROM Franchises f JOIN members m ON m.FranchiseId = f.Id
+                GROUP BY f.Id
+                HAVING count(*) >= 2 AND min(m.category) = max(m.category);
                 """;
-            await detach.ExecuteNonQueryAsync(ct);
+            await review.ExecuteNonQueryAsync(ct);
         }
         await tx.CommitAsync(ct);
     }

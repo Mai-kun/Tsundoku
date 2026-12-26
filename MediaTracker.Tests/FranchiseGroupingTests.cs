@@ -141,7 +141,7 @@ public sealed class FranchiseGroupingTests
     }
 
     [Fact]
-    public async Task MigrationRestoresLegacyMembersAsIndividualCards()
+    public async Task MigrationKeepsLegacyMembersAsIndividualCardsUntilExplicitConfirmation()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.EnsureSchemaAsync();
@@ -187,6 +187,13 @@ public sealed class FranchiseGroupingTests
         (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(0);
         var explicitGroup = await service.CreateAsync(new(members.Select(item => item.Id).ToArray()), default);
         explicitGroup.IsSuccess.Should().BeTrue();
+        explicitGroup.Value.Should().Be(legacy.Id);
+        foreach (var original in members)
+        {
+            var confirmed = await db.LoadMediaItemAsync(original.Id);
+            confirmed!.FranchiseId.Should().Be(legacy.Id);
+            confirmed.FranchiseOrder.Should().Be(original.FranchiseOrder);
+        }
         await db.EnsureSchemaAsync();
         (await db.GetAllFranchisesAsync()).Single(group => group.Id == explicitGroup.Value)
             .IsUserConfirmed.Should().BeTrue();

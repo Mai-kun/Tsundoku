@@ -1,8 +1,15 @@
 using Dapper;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Franchises;
+using MediaTracker.Server.Features.Media.GetMediaList;
+using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.Persistence;
+using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace MediaTracker.Tests;
@@ -93,7 +100,11 @@ public sealed class LegacyFranchiseMigrationTests
 
         await db.EnsureSchemaAsync();
 
-        Assert.Equal(suggestions, await db.Connection.QueryAsync<string>(review));
+        var pending = (await db.Connection.QueryAsync<string>(review)).ToArray();
+        Assert.Equal(suggestions, pending.Skip(1));
+        Assert.Contains("Reading order", pending[0]);
+        Assert.Equal(2, await db.Connection.ExecuteScalarAsync<int>(
+            "SELECT count(*) FROM FranchiseSuggestionBlacklist WHERE SourceKey LIKE 'item:%'"));
         Assert.Equal(blacklist, await db.Connection.QuerySingleAsync<string>(rejection));
         Assert.Equal(before, await RelationshipsAsync(db));
         var migrated = Assert.Single(await db.GetAllFranchisesAsync(), group => group.Id == Id(8));
@@ -132,6 +143,113 @@ public sealed class LegacyFranchiseMigrationTests
 
         Assert.Equal(before, await RelationshipsAsync(db));
         Assert.Equal(Id(8), Assert.Single(await db.GetAllFranchisesAsync(confirmedOnly: true)).Id);
+    }
+
+    [Fact]
+    public async Task LegacyReviewSurvivesBackupAndConfirmsOnlyTheExactSameCategorySetInPlace()
+    {
+        using var factory = new BackupTestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var paths = factory.Services.GetRequiredService<AppPaths>();
+        var connection = new SqliteConnectionStringBuilder { DataSource = paths.DatabaseFilePath, Pooling = false };
+        string[] links;
+        await using (var source = MediaFixtures.CreateDatabase(connection.ToString()))
+        {
+            await SeedGroupsAsync(source);
+            links = await RelationshipsAsync(source);
+            await MigrateAsync(source);
+        }
+
+        var bytes = await client.GetByteArrayAsync("/api/settings/backup/export");
+        await using (var changed = MediaFixtures.CreateDatabase(connection.ToString()))
+            Assert.Equal(1, await changed.DeleteMediaItemAsync(Id(1)));
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(bytes), "backupFile", "backup.zip" } };
+        using var response = await client.PostAsync("/api/settings/backup/restore", form);
+        Assert.Equal(System.Net.HttpStatusCode.Accepted, response.StatusCode);
+        var journal = new BackupRestoreTransaction(paths);
+        Assert.True(await journal.InstallPendingAsync(NullLogger.Instance));
+        journal.Commit();
+
+        await using var db = MediaFixtures.CreateDatabase(connection.ToString());
+        Assert.Equal(links, await RelationshipsAsync(db));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = new FranchiseGroupingService(db, cache);
+        var stats = new GetMediaStatsHandler(db, cache);
+        var list = new GetMediaListHandler(db, cache);
+        Assert.Equal(4, (await stats.HandleAsync(default)).Value!.TotalItems);
+        Assert.Equal(4, (await list.HandleWithCountAsync(new(), default)).TotalCount);
+        Assert.False((await service.CreateAsync(new([Id(3), Id(4)]), default)).IsSuccess);
+        var review = Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions);
+        Assert.Equal(new[] { Id(1), Id(2) }, review.MemberItemIds.Order());
+        Assert.Contains("Reading order", review.EvidenceSummary);
+        var accepted = await service.AcceptAsync(review.Id, default);
+        Assert.True(accepted.IsSuccess, accepted.Error?.Message);
+        Assert.Equal(Id(8), accepted.Value);
+        Assert.False((await service.AcceptAsync(review.Id, default)).IsSuccess);
+        Assert.Equal(links, await RelationshipsAsync(db));
+        var details = Assert.IsType<FranchiseDetailsDto>((await service.DetailsAsync(Id(8), default)).Value);
+        Assert.Equal("Reading order", details.Summary.Title);
+        Assert.Equal(new[] { Id(2), Id(1) }, details.Members.Select(item => item.Id));
+        Assert.Equal(3, (await stats.HandleAsync(default)).Value!.TotalItems);
+        var (cards, count) = await list.HandleWithCountAsync(new(), default);
+        Assert.Equal(3, count);
+        Assert.Equal(Id(8), Assert.Single(cards, card => card.IsGroup).Id);
+        Assert.False((await service.UpdateAsync(Id(8), new() { AddMemberIds = [Id(4)] }, default)).IsSuccess);
+        Assert.Equal(links, await RelationshipsAsync(db));
+        Assert.True((await service.UngroupAsync(Id(8), default)).IsSuccess);
+        Assert.Equal(2, await db.Connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM MediaItems WHERE FranchiseId IS NULL AND FranchiseOrder IS NULL"));
+        Assert.Equal(1, await db.DeleteMediaItemAsync(Id(4)));
+        Assert.Equal(1, await db.Connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM MediaItems WHERE FranchiseId IS NOT NULL AND FranchiseOrder = 1"));
+    }
+
+    [Fact]
+    public async Task DismissAndRescanPreserveLinksUntilExplicitManualConfirmation()
+    {
+        await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        await SeedGroupsAsync(db);
+        var links = await RelationshipsAsync(db);
+        await MigrateAsync(db);
+        var service = new FranchiseGroupingService(db);
+        var review = Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions);
+        Assert.True((await service.DismissAsync(review.Id, default)).IsSuccess);
+        await service.ScanAsync(default);
+        await db.EnsureSchemaAsync();
+        Assert.Empty((await service.GetSuggestionsAsync(default)).Suggestions);
+        Assert.False((await service.AcceptAsync(review.Id, default)).IsSuccess);
+        Assert.Equal(links, await RelationshipsAsync(db));
+        Assert.Equal(Id(8), (await service.CreateAsync(new([Id(2), Id(1)]), default)).Value);
+        Assert.Equal(links, await RelationshipsAsync(db));
+    }
+
+    [Fact]
+    public async Task RecheckLegacyReviewAgainstHiddenMembersAndCategoryEdits()
+    {
+        await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        await SeedGroupsAsync(db);
+        await MigrateAsync(db);
+        var service = new FranchiseGroupingService(db);
+        var review = Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions);
+        await db.InsertMediaItemAsync(new Book
+        {
+            Id = Id(5), Title = "Hidden", Author = "North", FranchiseId = Id(8),
+            SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}",
+        });
+        Assert.False((await service.AcceptAsync(review.Id, default)).IsSuccess);
+        Assert.Empty(await db.GetAllFranchisesAsync(confirmedOnly: true));
+        var movie = Assert.IsType<Movie>(await db.LoadMediaItemAsync(Id(4)));
+        movie.IsAnime = true;
+        await db.UpdateMediaItemAsync(movie);
+        Assert.True(Assert.IsType<Movie>(await db.LoadMediaItemAsync(Id(4))).IsAnime);
+        Assert.Equal(5, await db.Connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM MediaItems WHERE FranchiseId IS NOT NULL"));
+    }
+
+    private static async Task MigrateAsync(AppDbContext db)
+    {
+        await db.Connection.ExecuteAsync("ALTER TABLE Franchises DROP COLUMN IsUserConfirmed; PRAGMA user_version = 4;");
+        await db.EnsureSchemaAsync();
     }
 
     private static Guid Id(int number) => Guid.Parse($"00000000-0000-0000-0000-{number:D12}");

@@ -89,6 +89,7 @@ public sealed class FranchiseGroupingService(
                 """
                 DELETE FROM FranchisePendingSuggestions
                 WHERE Status = 'Pending' AND MediaType = @type AND TargetFranchiseId IS @target
+                    AND Id NOT IN (SELECT Id FROM Franchises WHERE IsUserConfirmed = 0)
                     AND MemberItemIdsJson <> @memberJson
                     AND NOT EXISTS (
                         SELECT 1 FROM json_each(MemberItemIdsJson) prior
@@ -158,9 +159,18 @@ public sealed class FranchiseGroupingService(
         if (ValidateAvailability(ids, null, category, memberships) is { } error)
             return Result<Guid>.Failure(error);
 
-        var groupId = Guid.NewGuid();
-        await InsertGroupAsync(tx, groupId, category, FranchiseMatcher.GroupName(order[0]), Trim(request.Title));
-        await WriteMembersAsync(tx, groupId, order.Select(item => item.Id));
+        var title = Trim(request.Title);
+        var original = await FindLegacyGroupAsync(tx, ids);
+        var groupId = original ?? Guid.NewGuid();
+        if (original.HasValue)
+        {
+            await ConfirmLegacyGroupAsync(tx, groupId, category, title);
+        }
+        else
+        {
+            await InsertGroupAsync(tx, groupId, category, FranchiseMatcher.GroupName(order[0]), title);
+            await WriteMembersAsync(tx, groupId, order.Select(item => item.Id));
+        }
         await RemoveResolvedSuggestionsAsync(tx, groupId, ids);
         await tx.CommitAsync(ct);
         Invalidate();
@@ -269,8 +279,15 @@ public sealed class FranchiseGroupingService(
         var blacklist = await LoadBlacklistAsync(tx);
         if (ValidateProposal(suggestion.MemberItemIds, suggestion.TargetFranchiseId, suggestion.MediaType,
                 memberships, blacklist) is { } error) return Result<Guid>.Failure(error);
-        if (!new FranchiseMatcher(library, blacklist).SupportsProposal(
-                suggestion.TargetFranchiseId, suggestion.MediaType, suggestion.MemberItemIds))
+        // A stored legacy set is itself evidence, but only for the identical membership.
+        // Automatic matches still need current series evidence, including after a rescan.
+        var original = suggestion.TargetFranchiseId is null
+            ? await FindLegacyGroupAsync(tx, suggestion.MemberItemIds) : null;
+        if (original != suggestionId && (await Connection.ExecuteScalarAsync<int>(
+                "SELECT EXISTS(SELECT 1 FROM Franchises WHERE Id = @id AND IsUserConfirmed = 0);",
+                new { id = row.Id }, tx) == 1 ||
+            !new FranchiseMatcher(library, blacklist).SupportsProposal(
+                suggestion.TargetFranchiseId, suggestion.MediaType, suggestion.MemberItemIds)))
         {
             await Connection.ExecuteAsync("DELETE FROM FranchisePendingSuggestions WHERE Id = @id;",
                 new { id = row.Id }, tx);
@@ -282,8 +299,12 @@ public sealed class FranchiseGroupingService(
         if (order.Count != suggestion.MemberItemIds.Count)
             return Result<Guid>.Failure(Error.Conflict("Library membership changed. Scan again for a current suggestion."));
 
-        var groupId = suggestion.TargetFranchiseId ?? Guid.NewGuid();
-        if (suggestion.TargetFranchiseId is null)
+        var groupId = suggestion.TargetFranchiseId ?? original ?? Guid.NewGuid();
+        if (original.HasValue)
+        {
+            await ConfirmLegacyGroupAsync(tx, groupId, suggestion.MediaType, null);
+        }
+        else if (suggestion.TargetFranchiseId is null)
         {
             await InsertGroupAsync(tx, groupId, suggestion.MediaType,
                 FranchiseMatcher.GroupName(library.Single(item => item.Id == order[0])), null);
@@ -293,7 +314,7 @@ public sealed class FranchiseGroupingService(
             await Connection.ExecuteAsync("UPDATE Franchises SET UpdatedAt = @now WHERE Id = @id;",
                 new { now = Now(), id = Key(groupId) }, tx);
         }
-        await WriteMembersAsync(tx, groupId, order);
+        if (!original.HasValue) await WriteMembersAsync(tx, groupId, order);
         await RemoveResolvedSuggestionsAsync(tx, groupId, suggestion.MemberItemIds);
         await tx.CommitAsync(ct);
         Invalidate();
@@ -376,6 +397,33 @@ public sealed class FranchiseGroupingService(
     private async Task<bool> GroupExistsAsync(SqliteTransaction tx, Guid id) =>
         await Connection.ExecuteScalarAsync<int>("SELECT EXISTS(SELECT 1 FROM Franchises WHERE Id = @id AND IsUserConfirmed = 1);",
             new { id = Key(id) }, tx) == 1;
+
+    // Call only after validating distinct, available, same-category members under the write lock.
+    // Count physical rows as well so a hidden duplicate cannot be confirmed along with visible items.
+    private async Task<Guid?> FindLegacyGroupAsync(SqliteTransaction tx, IReadOnlyCollection<Guid> ids)
+    {
+        if (ids.Count < 2) return null;
+        var id = await Connection.ExecuteScalarAsync<string>(
+            """
+            SELECT f.Id FROM Franchises f
+            WHERE f.Id = (SELECT FranchiseId FROM MediaItems WHERE Id = @first)
+                AND f.IsUserConfirmed = 0
+                AND (SELECT count(*) FROM MediaItems WHERE FranchiseId = f.Id) = @count
+                AND NOT EXISTS (
+                    SELECT 1 FROM MediaItems WHERE FranchiseId = f.Id
+                        AND Id NOT IN (SELECT value FROM json_each(@members))
+                );
+            """, new { first = Key(ids.First()), count = ids.Count, members = WriteKeys(ids) }, tx);
+        return id is null ? null : Guid.Parse(id);
+    }
+
+    private Task ConfirmLegacyGroupAsync(SqliteTransaction tx, Guid id, string type, string? title) =>
+        Connection.ExecuteAsync(
+            """
+            UPDATE Franchises SET IsUserConfirmed = 1, MediaType = @type,
+                CustomTitle = coalesce(@title, CustomTitle), UpdatedAt = @now
+            WHERE Id = @id AND IsUserConfirmed = 0;
+            """, new { id = Key(id), type, title, now = Now() }, tx);
 
     private Task InsertGroupAsync(SqliteTransaction tx, Guid id, string type, string name, string? title) =>
         Connection.ExecuteAsync(

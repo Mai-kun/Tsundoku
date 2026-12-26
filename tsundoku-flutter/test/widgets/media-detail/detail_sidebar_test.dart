@@ -17,6 +17,7 @@ import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/media_cover_placeholder.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_page_layout.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
@@ -123,7 +124,7 @@ void main() {
         onSetScore: (score) async => recorder['score'] = score,
         onClearScore: () => recorder['cleared'] = true,
         formatDate: (v) => v ?? '—',
-        watchedOnInput: '',
+        watchedOnInput: media.watchedOn ?? '',
         onWatchedOnInput: (value) => recorder['watchedOnInput'] = value,
         onWatchedOnDirty: () {},
         onSaveWatchedOn: () async => recorder['watchedOnSaved'] = true,
@@ -646,6 +647,67 @@ void main() {
       expect(find.textContaining('Sousou no Frieren'), findsNothing);
       expect(find.textContaining('葬送のフリーレン'), findsNothing);
     },
+  );
+
+  testWidgets('reading format keeps a custom value editable inline', (
+    tester,
+  ) async {
+    await pumpSidebar(
+      tester,
+      media: media({'type': 'book', 'watchedOn': 'Daisy'}),
+      sidebarWidth: DetailPageLayout.sidebarWidth,
+    );
+    final field = find.byType(TsundokuTextField);
+    final input = tester.widget<TsundokuTextField>(field);
+    expect(input.controller!.text, 'Daisy');
+    expect(input.borderColor, Colors.transparent);
+    expect(input.backgroundColor, Colors.transparent);
+    expect(
+      tester.getCenter(field).dy,
+      closeTo(tester.getCenter(find.text('Формат чтения')).dy, 1),
+    );
+    await tester.ensureVisible(field);
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.text('Печатная'), findsOneWidget);
+    expect(recorder['watchedOnSaved'], isNull);
+
+    await tester.enterText(find.byType(TextField), 'Braille');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(recorder['watchedOnInput'], 'Braille');
+    expect(recorder['watchedOnSaved'], isTrue);
+    expect(input.focusNode!.hasFocus, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'reading format disclosure opens without saving an unset value',
+    (tester) async {
+      await pumpSidebar(
+        tester,
+        media: media({'type': 'book'}),
+        phoneWidth: 390,
+      );
+      final trigger = find.byTooltip('Формат чтения');
+      await tester.ensureVisible(trigger);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(trigger).shortestSide, greaterThanOrEqualTo(48));
+      final input = tester.widget<TsundokuTextField>(
+        find.byType(TsundokuTextField),
+      );
+      expect(input.placeholder, '—');
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(find.text('Электронная'), findsOneWidget);
+      expect(find.text('Печатная'), findsOneWidget);
+      expect(find.text('Аудиокнига'), findsOneWidget);
+      expect(recorder['watchedOnSaved'], isNull);
+      await tester.tap(find.text('Печатная'));
+      await tester.pumpAndSettle();
+      expect(recorder['watchedOnInput'], 'Печатная');
+      expect(recorder['watchedOnSaved'], isTrue);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
   testWidgets(

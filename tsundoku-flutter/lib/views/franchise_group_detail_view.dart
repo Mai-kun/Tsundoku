@@ -33,6 +33,7 @@ import '../shared/ui/tsundoku_image.dart';
 import '../widgets/media-card/card_title_block.dart' show cardCaptionHeight;
 import '../widgets/media-card/card_types.dart';
 import '../widgets/media-card/media_card.dart';
+import '../widgets/media-detail/completion_ring.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
 import '../widgets/media-detail/detail_hero_columns.dart';
@@ -43,6 +44,7 @@ import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
 import '../widgets/media-detail/sections/media_files_section.dart';
 import '../widgets/media-detail/sections/notes_section.dart';
+import '../widgets/media-detail/sections/quick_facts_section.dart';
 import '../widgets/media-detail/sections/quotes_section.dart';
 import '../widgets/media-detail/sections/detail_records_layout.dart';
 import '../widgets/media-grid/media_grid.dart' show columnsForWidth;
@@ -524,13 +526,8 @@ class _FranchiseGroupDetailViewState
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: Workspace.tight),
-            Text(
-              t.franchise.partCount(count: group.summary.memberCount),
-              style: _numbers.copyWith(
-                color: TsundokuTheme.of(context).textMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
+            _GroupQuickFacts(t: t, summary: group.summary),
+            const SizedBox(height: Workspace.inset),
             Flexible(
               child: _GroupSynopsisPanel(
                 t: t,
@@ -549,7 +546,7 @@ class _FranchiseGroupDetailViewState
           child: _GroupCharacteristics(t: t, group: group),
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: Workspace.field),
       DetailTabs(
         active: SubTab.fromWire(_tab.name),
         // The franchise has member progress. Episodes stay on member detail.
@@ -564,7 +561,7 @@ class _FranchiseGroupDetailViewState
           widget.onTabChanged?.call(tab.name);
         },
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: Workspace.inset),
       _buildTab(group, t),
     ],
   );
@@ -617,7 +614,6 @@ class _FranchiseGroupDetailViewState
       serverConnectionsProvider.select((server) => server.isLocalServer),
     );
     return _GroupOverviewColumns(
-      facts: _GroupQuickFacts(t: t, summary: group.summary),
       main: [
         _GroupProgressPanel(
           t: t,

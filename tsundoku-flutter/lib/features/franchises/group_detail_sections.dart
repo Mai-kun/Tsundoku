@@ -147,54 +147,42 @@ class _GroupSkeletonContent extends StatelessWidget {
 }
 
 class _GroupOverviewColumns extends StatelessWidget {
-  const _GroupOverviewColumns({
-    required this.facts,
-    required this.main,
-    required this.aside,
-  });
+  const _GroupOverviewColumns({required this.main, required this.aside});
 
-  final Widget facts;
   final List<Widget> main;
   final List<Widget> aside;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: Workspace.group,
-    children: [
-      facts,
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final leftColumn = Column(
-            key: const ValueKey('franchise-overview-main'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
-            children: main,
-          );
-          final rightColumn = Column(
-            key: const ValueKey('franchise-overview-aside'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
-            children: aside,
-          );
-          if (constraints.maxWidth < 640) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
-              children: [leftColumn, rightColumn],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 16,
-            children: [
-              Expanded(flex: 62, child: leftColumn),
-              Expanded(flex: 38, child: rightColumn),
-            ],
-          );
-        },
-      ),
-    ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final leftColumn = Column(
+        key: const ValueKey('franchise-overview-main'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.inset,
+        children: main,
+      );
+      final rightColumn = Column(
+        key: const ValueKey('franchise-overview-aside'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.inset,
+        children: aside,
+      );
+      if (constraints.maxWidth < 640) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Workspace.inset,
+          children: [leftColumn, rightColumn],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Workspace.inset,
+        children: [
+          Expanded(flex: 62, child: leftColumn),
+          Expanded(flex: 38, child: rightColumn),
+        ],
+      );
+    },
   );
 }
 
@@ -836,59 +824,20 @@ class _GroupQuickFacts extends StatelessWidget {
   final FranchiseSummary summary;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 8,
-    children: [
-      _GroupSectionLabel(title: t.detail.quickFacts),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          _GroupFactChip(text: _mediaTypeLabel(summary.mediaType, t)),
-          if (_groupReleaseLabel(summary.releaseStatus, t) case final status?)
-            _GroupFactChip(text: status),
-          if (summary.totalEpisodes > 0)
-            _GroupFactChip(
-              text: t.detail.factsEpisodes(count: summary.totalEpisodes),
-            ),
-          if (summary.totalChapters > 0)
-            _GroupFactChip(
-              text: t.detail.factsChapters(count: summary.totalChapters),
-            ),
-          if (summary.totalPages > 0)
-            _GroupFactChip(
-              text: t.detail.factsPages(count: summary.totalPages),
-            ),
-          if (summary.mediaType == 'game' && summary.sumCurrent > 0)
-            _GroupFactChip(text: _groupHours(summary.sumCurrent, t)),
-        ],
-      ),
+  Widget build(BuildContext context) => DetailQuickFacts(
+    label: t.detail.quickFacts,
+    facts: [
+      t.franchise.partCount(count: summary.memberCount),
+      _mediaTypeLabel(summary.mediaType, t),
+      if (_groupReleaseLabel(summary.releaseStatus, t) case final status?)
+        status,
+      if (summary.totalEpisodes > 0)
+        t.detail.factsEpisodes(count: summary.totalEpisodes),
+      if (summary.totalChapters > 0)
+        t.detail.factsChapters(count: summary.totalChapters),
+      if (summary.totalPages > 0) t.detail.factsPages(count: summary.totalPages),
     ],
   );
-}
-
-class _GroupFactChip extends StatelessWidget {
-  const _GroupFactChip({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = TsundokuTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: theme.bgSurface.withAlpha(153),
-        border: Border.all(color: theme.borderSubtle),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: _numbers.copyWith(color: theme.textMuted, fontSize: 12),
-      ),
-    );
-  }
 }
 
 class _GroupFactList extends StatelessWidget {
@@ -1065,102 +1014,110 @@ class _GroupProgressPanel extends StatelessWidget {
     String unit(FranchiseMemberProgress member) =>
         _groupProgressUnitLabel(unitById[member.mediaId], t, compact: true);
     final totalLabel = [
-      if (isGame)
+      if (isGame && !mixedUnits)
         _groupHours(progress.sumCurrent, t)
       else if (!mixedUnits)
         '$unitLabel · ${_groupProgressValue(progress.sumCurrent, progress.sumTotal, t)}',
-      if (minutes > 0) _groupMinutes(minutes, t),
+      if (minutes > 0 && (!isGame || mixedUnits)) _groupMinutes(minutes, t),
     ].join(' · ');
+    final ring = Padding(
+      padding: const EdgeInsets.all(Workspace.tight),
+      child: CompletionRing(percent: ratio * 100, color: roles.progress),
+    );
+    final stats = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Workspace.tight,
+      children: [
+        _GroupSectionLabel(title: t.franchise.progressTitle),
+        Text(
+          t.franchise.membersCompleted(
+            current: progress.completedMembers,
+            total: progress.totalMembers,
+          ),
+        ),
+        if (totalLabel.isNotEmpty)
+          Tooltip(
+            message: isGame && !mixedUnits && minutes > 0
+                ? '${t.franchise.timeSpent} · ${_groupMinutes(minutes, t)}'
+                : t.franchise.timeSpent,
+            child: Text(
+              totalLabel,
+              style: _numbers.copyWith(color: theme.textSecondary),
+            ),
+          ),
+      ],
+    );
     return TsundokuPanel(
-      padding: EdgeInsets.all(theme.padding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
+        spacing: Workspace.inset,
         children: [
-          Row(
-            spacing: 16,
-            children: [
-              SizedBox.square(
-                dimension: 104,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: CircularProgressIndicator(
-                        value: ratio,
-                        strokeWidth: 5,
-                        strokeCap: StrokeCap.round,
-                        color: roles.progress,
-                        backgroundColor: theme.borderSubtle,
-                      ),
-                    ),
-                    Text(
-                      '${(ratio * 100).round()}%',
-                      style: _numbers.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    _GroupSectionLabel(title: t.franchise.progressTitle),
-                    Text(
-                      t.franchise.membersCompleted(
-                        current: progress.completedMembers,
-                        total: progress.totalMembers,
-                      ),
-                    ),
-                    if (totalLabel.isNotEmpty)
-                      Tooltip(
-                        message: t.franchise.timeSpent,
-                        child: Text(totalLabel, style: _numbers),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep a readable measure beside the scaled ring.
+              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              if (constraints.maxWidth < 240 * scale) {
+                return Column(
+                  spacing: Workspace.related,
+                  children: [ring, stats],
+                );
+              }
+              return Row(
+                spacing: Workspace.field,
+                children: [ring, Expanded(child: stats)],
+              );
+            },
           ),
-          if (members.isNotEmpty)
-            Row(
-              spacing: 3,
-              children: [
-                for (final (index, member) in members.indexed)
-                  Expanded(
-                    flex: mixedUnits
-                        ? 1
-                        : member.totalProgress.clamp(1, 100000),
-                    child: Tooltip(
-                      key: ValueKey(
-                        'franchise-progress-segment-${member.mediaId}',
-                      ),
-                      message:
-                          '${member.title} · ${_groupProgressValue(member.currentProgress, member.totalProgress, t)} ${unit(member)}',
-                      child: LinearProgressIndicator(
-                        borderRadius: BorderRadius.circular(3),
-                        minHeight: 10,
-                        color: colors[index % colors.length],
-                        backgroundColor: roles.track,
-                        value: _memberRatio(member),
+          if (members.length > 1)
+            LayoutBuilder(
+              builder: (context, constraints) => Row(
+                // Long franchises must leave room for actual segment fills.
+                spacing: (constraints.maxWidth / (2 * members.length))
+                    .clamp(0.0, Workspace.tight)
+                    .toDouble(),
+                children: [
+                  for (final (index, member) in members.indexed)
+                    Expanded(
+                      flex: mixedUnits
+                          ? 1
+                          : member.totalProgress.clamp(1, 100000),
+                      child: Tooltip(
+                        key: ValueKey(
+                          'franchise-progress-segment-${member.mediaId}',
+                        ),
+                        message:
+                            '${member.title} · ${_groupProgressValue(member.currentProgress, member.totalProgress, t)} ${unit(member)}',
+                        child: LinearProgressIndicator(
+                          borderRadius: BorderRadius.circular(Workspace.tight),
+                          minHeight: Workspace.related,
+                          color: colors[index % colors.length],
+                          backgroundColor: roles.track,
+                          value: _memberRatio(member),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          for (final (index, member) in members.indexed)
-            _GroupMemberProgressRow(
-              t: t,
-              progress: member,
-              unitLabel: unit(member),
-              color: colors[index % colors.length],
-              busy: busy.contains(member.mediaId),
-              onOpen: () => onOpen(member.mediaId),
-              onStep: (delta) => onStep(member, delta),
+          if (members.isNotEmpty)
+            Column(
+              children: [
+                for (final (index, member) in members.indexed) ...[
+                  if (index > 0)
+                    Divider(height: Workspace.field, color: theme.borderSubtle),
+                  _GroupMemberProgressRow(
+                    t: t,
+                    progress: member,
+                    unitLabel: unit(member),
+                    color: members.length > 1
+                        ? colors[index % colors.length]
+                        : null,
+                    busy: busy.contains(member.mediaId),
+                    onOpen: () => onOpen(member.mediaId),
+                    onStep: (delta) => onStep(member, delta),
+                  ),
+                ],
+              ],
             ),
         ],
       ),
@@ -1182,7 +1139,7 @@ class _GroupMemberProgressRow extends StatelessWidget {
   final Translations t;
   final FranchiseMemberProgress progress;
   final String unitLabel;
-  final Color color;
+  final Color? color;
   final bool busy;
   final VoidCallback onOpen;
   final ValueChanged<int> onStep;
@@ -1190,53 +1147,57 @@ class _GroupMemberProgressRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
-    final title = Row(
-      spacing: Workspace.related,
-      children: [
-        Container(
-          width: 4,
-          height: 30,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _GroupLink(title: progress.title, onOpen: onOpen),
-              Text(
-                statusLabel(progress.completionStatus, t),
-                style: TextStyle(color: theme.textSecondary, fontSize: 12),
+    final type = Theme.of(context).textTheme;
+    final title = Semantics(
+      link: true,
+      child: TextButton(
+        isSemanticButton: false,
+        onPressed: onOpen,
+        child: Row(
+          spacing: Workspace.related,
+          children: [
+            if (color case final marker?)
+              Container(
+                width: Workspace.related,
+                height: Workspace.related,
+                decoration: BoxDecoration(color: marker, shape: BoxShape.circle),
               ),
-            ],
-          ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Workspace.tight,
+                children: [
+                  Text(progress.title, style: type.titleSmall),
+                  Text(
+                    statusLabel(progress.completionStatus, t),
+                    style: type.bodySmall?.copyWith(color: theme.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
-    final stepper = Row(
+    final count = Text(
+      '${_groupProgressValue(progress.currentProgress, progress.totalProgress, t)} $unitLabel',
+      textAlign: TextAlign.end,
+      style: _numbers,
+    );
+    final steps = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: Workspace.related,
       children: [
-        _GroupAction(
-          label: t.franchise.decreaseProgress(title: progress.title),
-          icon: LucideIcons.minus,
-          iconOnly: true,
+        IconButton(
+          tooltip: t.franchise.decreaseProgress(title: progress.title),
+          icon: const Icon(LucideIcons.minus, size: Workspace.icon),
           onPressed: busy || progress.currentProgress <= 0
               ? null
               : () => onStep(-1),
         ),
-        Flexible(
-          child: Text(
-            '${_groupProgressValue(progress.currentProgress, progress.totalProgress, t)} $unitLabel',
-            style: _numbers,
-          ),
-        ),
-        _GroupAction(
-          label: t.franchise.increaseProgress(title: progress.title),
-          icon: LucideIcons.plus,
-          iconOnly: true,
+        IconButton(
+          tooltip: t.franchise.increaseProgress(title: progress.title),
+          icon: const Icon(LucideIcons.plus, size: Workspace.icon),
           onPressed:
               busy ||
                   (progress.totalProgress > 0 &&
@@ -1249,18 +1210,25 @@ class _GroupMemberProgressRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        if (constraints.maxWidth < 360 * scale) {
+        if (constraints.maxWidth < 400 * scale) {
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: Workspace.related,
-            children: [title, stepper],
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Workspace.tight,
+            children: [
+              title,
+              Row(
+                spacing: Workspace.related,
+                children: [Expanded(child: count), steps],
+              ),
+            ],
           );
         }
         return Row(
           spacing: Workspace.related,
           children: [
-            Expanded(child: title),
-            Flexible(child: stepper),
+            Expanded(flex: 3, child: title),
+            Expanded(flex: 2, child: count),
+            steps,
           ],
         );
       },

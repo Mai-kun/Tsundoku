@@ -35,7 +35,6 @@ class QuickFactsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
 
     final typeWire = media.type.wire;
     String typeLabel;
@@ -128,9 +127,27 @@ class QuickFactsSection extends ConsumerWidget {
       ?country,
     ];
 
+    return DetailQuickFacts(label: t.detail.quickFacts, facts: facts);
+  }
+}
+
+/// Short metadata below the title of a single work or a franchise.
+class DetailQuickFacts extends StatelessWidget {
+  const DetailQuickFacts({
+    super.key,
+    required this.label,
+    required this.facts,
+  });
+
+  final String label;
+  final List<String> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     return Semantics(
       container: true,
-      label: t.detail.quickFacts,
+      label: label,
       child: Wrap(
         spacing: Workspace.field,
         runSpacing: Workspace.tight,

@@ -12,7 +12,7 @@ import '../../shared/platform/platform.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/badge.dart';
 import '../../shared/ui/context_menu_controller.dart';
-import '../../shared/ui/panel.dart';
+import 'detail_hero_columns.dart';
 import 'detail_types.dart';
 
 /// Characteristics shared by individual titles and franchise groups.
@@ -61,101 +61,103 @@ class _DetailCharacteristicsPanelState
         .where((row) => row?.label != t.detail.genresLabel)
         .toList();
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            t.detail.detailsTitle,
-            style: Theme.of(context).textTheme.titleSmall,
+    return DetailHeroPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              t.detail.detailsTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
-        ),
-        Flexible(
-          child: TsundokuPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          SizedBox(height: th.gap),
+          if (genreChips.isNotEmpty) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (genreChips.isNotEmpty) ...[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        spacing: 4,
-                        children: [
-                          Text(
-                            t.detail.genresLabel,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: th.textMuted,
-                            ),
-                          ),
-                          if (hiddenGenreCount > 0)
-                            IconButton(
-                              tooltip: _showAllGenres
-                                  ? t.detail.collapse
-                                  : t.detail.genresMore(
-                                      count: hiddenGenreCount,
-                                    ),
-                              onPressed: () => setState(
-                                () => _showAllGenres = !_showAllGenres,
-                              ),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 24,
-                                minHeight: 24,
-                              ),
-                              icon: AnimatedRotation(
-                                turns: _showAllGenres ? 0.5 : 0,
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                child: Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 14,
-                                  color: th.textMuted,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final genre
-                              in _showAllGenres
-                                  ? genreChips
-                                  : genreChips.take(_genrePreviewLimit))
-                            TsundokuBadge(
-                              tone: BadgeTone.neutral,
-                              size: BadgeSize.sm,
-                              filled: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              child: Text(genreLabel(genre, t, locale)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  if (specRows.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Divider(height: 1, color: th.borderSubtle),
-                    ),
-                ],
-                Column(
-                  spacing: 10,
+                Row(
+                  spacing: Workspace.tight,
                   children: [
+                    Flexible(
+                      child: Text(
+                        t.detail.genresLabel,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: th.textMuted,
+                        ),
+                      ),
+                    ),
+                    if (hiddenGenreCount > 0)
+                      IconButton(
+                        tooltip: _showAllGenres
+                            ? t.detail.collapse
+                            : t.detail.genresMore(
+                                count: hiddenGenreCount,
+                              ),
+                        onPressed: () => setState(
+                          () => _showAllGenres = !_showAllGenres,
+                        ),
+                        icon: AnimatedRotation(
+                          turns: _showAllGenres ? 0.5 : 0,
+                          duration: th.motion(Workspace.settle),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            LucideIcons.chevronDown,
+                            size: Workspace.icon,
+                            color: th.textMuted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final genre
+                        in _showAllGenres
+                            ? genreChips
+                            : genreChips.take(_genrePreviewLimit))
+                      TsundokuBadge(
+                        tone: BadgeTone.neutral,
+                        size: BadgeSize.sm,
+                        filled: false,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(genreLabel(genre, t, locale)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            if (specRows.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Divider(height: 1, color: th.borderSubtle),
+              ),
+          ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Preserve aligned pairs when both columns can fit a readable value.
+              final cellWidth = MediaQuery.textScalerOf(context).scale(12) * 9;
+              final single = constraints.maxWidth < 2 * cellWidth + Workspace.field;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: th.gap,
+                children: [
+                  if (single)
+                    for (final row in specRows.nonNulls)
+                      _SpecCell(row: row, th: th)
+                  else
                     for (var index = 0; index < specRows.length; index += 2)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
+                        spacing: Workspace.field,
                         children: [
                           for (final row in [
                             specRows[index],
@@ -171,13 +173,12 @@ class _DetailCharacteristicsPanelState
                             ),
                         ],
                       ),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -191,7 +192,7 @@ class _SpecCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 3,
+    spacing: Workspace.tight,
     children: [
       Text(
         row.label,

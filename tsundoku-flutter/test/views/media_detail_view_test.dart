@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart' show Workspace;
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
@@ -1504,6 +1505,17 @@ void main() {
       if (isWide) {
         expect(facts.left, greaterThan(header.right));
         expect(facts.top, closeTo(header.top, 1));
+        final title = tester.getTopLeft(find.descendant(
+          of: find.byType(DetailHeader),
+          matching: find.text('Frieren'),
+        ));
+        final heading = tester.getTopLeft(find.descendant(
+          of: characteristics,
+          matching: find.text('Характеристики'),
+        ));
+        expect(heading.dy, title.dy);
+        expect(heading.dx - facts.left, closeTo(title.dx - header.left, .01));
+        expect(heading.dy, greaterThan(facts.top));
         expect(tabs.top, greaterThan(header.bottom));
         expect(facts.width / (facts.width + header.width), closeTo(0.4, 0.03));
       } else {
@@ -1511,6 +1523,10 @@ void main() {
         expect(facts.left, closeTo(header.left, 1));
       }
       expect(tabs.top, greaterThan(facts.bottom));
+      expect(
+        tabs.top - header.expandToInclude(facts).bottom,
+        closeTo(Workspace.field, .01),
+      );
       if (!isWide) {
         final sidebar = find.byType(DetailSidebar);
         final sidebarTop = tester.getTopLeft(sidebar).dy;

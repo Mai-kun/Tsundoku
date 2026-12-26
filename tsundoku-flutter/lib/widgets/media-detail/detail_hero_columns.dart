@@ -20,7 +20,8 @@ class DetailHeroColumns extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 600) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth < 600 * textScale) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: Workspace.inset,
@@ -38,6 +39,26 @@ class DetailHeroColumns extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Title and characteristics use the same inset and independent natural heights.
+class DetailHeroPanel extends StatelessWidget {
+  const DetailHeroPanel({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    return Container(
+      padding: EdgeInsets.all(theme.padding),
+      decoration: BoxDecoration(
+        color: theme.roles.header,
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
+      ),
+      child: child,
     );
   }
 }

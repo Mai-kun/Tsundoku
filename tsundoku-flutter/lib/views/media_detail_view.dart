@@ -4474,7 +4474,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             genres: media.genres ?? const [],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Workspace.field),
         DetailTabs(
           active: st._activeSubTab,
           mediaType: media.type.wire,
@@ -4488,7 +4488,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           galleryCount: media.gallery?.length ?? 0,
           onSelect: st._selectSubTab,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Workspace.inset),
         // Panel stack: incoming slides over, outgoing recedes (grid cell
         // overlap → AnimatedSwitcher stack).
         AnimatedSwitcher(

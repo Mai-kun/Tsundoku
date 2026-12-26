@@ -142,6 +142,27 @@ void main() {
     expect(recorder.attempts, 1);
   });
 
+  testWidgets('selection preserves tile and label geometry across the palette grid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(768, 1060));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _mount(tester);
+    final tiles = [
+      for (final family in PaletteFamily.values)
+        find.byKey(ValueKey('appearance-${family.name}')),
+    ];
+    List<Rect> bounds() => [
+      for (final tile in tiles) ...[
+        tester.getRect(tile),
+        tester.getRect(find.descendant(of: tile, matching: find.byType(Text))),
+      ]
+    ];
+    final before = bounds();
+    expect(tiles.map(tester.getSize).toSet(), hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('appearance-logisticOne')));
+    await tester.pumpAndSettle();
+    expect(bounds(), before);
+  });
+
   testWidgets('flavor options keep the palette grid anchored', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1080, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));

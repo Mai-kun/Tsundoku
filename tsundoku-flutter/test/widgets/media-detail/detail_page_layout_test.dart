@@ -46,6 +46,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Back'), local ? findsOneWidget : findsNothing);
       final sidebarY = tester.getTopLeft(find.text('Sidebar')).dy;
+      if (available == 784 && scale == 1) {
+        expect(tester.getTopLeft(find.text('Content')).dy, sidebarY);
+        expect(
+          tester.getTopLeft(find.text('Content')).dx,
+          greaterThan(tester.getTopRight(find.text('Sidebar')).dx),
+        );
+      }
       if (local) {
         expect(
           sidebarY,
@@ -64,6 +71,8 @@ void main() {
     for (final (width, sidebar, stacked) in [
       (390.0, true, true),
       (390.0, false, false),
+      (700.0, true, true),
+      (1024.0, true, false),
       (1440.0, true, false),
     ]) {
       await tester.binding.setSurfaceSize(Size(width, 800));

@@ -65,9 +65,20 @@ class DetailPageLayout extends StatelessWidget {
         ),
         _ => padding.right,
       };
-      if (sidebar == null ||
-          constraints.maxWidth - padding.left - rightInset <
-              Workspace.desktop) {
+      // The shell has already reserved space for its navigation rail and
+      // margins. Reserve room for one readable column beside the cover.
+      // The hero and progress sections can reflow independently inside it.
+      final remaining =
+          constraints.maxWidth -
+          padding.left -
+          rightInset -
+          sidebarWidth -
+          Workspace.group;
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final minimum = MediaQuery.sizeOf(context).width >= Workspace.desktop
+          ? 400.0
+          : 600.0;
+      if (sidebar == null || remaining < minimum * scale) {
         final body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

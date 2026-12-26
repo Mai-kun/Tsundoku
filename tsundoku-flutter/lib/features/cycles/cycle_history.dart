@@ -501,6 +501,33 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
     }
   }
 
+  Widget _confirmationActions(Translations t, String caption) {
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Workspace.related,
+      runSpacing: Workspace.related,
+      children: [
+        TextButton(
+          onPressed: () => _open(_Mode.history),
+          child: Text(t.common.cancel),
+        ),
+        if (!_reloadRequired)
+          if (_mode == _Mode.remove)
+            TsundokuButton(
+              variant: ButtonVariant.danger,
+              onPressed: _busy ? null : _submit,
+              child: Text(caption),
+            )
+          else
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: Text(_mode == _Mode.edit ? t.common.save : caption),
+            ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
@@ -610,27 +637,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
                                   ),
                                 ),
                             ],
-                            if (!list && !_reloadRequired)
-                              if (_mode == _Mode.remove)
-                                TsundokuButton(
-                                  variant: ButtonVariant.danger,
-                                  onPressed: _busy ? null : _submit,
-                                  child: Text(caption),
-                                )
-                              else
-                                FilledButton(
-                                  onPressed: _busy ? null : _submit,
-                                  child: Text(
-                                    _mode == _Mode.edit
-                                        ? t.common.save
-                                        : caption,
-                                  ),
-                                ),
-                            if (!list)
-                              TextButton(
-                                onPressed: () => _open(_Mode.history),
-                                child: Text(t.common.cancel),
-                              ),
+                            if (!list) _confirmationActions(t, caption),
                           ],
                         ),
                       ),

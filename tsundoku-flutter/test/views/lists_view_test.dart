@@ -193,6 +193,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('rows without artwork fit the fallback icon to the title', (
+    tester,
+  ) async {
+    final list = _sampleLists().last;
+    await _pumpListsView(
+      tester,
+      api: _StubListsApi(onGetLists: () async => [list]),
+    );
+
+    final avatar = tester.getRect(find.byType(CircleAvatar));
+    final title = tester.getRect(find.text(list.name));
+    expect(title.top - avatar.bottom, inInclusiveRange(0, avatar.height / 2));
+  });
+
+  testWidgets('a fallback beside artwork preserves title alignment', (
+    tester,
+  ) async {
+    await _pumpListsView(tester);
+    final lists = _sampleLists();
+    expect(
+      tester.getTopLeft(find.text(lists.first.name)).dy,
+      tester.getTopLeft(find.text(lists.last.name)).dy,
+    );
+  });
+
   testWidgets('renders empty state when there are no lists', (tester) async {
     CustomListSummary? createdList;
     final api = _StubListsApi(onGetLists: () => Future.value(const []));

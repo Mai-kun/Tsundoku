@@ -389,6 +389,9 @@ void main() {
     await pumpHistoryView(tester, api: api);
     await tester.pumpAndSettle();
 
+    final filters = tester.getRect(find.byType(FilterChip));
+    final title = tester.getRect(find.text('Хроника пуста'));
+    expect(title.top - filters.bottom, lessThan(filters.height * 2));
     expect(find.text('Хроника пуста'), findsOneWidget);
     expect(
       find.textContaining('Отметьте тайтлы как завершённые'),

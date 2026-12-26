@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -827,33 +828,38 @@ class ListsViewState extends ConsumerState<ListsView>
                 .floor()
                 .clamp(1, 4)
                 .toInt();
+        Widget buildRow(List<CustomListSummary> row) {
+          // Share the preview slot only when a neighbor needs real artwork.
+          final hasArtwork = row.any(
+            (list) => list.previewCovers.any((url) => url?.isNotEmpty ?? false),
+          );
+          return IntrinsicHeight(
+            child: Row(
+              spacing: tokens.padding,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final list in row)
+                  Expanded(
+                    child: _buildListCard(
+                      list,
+                      t,
+                      locale,
+                      tokens,
+                      hasArtwork: hasArtwork,
+                    ),
+                  ),
+                for (var c = row.length; c < crossAxisCount; c++)
+                  const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          );
+        }
+
         return Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: tokens.padding,
           children: [
-            for (var i = 0; i < _lists.length; i += crossAxisCount) ...[
-              if (i > 0) SizedBox(height: tokens.padding),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var c = 0; c < crossAxisCount; c++) ...[
-                      if (c > 0) SizedBox(width: tokens.padding),
-                      if (i + c < _lists.length)
-                        Expanded(
-                          child: _buildListCard(
-                            _lists[i + c],
-                            t,
-                            locale,
-                            tokens,
-                          ),
-                        )
-                      else
-                        const Expanded(child: SizedBox.shrink()),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+            for (final row in _lists.slices(crossAxisCount)) buildRow(row),
           ],
         );
       },
@@ -864,8 +870,9 @@ class ListsViewState extends ConsumerState<ListsView>
     CustomListSummary list,
     Translations t,
     Locale locale,
-    TsundokuTheme tokens,
-  ) {
+    TsundokuTheme tokens, {
+    required bool hasArtwork,
+  }) {
     final listColor = customListColor(list.color);
     final type = Theme.of(context).textTheme;
     return Card(
@@ -884,7 +891,7 @@ class ListsViewState extends ConsumerState<ListsView>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: tokens.gap,
                 children: [
-                  _buildCardCovers(list, listColor),
+                  _buildCardCovers(list, listColor, hasArtwork: hasArtwork),
                   Text(list.name, style: type.titleMedium),
                   if (list.description?.isNotEmpty ?? false)
                     Text(
@@ -934,7 +941,11 @@ class ListsViewState extends ConsumerState<ListsView>
     );
   }
 
-  Widget _buildCardCovers(CustomListSummary list, Color listColor) {
+  Widget _buildCardCovers(
+    CustomListSummary list,
+    Color listColor, {
+    required bool hasArtwork,
+  }) {
     final covers = list.previewCovers
         .whereType<String>()
         .where((s) => s.isNotEmpty)
@@ -942,7 +953,7 @@ class ListsViewState extends ConsumerState<ListsView>
     // Bound artwork to a 2:3 slot. Each cover uses one image instance, even
     // when the list has only one cover. Never overflow a narrow card.
     return SizedBox(
-      height: 144,
+      height: hasArtwork ? 144 : null,
       child: Center(
         child: covers.isEmpty
             ? CircleAvatar(

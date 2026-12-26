@@ -75,6 +75,17 @@ void main() {
       .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
       .value!;
 
+  testWidgets('increment target stays put at digit and shortcut boundaries', (tester) async {
+    await pumpCard(tester, value: 9, total: 20, percent: 45);
+    final target = tester.getRect(find.text('+1'));
+    for (final n in [10, 15, 16]) {
+      await pumpCard(tester, value: n, total: 20, percent: n * 5.0);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('+1')), target);
+      expect(find.text('+5'), n <= 15 ? findsOneWidget : findsNothing);
+    }
+  });
+
   testWidgets('ring starts at rest, interpolates only changes, then idles', (
     tester,
   ) async {

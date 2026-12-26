@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
@@ -60,7 +62,9 @@ class DetailSynopsisTabs extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _strip);
+
+  Widget _strip(BuildContext context, BoxConstraints constraints) {
     final theme = TsundokuTheme.of(context);
     final direction = Directionality.of(context);
     final painter = TextPainter(
@@ -69,13 +73,49 @@ class DetailSynopsisTabs extends StatelessWidget {
       locale: Localizations.maybeLocaleOf(context),
       maxLines: 1,
     );
-    final widths = <double>[];
+    final target = theme.target(context);
+    final natural = <double>[];
     for (final tab in tabs) {
       painter.text = TextSpan(text: tab.label, style: _style);
       painter.layout();
-      widths.add(painter.width.ceilToDouble() + _padding.horizontal);
+      natural.add(
+        math.max(target, painter.width.ceilToDouble() + _padding.horizontal),
+      );
     }
     painter.dispose();
+
+    // A few long part names should not push the active part off screen.
+    // Share the excess across long labels. Keep short labels intact and
+    // retain horizontal scrolling for large collections and large text.
+    final minimum = MediaQuery.textScalerOf(context).scale(Workspace.touch * 2);
+    final excess =
+        natural.fold(0.0, (a, b) => a + b) +
+        _gap * (tabs.length - 1) -
+        constraints.maxWidth;
+    double slack(double width) => math.max(0.0, width - minimum);
+    final available = natural.fold(0.0, (a, b) => a + slack(b));
+    final widths = excess > 0 && available >= excess
+        ? [
+            for (final width in natural)
+              width - slack(width) * excess / available,
+          ]
+        : natural;
+
+    Widget label(int index) {
+      final text = Text(
+        tabs[index].label,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+      );
+      return widths[index] < natural[index]
+          ? Tooltip(
+              message: tabs[index].label,
+              excludeFromSemantics: true,
+              child: text,
+            )
+          : text;
+    }
 
     final hasSelection = selectedIndex >= 0 && selectedIndex < tabs.length;
     final offset = hasSelection
@@ -109,14 +149,10 @@ class DetailSynopsisTabs extends StatelessWidget {
                               ? theme.textPrimary
                               : null,
                           padding: _padding,
+                          minimumSize: Size.square(target),
                         ),
                         onPressed: () => onSelect(index),
-                        child: Text(
-                          tab.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: label(index),
                       ),
                     ),
                   ),
@@ -129,7 +165,9 @@ class DetailSynopsisTabs extends StatelessWidget {
                 bottom: 0,
                 width: widths[selectedIndex],
                 height: 2,
-                duration: const Duration(milliseconds: 220),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : theme.motion(Workspace.settle),
                 curve: Curves.easeOutCubic,
                 child: IgnorePointer(
                   child: DecoratedBox(

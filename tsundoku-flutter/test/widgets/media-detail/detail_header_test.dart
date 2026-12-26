@@ -5,10 +5,52 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_synopsis_tab.dart';
 
 /// Тесты `DetailHeader.svelte`: заголовок/оригинал, рейтинги (score
 /// + голоса), синопсис clamp/раскрытие.
 void main() {
+  testWidgets(
+    'a long selected synopsis fits the strip and exposes its full title',
+    (tester) async {
+      const title = '2. The Lighthouse at the End of the Northern Line';
+      var selected = 1;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 356,
+              child: DetailSynopsisTabs(
+                selectedIndex: selected,
+                tabs: const [
+                  (key: ValueKey('part1'), label: '1. The Gardens of Glass'),
+                  (key: ValueKey('part2'), label: title),
+                  (key: ValueKey('parts'), label: 'All'),
+                ],
+                onSelect: (index) => selected = index,
+              ),
+            ),
+          ),
+        ),
+      );
+      final strip = tester.getRect(find.byType(DetailSynopsisTabs));
+      final marker = tester.getRect(
+        find.byKey(const ValueKey('synopsis-tab-underline')),
+      );
+      expect(marker.right, lessThanOrEqualTo(strip.right));
+      expect(find.byTooltip(title), findsOneWidget);
+      final all = find.byKey(const ValueKey('parts'));
+      expect(
+        tester.getSize(all).shortestSide,
+        greaterThanOrEqualTo(Workspace.touch),
+      );
+      await tester.tap(all);
+      expect(selected, 2);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   Future<void> pumpHeader(
     WidgetTester tester, {
     String title = 'Норагами',

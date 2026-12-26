@@ -236,7 +236,15 @@ void main() {
     );
     final t = container.read(i18n.tProvider);
     final c = t.cycles;
-    expect(find.byTooltip(title), findsOneWidget);
+    // material_ui owns this tooltip. Its RawTooltip omits the duplicate
+    // semantic label because the full title is already accessible as text.
+    final header = find.text(title);
+    final tooltip = tester.widget<Tooltip>(
+      find.ancestor(of: header, matching: find.byType(Tooltip)),
+    );
+    expect(tooltip.message, title);
+    expect(tooltip.excludeFromSemantics, isTrue);
+    expect(tester.widget<Text>(header).maxLines, 2);
     expect(find.text(c.watchCount(count: 1)), findsOneWidget);
     expect(find.textContaining(c.season(number: 1)), findsOneWidget);
     final last = find.text('${c.season(number: 5)} · ${c.episodes} · 12 / 12');

@@ -1,8 +1,66 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 
 void main() {
+  testWidgets(
+    'checking a segment and moving focus keep both touch targets stable',
+    (tester) async {
+      var selected = 1;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: StatefulBuilder(
+                builder: (context, update) => TsundokuSegmentedControl<int>(
+                  expand: true,
+                  showCheckmark: true,
+                  value: selected,
+                  options: const [
+                    SegmentedOption(value: 1, label: 'One'),
+                    SegmentedOption(value: 2, label: 'Two'),
+                  ],
+                  onChanged: (value) => update(() => selected = value),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final options = find.byType(InkWell);
+      final first = tester.getRect(options.first);
+      final second = tester.getRect(options.last);
+      final initialLabel = tester.getRect(find.text('Two'));
+      expect(first.height, greaterThanOrEqualTo(Workspace.touch));
+      expect(first.height, second.height);
+      BoxDecoration? outline(Finder option) {
+        final box = find.descendant(of: option, matching: find.byType(Container));
+        return tester.widget<Container>(box.first).foregroundDecoration as BoxDecoration?;
+      }
+      expect(outline(options.first), isNull);
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(outline(options.last)?.border?.top.width, Workspace.focusWidth);
+      expect(tester.getRect(find.text('Two')), initialLabel);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(selected, 2);
+      expect(find.text('✓ Two'), findsOneWidget);
+      expect(tester.getRect(options.first), first);
+      expect(tester.getRect(options.last), second);
+      expect(find.byType(AnimatedPositioned), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   testWidgets('pending methods expose disabled segments without activation', (
     tester,
   ) async {

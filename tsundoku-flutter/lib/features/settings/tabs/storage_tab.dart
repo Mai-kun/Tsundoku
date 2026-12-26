@@ -498,36 +498,20 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                       ),
                     ],
 
-                    const SizedBox(height: 16),
-                    InkWell(
-                      onTap: _isSavingStorage
+                    const SizedBox(height: Workspace.related),
+                    CheckboxListTile(
+                      value: _migrateExistingData,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      horizontalTitleGap: Workspace.related,
+                      onChanged: _isSavingStorage
                           ? null
-                          : () => setState(
-                              () =>
-                                  _migrateExistingData = !_migrateExistingData,
+                          : (value) => setState(
+                              () => _migrateExistingData = value ?? false,
                             ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Checkbox(
-                            value: _migrateExistingData,
-
-                            onChanged: _isSavingStorage
-                                ? null
-                                : (val) => setState(
-                                    () => _migrateExistingData = val ?? false,
-                                  ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              t.settingsModal.storage.migrateLabel,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: theme.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
+                      title: Text(
+                        t.settingsModal.storage.migrateLabel,
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
 

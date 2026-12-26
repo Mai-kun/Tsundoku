@@ -10,12 +10,8 @@ class SegmentedOption<T> {
   const SegmentedOption({required this.value, required this.label, this.icon});
 }
 
-/// Unified segmented control (pill tabs) strictly sized to its content (not stretched
-/// full-width unless [expand] is explicitly set to true).
-/// Matches Svelte styling:
-/// - Background `bgCard` or `#131720` / `white/[0.04]`, border `white/5`, rounded 12px, padding 3px/4px.
-/// - Selected tab uses the selected surface and strong text.
-/// - Inactive tabs: transparent, text-muted, font-weight 500, hover: text-ink.
+/// One shared surface. The selected segment uses either a checkmark or
+/// an edge. Keyboard focus is painted over the control without resizing it.
 class TsundokuSegmentedControl<T> extends StatefulWidget {
   final List<SegmentedOption<T>> options;
   final T value;
@@ -53,7 +49,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
     this.activeTextColor,
     this.inactiveTextColor,
     this.fontSize = 13.0,
-    this.padding = const EdgeInsets.all(3.0),
+    this.padding = const EdgeInsets.all(Workspace.tight),
   });
 
   @override
@@ -63,8 +59,8 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
 
 class _TsundokuSegmentedControlState<T>
     extends State<TsundokuSegmentedControl<T>> {
-  static const _optionPadding = 12.0;
-  static const _optionGap = 4.0;
+  static const _optionPadding = Workspace.field;
+  static const _optionGap = Workspace.tight;
   static const _iconGap = Workspace.tight;
   double get _iconSize => Workspace.iconSmall;
 
@@ -84,7 +80,7 @@ class _TsundokuSegmentedControlState<T>
   bool _needsColumn(BuildContext context, double width) {
     final count = widget.options.length;
     if (count == 0 || !width.isFinite) return false;
-    final inner = width - widget.padding.horizontal - 2; // 1px border per edge
+    final inner = width - widget.padding.horizontal;
     final cell = (inner - _optionGap * (count - 1)) / count;
     final labelWidth = cell - 2 * _optionPadding;
     final style = DefaultTextStyle.of(context).style.copyWith(
@@ -182,13 +178,17 @@ class _TsundokuSegmentedControlState<T>
             ? Colors.black
             : Colors.white);
     final inactText = widget.inactiveTextColor ?? th.textMuted;
-    final slide = widget.animateSelection && !vertical && !th.reducedMotion;
+    final slide = widget.animateSelection &&
+        !vertical &&
+        !th.reducedMotion &&
+        !MediaQuery.disableAnimationsOf(context);
     final hasMeasuredPill = slide && _pillLeft != null && _pillWidth != null;
 
     final children = <Widget>[];
     for (int i = 0; i < widget.options.length; i++) {
       final opt = widget.options[i];
       final isSelected = opt.value == widget.value;
+      final focused = widget.enabled && _focusedIndex == i;
       final isHovered = widget.enabled && _hoveredIndex == i && !isSelected;
       final fgColor = !widget.enabled
           ? th.roles.disabled
@@ -226,19 +226,15 @@ class _TsundokuSegmentedControlState<T>
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
           borderRadius: BorderRadius.circular(Workspace.radius),
-          child: AnimatedContainer(
-            duration: Duration.zero,
-            curve: Curves.easeOutCubic,
-            height: widget.adaptive ? null : widget.itemHeight,
-            constraints: widget.adaptive
-                ? BoxConstraints(
-                    minHeight: (widget.itemHeight ?? 0).clamp(
-                      th.target(context),
-                      double.infinity,
-                    ),
-                  )
-                : null,
+          child: Container(
+            constraints: BoxConstraints(
+              minHeight: (widget.itemHeight ?? 0).clamp(
+                th.target(context),
+                double.infinity,
+              ),
+            ),
             alignment: widget.itemHeight != null ? Alignment.center : null,
             padding: EdgeInsets.symmetric(
               horizontal: _optionPadding,
@@ -246,9 +242,14 @@ class _TsundokuSegmentedControlState<T>
                   ? Workspace.tight
                   : 0,
             ),
-            foregroundDecoration: isSelected && _focusedIndex != i
+            foregroundDecoration: focused || (isSelected && !widget.showCheckmark)
                 ? BoxDecoration(
-                    border: Border.all(color: th.roles.edge),
+                    border: Border.all(
+                      color: focused
+                          ? (isSelected && widget.activeColor != null ? actText : th.roles.ring)
+                          : widget.enabled ? th.roles.edge : th.roles.line,
+                      width: focused ? Workspace.focusWidth : Workspace.hairline,
+                    ),
                     borderRadius: BorderRadius.circular(Workspace.radius),
                   )
                 : null,
@@ -259,12 +260,6 @@ class _TsundokuSegmentedControlState<T>
                   ? Theme.of(context).hoverColor
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(Workspace.radius),
-              border: _focusedIndex == i
-                  ? Border.all(
-                      color: isSelected ? actText : th.roles.ring,
-                      width: Workspace.focusWidth,
-                    )
-                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -343,8 +338,7 @@ class _TsundokuSegmentedControlState<T>
       padding: widget.padding,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: th.borderSubtle),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
       ),
       child: widget.expand || vertical
           ? content

@@ -42,7 +42,9 @@ class CloseAppModal extends ConsumerStatefulWidget {
 }
 
 class _CloseAppModalState extends ConsumerState<CloseAppModal> {
-  _CloseChoice _choice = _CloseChoice.tray; // choice = $state("tray")
+  _CloseChoice _choice = _CloseChoice.tray;
+  _CloseChoice? _focusedChoice;
+  bool _rememberFocused = false;
   bool _rememberChoice = false;
   bool _isApplying = false;
 
@@ -85,7 +87,57 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
     final th = TsundokuTheme.of(context);
 
     final labels = t.closeAppModal;
-    final type = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final type = theme.textTheme;
+    final roles = th.roles;
+    const inset = EdgeInsets.symmetric(horizontal: Workspace.tight);
+    RoundedRectangleBorder shape(bool focused) => RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(Workspace.radius),
+      side: BorderSide(
+        width: Workspace.focusWidth,
+        color: focused && !_isApplying ? roles.ring : Colors.transparent,
+      ),
+    );
+
+    Widget option(_CloseChoice value, String title, String description) {
+      final selected = _choice == value;
+      // ListTile paints its own ink over the selected surface. Keep that
+      // surface visible under the pointer and draw keyboard focus separately.
+      return Theme(
+        data: theme.copyWith(
+          hoverColor: selected ? Colors.transparent : roles.subtle,
+          focusColor: Colors.transparent,
+        ),
+        child: RadioListTile<_CloseChoice>(
+          value: value,
+          enabled: !_isApplying,
+          selected: selected,
+          selectedTileColor: roles.selected,
+          shape: shape(_focusedChoice == value),
+          onFocusChange: (focused) {
+            if (focused || _focusedChoice == value) {
+              setState(() => _focusedChoice = focused ? value : null);
+            }
+          },
+          contentPadding: inset,
+          horizontalTitleGap: Workspace.tight,
+          minVerticalPadding: Workspace.related,
+          title: Text(
+            title,
+            style: type.titleSmall?.copyWith(
+              color: _isApplying ? roles.disabled : roles.text,
+            ),
+          ),
+          subtitle: Text(
+            description,
+            style: type.bodyMedium?.copyWith(
+              color: _isApplying ? roles.disabled : roles.muted,
+            ),
+          ),
+        ),
+      );
+    }
+
     return TsundokuModal(
       isOpen: true,
       closable: !_isApplying,
@@ -98,7 +150,7 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
               header: true,
               child: Text(labels.title, style: type.titleLarge),
             ),
-            SizedBox(height: th.gap),
+            SizedBox(height: th.padding),
             RadioGroup<_CloseChoice>(
               groupValue: _choice,
               onChanged: (value) {
@@ -107,48 +159,36 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                 }
               },
               child: Column(
+                spacing: Workspace.tight,
                 children: [
-                  for (final (choice, title, description) in [
-                    (
-                      _CloseChoice.tray,
-                      labels.backgroundTitle,
-                      labels.backgroundDescription,
-                    ),
-                    (
-                      _CloseChoice.exit,
-                      labels.exitTitle,
-                      labels.exitDescription,
-                    ),
-                  ])
-                    RadioListTile<_CloseChoice>(
-                      value: choice,
-                      enabled: !_isApplying,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(title, style: type.titleMedium),
-                      subtitle: Text(
-                        description,
-                        style: type.bodyMedium?.copyWith(color: th.textMuted),
-                      ),
-                    ),
+                  option(
+                    _CloseChoice.tray,
+                    labels.backgroundTitle,
+                    labels.backgroundDescription,
+                  ),
+                  option(
+                    _CloseChoice.exit,
+                    labels.exitTitle,
+                    labels.exitDescription,
+                  ),
                 ],
               ),
             ),
+            SizedBox(height: th.gap),
             if (widget.forcePrompt)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: Workspace.related,
-                ),
-                child: Text(
-                  labels.forcePromptHint,
-                  style: type.bodyMedium?.copyWith(color: th.textSecondary),
-                ),
+              Text(
+                labels.forcePromptHint,
+                style: type.bodySmall?.copyWith(color: roles.muted),
               )
             else
               CheckboxListTile(
                 value: _rememberChoice,
                 controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                title: Text(labels.rememberChoice),
+                contentPadding: inset,
+                horizontalTitleGap: Workspace.tight,
+                shape: shape(_rememberFocused),
+                onFocusChange: (value) => setState(() => _rememberFocused = value),
+                title: Text(labels.rememberChoice, style: type.bodyMedium),
                 onChanged: _isApplying
                     ? null
                     : (value) =>
@@ -169,7 +209,11 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                   variant: ButtonVariant.primary,
                   onPressed: _apply,
                   loading: _isApplying,
-                  child: Text(labels.apply),
+                  child: Text(
+                    _choice == _CloseChoice.tray
+                        ? labels.confirmTray
+                        : labels.confirmExit,
+                  ),
                 ),
               ],
             ),

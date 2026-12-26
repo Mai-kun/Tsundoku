@@ -27,6 +27,7 @@ class _GroupAdapter implements HttpClientAdapter {
     this.includeStaff = true,
     this.hollowKnight = false,
     this.mixedUnits = false,
+    this.volumesRead = 0,
     this.volumeSeries = false,
     this.genres,
     this.synopsisCount = 2,
@@ -37,6 +38,7 @@ class _GroupAdapter implements HttpClientAdapter {
   final bool includeStaff;
   final bool hollowKnight;
   final bool mixedUnits;
+  final int volumesRead;
   final bool volumeSeries;
   final List<String>? genres;
   final int synopsisCount;
@@ -197,7 +199,7 @@ class _GroupAdapter implements HttpClientAdapter {
         'currentProgress': hollowKnight
             ? 59
             : mixedUnits
-            ? 0
+            ? volumesRead
             : progress,
         'totalProgress': hollowKnight
             ? 0
@@ -221,7 +223,7 @@ class _GroupAdapter implements HttpClientAdapter {
       'sumCurrent': hollowKnight
           ? 123
           : mixedUnits
-          ? 100
+          ? 100 + volumesRead
           : 100 + progress,
       'sumTotal': hollowKnight
           ? 0
@@ -1267,6 +1269,16 @@ void main() {
       'pages',
     );
     expect(find.text('31 / 150 pp.'), findsOneWidget);
+  });
+
+  testWidgets('mixed progress counts partial members separately from finishes', (
+    tester,
+  ) async {
+    await _pumpGroup(tester, _GroupAdapter(mixedUnits: true, volumesRead: 1));
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.text('1 of 2 titles completed'), findsOneWidget);
+    expect(find.text('1 / 2 volumes'), findsOneWidget);
+    expect(find.textContaining('101 / 102'), findsNothing);
   });
 
   testWidgets('rates by member and shares the personal record styles', (

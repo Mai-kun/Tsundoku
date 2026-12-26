@@ -81,7 +81,6 @@ class _GameCardState extends ConsumerState<GameCard> {
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-              text: progressText,
               onStep: _progress!.step,
               decrementDisabled: value <= 0,
               error: _progress!.error,

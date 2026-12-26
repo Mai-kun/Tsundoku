@@ -5,21 +5,27 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 
-/// Reserve a two-line title, one line of attribution, and an optional meter.
+const _titleLeading = 1.2;
+const _bodyLeading = 1.4;
+
+// The same two scaled lines determine both the grid extent and the actual
+// title slot. Flutter rounds lines independently, including fractional scales.
+double _titleHeight(BuildContext context) {
+  final size = Theme.of(context).textTheme.titleSmall!.fontSize!;
+  final scaled = MediaQuery.textScalerOf(context).scale(size);
+  return (scaled * _titleLeading).ceilToDouble() * 2;
+}
+
 /// Size the grid once from its real type scale, never by measuring every item.
 double cardCaptionHeight(BuildContext context, {required bool progress}) {
-  final scaler = MediaQuery.textScalerOf(context);
-  final type = Theme.of(context).textTheme;
-  // Flutter rounds each line independently. Reserve both full lines so
-  // a wrapped caption cannot shorten its poster relative to the next card.
-  final title = (scaler.scale(type.titleSmall!.fontSize!) * 1.25)
-      .ceilToDouble();
-  final body = (scaler.scale(type.bodySmall!.fontSize!) * 1.4).ceilToDouble();
+  final size = Theme.of(context).textTheme.bodySmall!.fontSize!;
+  final scaled = MediaQuery.textScalerOf(context).scale(size);
+  final body = (scaled * _bodyLeading).ceilToDouble();
   return TsundokuTheme.of(context).gap +
-      title * 2 +
+      _titleHeight(context) +
       Workspace.micro +
       body +
-      (progress ? Workspace.related + Workspace.tight * 2 + body : 0);
+      (progress ? Workspace.tight * 2 + Workspace.micro + body : 0);
 }
 
 /// An absent total means unbounded progress, never a false 0% or completion.
@@ -39,11 +45,11 @@ class CardProgressReadout extends StatelessWidget {
         : null;
     final style = Theme.of(context).textTheme.bodySmall!.copyWith(
       color: roles.muted,
-      height: 1.4,
+      height: _bodyLeading,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Padding(
-      padding: const EdgeInsets.only(top: Workspace.related),
+      padding: const EdgeInsets.only(top: Workspace.tight),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -60,13 +66,13 @@ class CardProgressReadout extends StatelessWidget {
                     ),
                   ),
           ),
-          const SizedBox(height: Workspace.tight),
+          const SizedBox(height: Workspace.micro),
           Row(
             children: [
               Expanded(
-                child: RichText(
-                  text: TextSpan(text: progress.label, style: style),
-                  textScaler: MediaQuery.textScalerOf(context),
+                child: Text(
+                  progress.label,
+                  style: style,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                 ),
@@ -93,14 +99,12 @@ class CardTitleBlock extends StatelessWidget {
 
   /// Platform, author, media type — the single muted line under the title.
   final String subtitle;
-  final Widget? trailing;
   final bool deferTooltip;
 
   const CardTitleBlock({
     super.key,
     required this.title,
     required this.subtitle,
-    this.trailing,
     this.deferTooltip = false,
   });
 
@@ -109,7 +113,7 @@ class CardTitleBlock extends StatelessWidget {
     final type = Theme.of(context).textTheme;
     final th = TsundokuTheme.of(context);
     final titleStyle = type.titleSmall!.copyWith(
-      height: 1.25,
+      height: _titleLeading,
       color: th.textPrimary,
     );
     final titleText = Text(
@@ -129,27 +133,22 @@ class CardTitleBlock extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        deferTooltip
-            ? _LazyTitleTooltip(message: tooltipMessage, child: titleText)
-            : Tooltip(message: tooltipMessage, child: titleText),
+        SizedBox(
+          height: _titleHeight(context),
+          child: deferTooltip
+              ? _LazyTitleTooltip(message: tooltipMessage, child: titleText)
+              : Tooltip(message: tooltipMessage, child: titleText),
+        ),
         Padding(
           padding: const EdgeInsets.only(top: Workspace.micro),
-          child: Row(
-            spacing: Workspace.tight,
-            children: [
-              Expanded(
-                child: Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.bodySmall!.copyWith(
-                    height: 1.4,
-                    color: th.textMuted,
-                  ),
-                ),
-              ),
-              ?trailing,
-            ],
+          child: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.bodySmall!.copyWith(
+              height: _bodyLeading,
+              color: th.textMuted,
+            ),
           ),
         ),
       ],

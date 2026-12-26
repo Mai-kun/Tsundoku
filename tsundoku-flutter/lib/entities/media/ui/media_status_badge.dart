@@ -61,7 +61,7 @@ class _MediaStatusBadgeState extends ConsumerState<MediaStatusBadge> {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: () => setState(() => _menuActivated = true),
-            borderRadius: BorderRadius.circular(Workspace.radius),
+            customBorder: const CircleBorder(),
             child: _StatusTrigger(status: widget.status, isOpen: false),
           ),
         ),
@@ -154,7 +154,8 @@ class _StatusTriggerState extends State<_StatusTrigger> {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     final roles = th.roles;
-    final (icon, ink) = mediaStatusMark(widget.status, th);
+    final (icon, _) = mediaStatusMark(widget.status, th);
+    final focused = widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false);
 
     return MouseRegion(
       onEnter: (_) => _setHovered(true),
@@ -170,14 +171,15 @@ class _StatusTriggerState extends State<_StatusTrigger> {
             height: Workspace.section,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _hovered || widget.isOpen ? roles.selected : roles.card,
-              borderRadius: BorderRadius.circular(Workspace.radius),
-              border:
-                  widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false)
+              shape: BoxShape.circle,
+              color: focused || _hovered
+                  ? roles.card
+                  : roles.card.withValues(alpha: .84),
+              border: focused
                   ? Border.all(color: roles.ring, width: Workspace.focusWidth)
-                  : Border.all(color: roles.input),
+                  : null,
             ),
-            child: Icon(icon, size: Workspace.icon, color: ink),
+            child: Icon(icon, size: Workspace.icon, color: roles.text),
           ),
         ),
       ),

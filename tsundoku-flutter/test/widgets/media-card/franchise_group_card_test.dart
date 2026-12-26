@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/entities/media/ui/media_score_badge.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/widgets/media-card/card_title_block.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
@@ -91,11 +93,15 @@ void main() {
         book('Cycle', {
           'isGroup': true,
           'memberCount': 3,
+          'userRating': 7.5,
           'sumCurrent': 4,
           'sumTotal': 12,
         }),
         book('Long book title\nSecond line\nHidden third line', {
           'author': 'An author',
+          'score': 8,
+          'currentPage': 7,
+          'totalPages': 9,
         }),
       ];
       await tester.pumpWidget(
@@ -133,6 +139,33 @@ void main() {
         tester.getTopLeft(titles.first).dy,
         tester.getTopLeft(titles.last).dy,
       );
+      final scores = find.byType(MediaScoreBadge);
+      expect(scores, findsNWidgets(2));
+      expect(tester.getCenter(scores.first).dy, tester.getCenter(scores.last).dy);
+      final readouts = find.byType(CardProgressReadout);
+      final meters = find.byType(LinearProgressIndicator);
+      for (final pair in [readouts, meters]) {
+        expect(pair, findsNWidgets(2));
+        expect(tester.getTopLeft(pair.first).dy, tester.getTopLeft(pair.last).dy);
+        expect(tester.getSize(pair.first), tester.getSize(pair.last));
+      }
+      expect(
+        tester.getTopLeft(find.text('33%')).dy,
+        tester.getTopLeft(find.text('77%')).dy,
+      );
+      final before = tester.getRect(readouts.last);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(surfaces.last));
+      await tester.pumpAndSettle();
+      final plus = find.byIcon(LucideIcons.plus).hitTestable();
+      expect(plus, findsOneWidget);
+      expect(tester.getBottomLeft(plus).dy, lessThan(tester.getTopLeft(titles.last).dy));
+      expect(tester.getRect(readouts.last), before);
+      expect(find.text('77%').hitTestable(), findsOneWidget);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      expect(plus, findsNothing);
+      expect(tester.getRect(readouts.last), before);
       for (final (index, label) in ['4 / 12', 'An author'].indexed) {
         expect(
           tester.getTopLeft(find.text(label)).dy -

@@ -61,7 +61,6 @@ class _MovieCardState extends ConsumerState<MovieCard> {
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-              text: progressText,
               onStep: toggleWatched,
               decrementDisabled: !watched,
               incrementDisabled: watched,

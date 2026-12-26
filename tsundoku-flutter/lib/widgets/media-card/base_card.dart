@@ -40,7 +40,7 @@ class BaseCard extends ConsumerStatefulWidget {
   final Widget children;
   final ProgressCaption? progress;
 
-  /// Hover layer swapped in over [children] (stepper / quick actions).
+  /// Quick actions over the lower edge of the artwork.
   final Widget? hover;
 
   /// Deferred builder for the hover layer when [MediaCardProps.deferHover] is true.
@@ -83,7 +83,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
   /// A failed delete surfaces as an alert overlay (role="alert").
   Object? _deleteError;
 
-  /// group-hover/focus-within: passive info → hover layer swap.
+  /// Keep the caption mounted while hover or focus reveals quick actions.
   bool _hovered = false;
   bool _focused = false;
   bool _hoverActivated = false;
@@ -453,13 +453,11 @@ class _BaseCardState extends ConsumerState<BaseCard>
     final th = TsundokuTheme.of(context);
     final resolvedHover =
         widget.hover ??
-        (props.deferHover && !_hoverActivated
+        (props.selecting || (props.deferHover && !_hoverActivated)
             ? null
             : widget.hoverBuilder?.call());
 
     final borderRadius = BorderRadius.circular(Workspace.radius);
-
-    final useAnimatedHover = !props.deferHover || _hoverActivated;
 
     final showControls = resolvedHover != null && _hoverActive;
     final caption = widget.progress == null
@@ -469,40 +467,33 @@ class _BaseCardState extends ConsumerState<BaseCard>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [widget.children, CardProgressReadout(widget.progress!)],
           );
-    final footer = !useAnimatedHover || resolvedHover == null
-        ? caption
-        : Stack(
-            children: [
-              ExcludeSemantics(
-                excluding: showControls,
-                child: AnimatedOpacity(
-                  opacity: showControls ? 0 : 1,
-                  duration: th.motion(Workspace.quick),
-                  curve: Workspace.curve,
-                  child: caption,
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !showControls,
-                  child: ExcludeSemantics(
-                    excluding: !showControls,
-                    child: ExcludeFocus(
-                      excluding: widget.hover == null && !showControls,
-                      child: AnimatedOpacity(
-                        opacity: showControls ? 1 : 0,
-                        duration: th.motion(Workspace.quick),
-                        curve: Workspace.curve,
+    final controls = resolvedHover == null
+        ? null
+        : Positioned(
+            left: Workspace.tight,
+            right: Workspace.tight,
+            bottom: Workspace.tight,
+            child: IgnorePointer(
+              ignoring: !showControls,
+              child: ExcludeSemantics(
+                excluding: !showControls,
+                child: ExcludeFocus(
+                  excluding: widget.hover == null && !showControls,
+                  child: AnimatedOpacity(
+                    opacity: showControls ? 1 : 0,
+                    duration: th.motion(Workspace.quick),
+                    curve: Workspace.curve,
+                    child: Center(
+                      child: Material(
+                        color: th.bgCard,
+                        borderRadius: borderRadius,
                         child: resolvedHover,
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           );
 
     return MouseRegion(
@@ -542,7 +533,10 @@ class _BaseCardState extends ConsumerState<BaseCard>
                     item.syncStatus == SyncStatus.needsReview,
                 actions: props.selecting
                     ? null
-                    : coverBlurControl(ref.watch(tProvider), hovered: _hovered),
+                    : coverBlurControl(
+                        ref.watch(tProvider),
+                        hovered: _hovered || _focused,
+                      ),
                 badges: props.selecting
                     ? null
                     : Row(
@@ -558,7 +552,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
                         ],
                       ),
               ),
-              footer: footer,
+              footer: caption,
               foreground: _deleteError != null
                   ? Positioned(
                       left: Workspace.related,
@@ -585,8 +579,8 @@ class _BaseCardState extends ConsumerState<BaseCard>
                         ),
                       ),
                     )
-                  : props.timeHint == null
-                  ? null
+                  : props.timeHint == null || showControls
+                  ? controls
                   : Positioned(
                       bottom: Workspace.related,
                       left: Workspace.related,

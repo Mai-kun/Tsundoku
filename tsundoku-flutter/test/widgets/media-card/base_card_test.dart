@@ -59,7 +59,7 @@ MediaItem bookItem({bool blurred = false}) => MediaItem.fromJson({
   'createdAt': '2024-01-01T00:00:00Z',
 });
 
-/// Widget-тесты `BaseCard.svelte`: тап/клавиатура → onOpen, hover-свап слоёв,
+/// Widget-тесты `BaseCard.svelte`: тап/клавиатура → onOpen, hover-панель,
 /// префетч на hover, контекст-меню, удаление удержанием, deleteError-alert.
 void main() {
   late ProviderContainer container;
@@ -207,10 +207,17 @@ void main() {
     expect(openedItem?.id, 'm1');
   });
 
-  testWidgets('hover: passive-слой гаснет, hover-слой появляется', (
+  testWidgets('hover reveals controls and keeps the caption in place', (
     tester,
   ) async {
     await pumpCard(tester);
+    final passive = find.byKey(const Key('passive'));
+    final hover = find.byKey(const Key('hover-layer'));
+    final original = tester.getRect(passive);
+    double visibility() => tester.widget<AnimatedOpacity>(
+      find.ancestor(of: hover, matching: find.byType(AnimatedOpacity)),
+    ).opacity;
+    expect(visibility(), 0);
     final center = tester.getCenter(find.byType(BaseCard));
     final gesture = await tester.createGesture(
       kind: PointerDeviceKind.mouse,
@@ -221,12 +228,17 @@ void main() {
     await gesture.moveTo(center);
     await tester.pumpAndSettle();
 
-    final opacities = tester
-        .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
-        .map((o) => o.opacity)
-        .toList();
-    expect(opacities, contains(0)); // passive скрыт
-    expect(opacities, contains(1)); // hover показан
+    expect(visibility(), 1);
+    expect(tester.getRect(passive), original);
+    expect(
+      find.ancestor(of: passive, matching: find.byType(AnimatedOpacity)),
+      findsNothing,
+    );
+    expect(tester.getBottomLeft(hover).dy, lessThan(original.top));
+    await gesture.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(visibility(), 0);
+    expect(tester.getRect(passive), original);
   });
 
   testWidgets('hover → hover-префетч детали через 150ms', (tester) async {

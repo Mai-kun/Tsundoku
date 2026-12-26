@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_status_badge.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 
 /// Widget-тесты `MediaStatusBadge.svelte`: иконка по статусу, поповер с 5
@@ -42,6 +43,30 @@ void main() {
       expect(find.text('Завершено'), findsOneWidget);
     },
   );
+
+  testWidgets('quiet status disk keeps contrast and a full hit target', (
+    tester,
+  ) async {
+    await pump(tester, status: MediaStatus.completed);
+    final badge = find.byType(MediaStatusBadge);
+    final context = tester.element(badge);
+    final theme = TsundokuTheme.of(context);
+    expect(tester.getSize(badge).shortestSide, greaterThanOrEqualTo(theme.target(context)));
+    final disk = tester.widget<Container>(
+      find.descendant(of: badge, matching: find.byType(Container)),
+    );
+    final decoration = disk.decoration! as BoxDecoration;
+    expect(decoration.shape, BoxShape.circle);
+    expect(decoration.border, isNull);
+    final icon = tester.widget<Icon>(find.byIcon(LucideIcons.check));
+    expect(icon.color, theme.roles.text);
+    for (final cover in [Colors.black, Colors.white]) {
+      final surface = Color.alphaBlend(decoration.color!, cover);
+      final a = icon.color!.computeLuminance() + .05;
+      final b = surface.computeLuminance() + .05;
+      expect(a > b ? a / b : b / a, greaterThanOrEqualTo(3));
+    }
+  });
 
   testWidgets('planned → Bookmark 20px на триггере', (tester) async {
     await pump(tester);

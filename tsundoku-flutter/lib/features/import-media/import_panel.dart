@@ -24,6 +24,7 @@ import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
+import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
@@ -1587,125 +1588,39 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       children: [
         _buildSectionHeader(title: t.importModal.source),
         const SizedBox(height: Workspace.related),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            final cols = constraints.maxWidth >= 640 * scale
-                ? 3
-                : (constraints.maxWidth >= 420 * scale ? 2 : 1);
-
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: ImportProvider.visibleProviders.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: Workspace.related,
-                mainAxisSpacing: Workspace.related,
-                mainAxisExtent: scale > 1 ? 82 * scale : 82,
-              ),
-              itemBuilder: (context, index) {
-                final p = ImportProvider.visibleProviders[index];
-                final isSelected = _provider == p;
-                final pTheme = theme.sourceTheme(p.id);
-
-                bool hovered = false;
-                final card = StatefulBuilder(
-                  builder: (context, setCardState) => MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    onEnter: (_) => setCardState(() => hovered = true),
-                    onExit: (_) => setCardState(() => hovered = false),
-                    child: InkWell(
-                      onTap: () => _selectImportProvider(p, t),
-                      borderRadius: BorderRadius.circular(Workspace.radius),
-                      child: AnimatedContainer(
-                        duration: theme.motion(Workspace.settle),
-                        curve: Workspace.curve,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Workspace.related,
-                          vertical: Workspace.related,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? theme.bgActive
-                              : hovered
-                              ? theme.bgHover
-                              : theme.bgCard,
-                          borderRadius: BorderRadius.circular(Workspace.radius),
-                          border: Border.all(
-                            color: isSelected
-                                ? theme.roles.ring
-                                : hovered
-                                ? theme.borderStrong
-                                : theme.borderSubtle,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: Workspace.section,
-                              child: Center(
-                                child: Text(
-                                  p.iconText,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(color: pTheme.text),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    p.labelFor(t),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    p.subtitleFor(t),
-                                    maxLines: 2,
-                                    softWrap: true,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.25,
-                                      color: theme.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (isSelected)
-                              Icon(
-                                LucideIcons.check,
-                                size: 16,
-                                color: theme.accentSoft,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-                if (p != ImportProvider.custom) return card;
-                return Tooltip(
-                  message: ImportProvider.fileFormats
-                      .map((format) => format.labelFor(t))
-                      .join(' · '),
-                  child: card,
-                );
-              },
-            );
-          },
+        SelectionTileGroup(
+          children: [
+            for (final provider in ImportProvider.visibleProviders)
+              _providerTile(provider, t, theme),
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _providerTile(ImportProvider provider, Translations t, TsundokuTheme theme) {
+    final files = provider == ImportProvider.custom;
+    final selected = files ? ImportProvider.fileFormats.contains(_provider) : _provider == provider;
+    final tile = SelectionTile(
+      title: provider.labelFor(t),
+      description: provider.subtitleFor(t),
+      selected: selected,
+      leading: SizedBox(
+        width: MediaQuery.textScalerOf(context).scale(Workspace.section),
+        child: Text(
+          provider.iconText,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(color: theme.textMuted),
+        ),
+      ),
+      onTap: _busy || _preview != null ? null : () => _selectImportProvider(provider, t),
+    );
+    if (!files) return tile;
+    return Tooltip(
+      message: ImportProvider.fileFormats
+          .map((format) => format.labelFor(t))
+          .join(' · '),
+      child: tile,
     );
   }
 
@@ -1769,37 +1684,23 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       children: [
         _buildSectionHeader(title: t.importModal.fileLabel),
         const SizedBox(height: Workspace.related),
-        Wrap(
-          spacing: Workspace.related,
-          runSpacing: Workspace.related,
-          children: [
-            ChoiceChip(
-              label: Text(t.importModal.steamProfileTab),
-              selected: _steamMode == 'profile',
-              onSelected: (_) {
-                if (_steamMode == 'profile' || _busy) return;
-                setState(() {
-                  _steamMode = 'profile';
-                  _fileSelectionRevision++;
-                });
-                _loadProviderDetails();
-                _persistPreset();
-              },
-            ),
-
-            ChoiceChip(
-              label: Text(t.importModal.steamFileTab),
-              selected: _steamMode == 'file',
-              onSelected: (_) {
-                if (_steamMode == 'file' || _busy) return;
-                setState(() {
-                  _steamMode = 'file';
-                  _fileSelectionRevision++;
-                });
-                _persistPreset();
-              },
-            ),
+        TsundokuSegmentedControl<String>(
+          adaptive: true,
+          animateSelection: false,
+          value: _steamMode,
+          options: [
+            SegmentedOption(value: 'profile', label: t.importModal.steamProfileTab),
+            SegmentedOption(value: 'file', label: t.importModal.steamFileTab),
           ],
+          onChanged: (mode) {
+            if (_steamMode == mode || _busy) return;
+            setState(() {
+              _steamMode = mode;
+              _fileSelectionRevision++;
+            });
+            if (mode == 'profile') _loadProviderDetails();
+            _persistPreset();
+          },
         ),
         const SizedBox(height: 12),
         if (_steamMode == 'profile') ...[
@@ -1962,6 +1863,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         // 1. Mode switcher: Collector vs File
         TsundokuSegmentedControl<String>(
           animateSelection: false,
+          adaptive: true,
           value: _mangalibMode,
           options: [
             SegmentedOption(
@@ -2012,63 +1914,41 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  t.importModal.socialLibSites,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textPrimary,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: Workspace.related,
+                runSpacing: Workspace.tight,
+                children: [
+                  Text(t.importModal.socialLibSites, style: Theme.of(context).textTheme.titleSmall),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      t.importModal.selectedOf(
+                        selected: _mangalibSites.length,
+                        total: _socialLibSites.length,
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: theme.textMuted),
+                    ),
                   ),
-                ),
-                Text(
-                  t.importModal.selectedOf(
-                    selected: _mangalibSites.length,
-                    total: _socialLibSites.length,
-                  ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: st.text,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: Workspace.related),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                final cols = (constraints.maxWidth / (200 * scale))
-                    .floor()
-                    .clamp(1, 3)
-                    .toInt();
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _socialLibSites.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    mainAxisExtent: 80 * scale,
+            SelectionTileGroup(
+              children: [
+                for (final site in _socialLibSites)
+                  SelectionTile(
+                    multiple: true,
+                    title: site.name,
+                    description: siteTags[site.id],
+                    selected: _mangalibSites.contains(site.id),
+                    onTap: _busy || (_mangalibSites.length == 1 && _mangalibSites.contains(site.id))
+                        ? null
+                        : () => _toggleMangalibSite(site.id),
                   ),
-                  itemBuilder: (context, index) {
-                    final site = _socialLibSites[index];
-                    final isChecked = _mangalibSites.contains(site.id);
-
-                    return CheckboxListTile(
-                      value: isChecked,
-                      onChanged: (_) => _toggleMangalibSite(site.id),
-                      title: Text(site.name),
-                      subtitle: Text(siteTags[site.id]!),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                    );
-                  },
-                );
-              },
+              ],
             ),
           ],
         ),
@@ -2312,21 +2192,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         if (ImportProvider.fileFormats.contains(_provider)) ...[
           Text(t.importsFlow.fileFormat),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          SelectionTileGroup(
             children: [
               for (final format in ImportProvider.fileFormats)
-                ChoiceChip(
-                  label: Text(
-                    format == ImportProvider.custom
+                SelectionTile(
+                  title: format == ImportProvider.custom
                         ? t.importModal.subtitleCustom
                         : format.labelFor(t),
-                  ),
                   selected: format == _provider,
-                  onSelected: _busy
-                      ? null
-                      : (_) => _selectImportProvider(format, t),
+                  onTap: _busy ? null : () => _selectImportProvider(format, t),
                 ),
             ],
           ),
@@ -2705,31 +2579,20 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: Workspace.related,
-                  runSpacing: Workspace.related,
-                  children: [
-                    ChoiceChip(
-                      label: Text(t.importModal.newList),
-                      selected: _listMode == 'new',
-                      onSelected: (_) {
-                        if (_listMode == 'new') return;
-                        setState(() => _listMode = 'new');
-                        _persistPreset();
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(t.importModal.existingList),
-                      selected: _listMode == 'existing',
-                      onSelected: (_) {
-                        if (_listMode == 'existing') return;
-                        setState(() => _listMode = 'existing');
-                        unawaited(_ensureLists());
-                        _persistPreset();
-                      },
-                    ),
+                TsundokuSegmentedControl<String>(
+                  adaptive: true,
+                  animateSelection: false,
+                  value: _listMode,
+                  options: [
+                    SegmentedOption(value: 'new', label: t.importModal.newList),
+                    SegmentedOption(value: 'existing', label: t.importModal.existingList),
                   ],
+                  onChanged: (mode) {
+                    if (_listMode == mode || _busy) return;
+                    setState(() => _listMode = mode);
+                    if (mode == 'existing') unawaited(_ensureLists());
+                    _persistPreset();
+                  },
                 ),
                 const SizedBox(height: 12),
                 if (_listMode == 'new') ...[

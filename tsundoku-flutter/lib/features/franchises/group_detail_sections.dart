@@ -500,6 +500,7 @@ class _GroupCoverViewer extends StatelessWidget {
     final heroUrl = selected?.coverUrl ?? customCover ?? group.summary.coverUrl;
     final heroBlurred =
         selected?.isCoverBlurred ?? group.summary.isCoverBlurred;
+    final touch = theme.target(context) >= Workspace.touch;
     final thumbnails = [
       if (customCover != null)
         (
@@ -557,7 +558,7 @@ class _GroupCoverViewer extends StatelessWidget {
         if (thumbnails.isNotEmpty)
           SizedBox(
             key: const ValueKey('franchise-cover-strip'),
-            height: 44,
+            height: touch ? Workspace.touch : 44,
             child: ScrollConfiguration(
               behavior: _groupStripScrollBehavior(context),
               child: ListView.separated(
@@ -581,7 +582,7 @@ class _GroupCoverViewer extends StatelessWidget {
                           alignment: Alignment.center,
                           children: [
                             SizedBox(
-                              width: 32,
+                              width: touch ? Workspace.touch : 32,
                               child: Center(
                                 child: _GroupImage(
                                   url: cover.url,

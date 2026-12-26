@@ -1162,7 +1162,12 @@ void main() {
     expect(find.text('1 / 2'), findsNothing);
     expect(find.byTooltip('Next cover'), findsNothing);
     final strip = find.byKey(const ValueKey('franchise-cover-strip'));
-    expect(tester.getSize(strip).height, 44);
+    final touch = Theme.of(tester.element(strip)).platform == TargetPlatform.android;
+    expect(tester.getSize(strip).height, touch ? 48 : 44);
+    if (touch) {
+      final thumbnail = find.byTooltip('Second book');
+      expect(tester.getSize(thumbnail).shortestSide, greaterThanOrEqualTo(48));
+    }
     final selectedCover = find.descendant(
       of: strip,
       matching: find.byIcon(LucideIcons.check),

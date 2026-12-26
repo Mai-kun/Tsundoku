@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +45,7 @@ void main() {
     required ({int current, int total}) seriesEpisodes,
     required double percent,
     String sortOrder = 'asc',
+    double scale = 1,
     List<({TvSeason season, List<EpisodeRow> episodes})>? episodesBySeason,
     Future<void> Function(int)? onSetSeriesCounter,
     Future<void> Function(String, int)? onSetSeasonProgress,
@@ -54,6 +57,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Material(
             child: SingleChildScrollView(
               child: EpisodesTab(
@@ -90,6 +97,31 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('large season numbers stay distinct at double text size', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      seasons: [season('s11', 11, 2, 12), season('s12', 12, 0, 12)],
+      seriesEpisodes: (current: 2, total: 24),
+      percent: 8,
+      scale: 2,
+    );
+    final cards = find.byType(SelectionSurface);
+    for (final number in [11, 12]) {
+      final label = find.descendant(
+        of: cards,
+        matching: find.text('Сезон $number'),
+      );
+      expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
+    }
+    await tester.ensureVisible(cards.last);
+    await tester.tap(cards.last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SelectionSurface>(cards.first).selected, isFalse);
+    expect(tester.widget<SelectionSurface>(cards.last).selected, isTrue);
+  });
 
   testWidgets('сводка: heading, счётчик 4 / 12, кольцо 33%', (tester) async {
     await pumpTab(

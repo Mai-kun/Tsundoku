@@ -491,7 +491,7 @@ class _Translations$closeAppModal$ru extends Translations$closeAppModal$en {
 	@override String get confirmTray => 'Свернуть в трей';
 	@override String get exitDescription => 'Останавливает сервер, закрывает окно и выгружает иконку из трея.';
 	@override String get exitTitle => 'Полный выход из Tsundoku';
-	@override String get forcePromptHint => 'Выбор действует один раз. Для кнопки ✕ сохраняется правило из раздела «Настройки → Приложение».';
+	@override String get forcePromptHint => 'Выбор действует один раз. Для кнопки закрытия окна сохраняется правило из раздела «Настройки → Приложение».';
 	@override String get rememberChoice => 'Запомнить мой выбор';
 	@override String get stoppedDescription => 'Эту вкладку можно закрыть';
 	@override String get stoppedTitle => 'Tsundoku успешно остановлен';
@@ -5676,7 +5676,7 @@ extension on TranslationsRu {
 			'closeAppModal.confirmTray' => 'Свернуть в трей',
 			'closeAppModal.exitDescription' => 'Останавливает сервер, закрывает окно и выгружает иконку из трея.',
 			'closeAppModal.exitTitle' => 'Полный выход из Tsundoku',
-			'closeAppModal.forcePromptHint' => 'Выбор действует один раз. Для кнопки ✕ сохраняется правило из раздела «Настройки → Приложение».',
+			'closeAppModal.forcePromptHint' => 'Выбор действует один раз. Для кнопки закрытия окна сохраняется правило из раздела «Настройки → Приложение».',
 			'closeAppModal.rememberChoice' => 'Запомнить мой выбор',
 			'closeAppModal.stoppedDescription' => 'Эту вкладку можно закрыть',
 			'closeAppModal.stoppedTitle' => 'Tsundoku успешно остановлен',

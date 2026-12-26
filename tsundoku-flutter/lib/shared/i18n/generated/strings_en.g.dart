@@ -827,8 +827,8 @@ class Translations$closeAppModal$en {
 	/// en: 'Exit Tsundoku completely'
 	String get exitTitle => 'Exit Tsundoku completely';
 
-	/// en: 'This choice applies once. The window close button (✕) still follows Settings → App.'
-	String get forcePromptHint => 'This choice applies once. The window close button (✕) still follows Settings → App.';
+	/// en: 'This choice applies once. The window close button still follows Settings → App.'
+	String get forcePromptHint => 'This choice applies once. The window close button still follows Settings → App.';
 
 	/// en: 'Remember my choice'
 	String get rememberChoice => 'Remember my choice';
@@ -10671,7 +10671,7 @@ extension on Translations {
 			'closeAppModal.confirmTray' => 'Minimize',
 			'closeAppModal.exitDescription' => 'Stops the server, closes the window, and removes the tray icon.',
 			'closeAppModal.exitTitle' => 'Exit Tsundoku completely',
-			'closeAppModal.forcePromptHint' => 'This choice applies once. The window close button (✕) still follows Settings → App.',
+			'closeAppModal.forcePromptHint' => 'This choice applies once. The window close button still follows Settings → App.',
 			'closeAppModal.rememberChoice' => 'Remember my choice',
 			'closeAppModal.stoppedDescription' => 'You can close this tab',
 			'closeAppModal.stoppedTitle' => 'Tsundoku has stopped',

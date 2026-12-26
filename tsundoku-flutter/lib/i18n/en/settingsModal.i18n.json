@@ -269,6 +269,23 @@
     "offlineDatabase": "Offline Database"
   },
   "sources": {
+    "providerDescriptions(map)": {
+      "anilist": "Catalog and ratings for anime and manga",
+      "imdb": "Film and television catalog",
+      "kinopoisk": "Russian and international releases and ratings",
+      "kitsu": "Community ratings for anime and manga",
+      "livelib": "Russian book catalog and reader ratings",
+      "mangadex": "Manga and manhwa chapters, volumes and ratings",
+      "mangalib": "Manga catalog and reader",
+      "mangaupdates": "Manga and manhwa catalog and ratings",
+      "openlibrary": "Book catalog and reader ratings",
+      "rawg": "Video game catalog and ratings",
+      "shikimori": "Anime and manga catalog with community ratings",
+      "simkl": "Tracking and ratings for anime, films and TV series",
+      "sociallib": "Combined MangaLib, RanobeLib and AnimeLib catalogs",
+      "steam": "PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.",
+      "tmdb": "Film and television catalog and ratings"
+    },
     "browserSession": {
       "active": "Session active",
       "activeFor": "{source: String} session active:",

@@ -58,7 +58,8 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: Material(
@@ -114,7 +115,10 @@ void main() {
         of: cards,
         matching: find.text('Сезон $number'),
       );
-      expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
+      expect(
+        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+      );
     }
     await tester.ensureVisible(cards.last);
     await tester.tap(cards.last);

@@ -851,7 +851,10 @@ class _SeasonRibbonCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         // The scroller can grow with the label. Keep the season number visible.
-        width: math.max(112, 40 + MediaQuery.textScalerOf(context).scale(12) * 6),
+        width: math.max(
+          112,
+          40 + MediaQuery.textScalerOf(context).scale(12) * 6,
+        ),
         padding: const EdgeInsets.symmetric(
           horizontal: Workspace.field,
           vertical: Workspace.related,

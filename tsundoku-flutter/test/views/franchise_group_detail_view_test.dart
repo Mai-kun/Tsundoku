@@ -1164,7 +1164,8 @@ void main() {
     expect(find.text('1 / 2'), findsNothing);
     expect(find.byTooltip('Next cover'), findsNothing);
     final strip = find.byKey(const ValueKey('franchise-cover-strip'));
-    final touch = Theme.of(tester.element(strip)).platform == TargetPlatform.android;
+    final touch =
+        Theme.of(tester.element(strip)).platform == TargetPlatform.android;
     expect(tester.getSize(strip).height, touch ? 48 : 44);
     if (touch) {
       final thumbnail = find.byTooltip('Second book');
@@ -1271,15 +1272,16 @@ void main() {
     expect(find.text('31 / 150 pp.'), findsOneWidget);
   });
 
-  testWidgets('mixed progress counts partial members separately from finishes', (
-    tester,
-  ) async {
-    await _pumpGroup(tester, _GroupAdapter(mixedUnits: true, volumesRead: 1));
-    expect(find.text('75%'), findsOneWidget);
-    expect(find.text('1 of 2 titles completed'), findsOneWidget);
-    expect(find.text('1 / 2 volumes'), findsOneWidget);
-    expect(find.textContaining('101 / 102'), findsNothing);
-  });
+  testWidgets(
+    'mixed progress counts partial members separately from finishes',
+    (tester) async {
+      await _pumpGroup(tester, _GroupAdapter(mixedUnits: true, volumesRead: 1));
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('1 of 2 titles completed'), findsOneWidget);
+      expect(find.text('1 / 2 volumes'), findsOneWidget);
+      expect(find.textContaining('101 / 102'), findsNothing);
+    },
+  );
 
   testWidgets('rates by member and shares the personal record styles', (
     tester,

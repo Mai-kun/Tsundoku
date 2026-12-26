@@ -1099,9 +1099,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           : t.detail.voiceStudioLabel;
       final caption = Text(
         label,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: th.textMuted,
-        ),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: th.textMuted),
       );
       final combo = _VoiceCombo(state: this, t: t, th: th, label: label);
       addRow(

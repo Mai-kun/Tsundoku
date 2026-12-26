@@ -676,7 +676,10 @@ void main() {
     final selection = input.controller!.selection;
     tester.view.physicalSize = const Size(220, 900);
     await tester.pumpAndSettle();
-    expect(tester.widget<TsundokuTextField>(field).controller, input.controller);
+    expect(
+      tester.widget<TsundokuTextField>(field).controller,
+      input.controller,
+    );
     expect(input.focusNode!.hasFocus, isTrue);
     expect(input.controller!.selection, selection);
     expect(input.controller!.text, 'Braille');

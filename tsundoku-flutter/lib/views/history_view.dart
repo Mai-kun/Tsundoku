@@ -579,6 +579,52 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     );
   }
 
+  Widget _emptyHistory(IconData icon, String message, {String? title}) {
+    final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.all(theme.padding),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Workspace.tight,
+        children: [
+          Icon(icon, size: Workspace.iconLarge, color: theme.textMuted),
+          if (title != null)
+            Text(title, textAlign: TextAlign.center, style: type.titleMedium),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: type.bodyMedium?.copyWith(color: theme.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _historyFailure(String message, String retry, VoidCallback onRetry) {
+    final theme = TsundokuTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.all(theme.padding),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: theme.gap,
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: theme.roles.error),
+          ),
+          ElevatedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+            label: Text(retry),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // CHRONICLE TAB
   // ══════════════════════════════════════════════════════════════════════════
@@ -611,31 +657,10 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     if (_loadItemsError != null && _allItems.isEmpty) {
       return [
         SliverToBoxAdapter(
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 288),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: tokens.roles.subtle,
-              borderRadius: BorderRadius.circular(Workspace.radius),
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    errorMessage(_loadItemsError!, locale),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: tokens.roles.error),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: _retryItems,
-                    icon: const Icon(LucideIcons.refreshCw, size: 15),
-                    label: Text(t.common.retry),
-                  ),
-                ],
-              ),
-            ),
+          child: _historyFailure(
+            errorMessage(_loadItemsError!, locale),
+            t.common.retry,
+            _retryItems,
           ),
         ),
       ];
@@ -743,47 +768,10 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             if (!_page.hasMore &&
                 chronicle.years.isEmpty &&
                 chronicle.undatedCompleted.isEmpty)
-              Container(
-                constraints: const BoxConstraints(minHeight: 288),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: tokens.bgSurface,
-                  borderRadius: BorderRadius.circular(Workspace.radius),
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: tokens.bgCard,
-                          borderRadius: BorderRadius.circular(Workspace.radius),
-                        ),
-                        child: Icon(
-                          LucideIcons.calendarDays,
-                          size: 22,
-                          color: tokens.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        t.views.emptyChronicleTitle,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        t.views.emptyChronicleHint,
-                        style: TextStyle(fontSize: 14, color: tokens.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
+              _emptyHistory(
+                LucideIcons.calendarDays,
+                t.views.emptyChronicleHint,
+                title: t.views.emptyChronicleTitle,
               ),
           ],
         ),
@@ -1248,69 +1236,17 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     }
 
     if (_loadEventsError != null) {
-      return Container(
-        constraints: const BoxConstraints(minHeight: 288),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: tokens.roles.subtle,
-          borderRadius: BorderRadius.circular(Workspace.radius),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                errorMessage(_loadEventsError!, locale),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: tokens.roles.error),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _retryEvents,
-                icon: const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(t.common.retry),
-              ),
-            ],
-          ),
-        ),
+      return _historyFailure(
+        errorMessage(_loadEventsError!, locale),
+        t.common.retry,
+        _retryEvents,
       );
     }
 
     if (_events.isEmpty) {
-      return Container(
-        constraints: const BoxConstraints(minHeight: 288),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: tokens.bgSurface,
-          borderRadius: BorderRadius.circular(Workspace.radius),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: tokens.bgCard,
-                  borderRadius: BorderRadius.circular(Workspace.radius),
-                ),
-                child: Icon(
-                  LucideIcons.history,
-                  size: 22,
-                  color: tokens.textMuted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _selectedDate.isNotEmpty
-                    ? t.views.noActivityForDate
-                    : t.common.noData,
-                style: TextStyle(fontSize: 14, color: tokens.textMuted),
-              ),
-            ],
-          ),
-        ),
+      return _emptyHistory(
+        LucideIcons.history,
+        _selectedDate.isNotEmpty ? t.views.noActivityForDate : t.common.noData,
       );
     }
 

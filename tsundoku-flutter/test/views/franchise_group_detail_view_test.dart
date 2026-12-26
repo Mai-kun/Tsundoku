@@ -600,6 +600,14 @@ void main() {
       final t = translationsFor(Locale.en);
       Finder fact(String label) =>
           find.descendant(of: characteristics, matching: find.text(label));
+      final title = find.descendant(
+        of: hero,
+        matching: find.text('Collected stories'),
+      );
+      final titleOrigin = tester.getTopLeft(title) - tester.getTopLeft(hero);
+      final factsOrigin = tester.getTopLeft(fact(t.detail.detailsTitle)) -
+          tester.getTopLeft(characteristics);
+      expect(titleOrigin, factsOrigin);
       final format = tester.getTopLeft(fact(t.detail.formatLabel));
       final status = tester.getTopLeft(fact(t.franchise.releaseStatus));
       final startDate = tester.getTopLeft(fact(t.franchise.startedAt));

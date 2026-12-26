@@ -1067,12 +1067,23 @@ void main() {
       final viewport = tester.getRect(
         find.ancestor(of: main, matching: find.byType(Scrollable)).first,
       );
-      for (final item in [ring, title]) {
+      final count = find.text('Pages · 109 / 250');
+      for (final item in [ring, title, count]) {
         final bounds = tester.getRect(item);
         expect(bounds.top, greaterThan(viewport.top));
         expect(bounds.bottom, lessThan(viewport.bottom));
-        expect(bounds.bottom, lessThan(tester.getTopLeft(track).dy));
+        expect(bounds.right, lessThan(tester.getTopLeft(track).dx));
       }
+      final arc = tester.getRect(ring);
+      expect(arc.width, inInclusiveRange(88, 112));
+      expect(arc.height, arc.width);
+      expect(arc.contains(tester.getCenter(find.text('44%'))), isTrue);
+      expect(tester.getTopLeft(count).dy, greaterThan(arc.bottom));
+      expect(tester.getTopLeft(track).dy, lessThan(arc.bottom));
+      expect(
+        tester.getSize(track).width / tester.getSize(end).width,
+        closeTo(100 / 150, .01),
+      );
 
       final plus = find.byTooltip('Increase progress for Second book');
       final minus = find.byTooltip('Decrease progress for Second book');
@@ -1114,6 +1125,18 @@ void main() {
         textScale: 1.3,
       );
       final count = find.text('0 / 2 volumes');
+      final first = find.byKey(
+        const ValueKey('franchise-progress-segment-book-1'),
+      );
+      final second = find.byKey(
+        const ValueKey('franchise-progress-segment-book-2'),
+      );
+      expect(
+        tester.getTopLeft(first).dy,
+        greaterThan(tester.getBottomLeft(find.text('50%')).dy),
+      );
+      expect(tester.getSize(first).width, tester.getSize(second).width);
+      expect(find.text('1 of 2 titles completed'), findsOneWidget);
       final plus = find.byTooltip('Increase progress for Second book');
       final minus = find.byTooltip('Decrease progress for Second book');
       await tester.ensureVisible(plus);

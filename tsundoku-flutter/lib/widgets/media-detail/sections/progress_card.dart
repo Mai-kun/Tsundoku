@@ -14,7 +14,6 @@ import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/button.dart';
-import '../../../shared/ui/panel.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/utils/ui_settings.dart';
 import '../completion_ring.dart';
@@ -243,13 +242,13 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
         : null;
     final count = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
           header: true,
           child: Text(widget.label, style: type.titleMedium),
         ),
         Wrap(
+          alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: Workspace.tight,
           children: [
@@ -272,7 +271,10 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 message: widget.totalTooltip ?? '',
                 child: Text(
                   '/ $totalLabel ${widget.unitShort}'.trim(),
-                  style: type.bodyMedium?.copyWith(color: th.textMuted),
+                  style: type.bodyMedium?.copyWith(
+                    color: th.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
           ],
@@ -280,27 +282,18 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
       ],
     );
 
-    return TsundokuPanel(
-      child: Column(
+    return ProgressLayout(
+      ring: widget.total > 0 ? CompletionRing(percent: _pct) : null,
+      summary: count,
+      details: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Keep the readout and step controls intact when they need
-          // separate lines. The trailing actions stay put at completion.
-          OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
-            overflowAlignment: OverflowBarAlignment.start,
-            spacing: Workspace.inset,
-            overflowSpacing: Workspace.field,
+          // Keep the adjustment targets stationary through completion.
+          Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: Workspace.inset,
-                runSpacing: Workspace.related,
-                children: [
-                  if (widget.total > 0) CompletionRing(percent: _pct),
-                  count,
-                ],
-              ),
               if (_isEmpty)
                 TsundokuButton(
                   variant: ButtonVariant.primary,
@@ -308,22 +301,16 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                   onPressed: () => widget.onStep(1),
                   child: Text(t.progress.startButton),
                 )
-              else
-                Wrap(
-                  spacing: Workspace.related,
-                  runSpacing: Workspace.related,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    step(-1, '-1', enabled: widget.value > 0),
-                    step(1, '+1', enabled: !isCompleted),
-                    if (widget.total == 0 || widget.total > 5)
-                      step(
-                        5,
-                        '+5',
-                        enabled: widget.total == 0 || _remainingUnits >= 5,
-                      ),
-                  ],
-                ),
+              else ...[
+                step(-1, '-1', enabled: widget.value > 0),
+                step(1, '+1', enabled: !isCompleted),
+                if (widget.total == 0 || widget.total > 5)
+                  step(
+                    5,
+                    '+5',
+                    enabled: widget.total == 0 || _remainingUnits >= 5,
+                  ),
+              ],
             ],
           ),
 
@@ -515,7 +502,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             )
           else if (planning) ...[
             Wrap(
-              spacing: Workspace.group,
+              spacing: Workspace.inset,
               runSpacing: Workspace.related,
               children: [
                 metric(

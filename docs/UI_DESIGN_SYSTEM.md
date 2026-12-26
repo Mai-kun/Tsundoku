@@ -21,7 +21,7 @@ Use `Workspace` and `TsundokuTheme.of(context)` in `lib/shared/theme/tsundoku_to
 | Fields, panel interior, group, section | 12, 16, 24, 32 |
 | Touch floor, generous separation | 48, 64 |
 | Page margin below 1024, 1024–1439, 1440 and above | 16, 24, 32 |
-| Compact / standard / comfortable control minimum | 32 / 40 / 48 |
+| Compact / standard / comfortable control minimum | 36 / 40 / 48 |
 | Corresponding pointer row, panel inset, related gap | 36 / 44 / 52, 12 / 16 / 24, 8 / 12 / 16 |
 | Badge, field or button, independent panel or dialog radius | 6, 8, 12 |
 | Hairline, visible focus, inline / action / navigation icon | 1, 2, 16 / 20 / 24 |
@@ -65,12 +65,23 @@ return Padding(
 
 ## Control hierarchy and content density
 
-- Let artwork, titles and values lead. Reserve a filled action for the main next step. Use transparent icon buttons for history, language, Activity Center and power. Use the quiet line for the edge of a labeled dropdown or secondary action. Keep functional input contrast where the boundary itself identifies the field. Disabled icons lose emphasis and hover feedback. Preserve the target and a distinct keyboard ring.
+- Let artwork, titles and values lead. Reserve a filled action for the main next step. Use transparent icon buttons for history, language, Activity Center and power. Let secondary actions share a neutral surface. Use the quiet line for the edge of a field when its boundary would be unclear. Keep functional input contrast where the boundary itself identifies the field. Disabled icons lose emphasis and hover feedback. Preserve the target and a distinct keyboard ring.
 - Use the selected surface with strong text and a check or indicator for persistent choices. Hover must leave that state recognizable. Keep navigation on its sidebar roles. Destructive operations retain their confirmation or hold behavior inside menus too.
 - A library row shares one poster ratio and scaled two-line title slot. Truncate longer titles with a full-name tooltip. Reserve metadata and progress space by row variant. Keep the score, progress and labels mounted when revealing the stepper at the artwork edge. Use a neutral translucent status disk with a meaningful glyph, a full target and an explicit focus state. A detail cover reveals its action on hover or keyboard focus. Touch users need an always available control.
 - Let synopsis, characteristics and deadline rows take their natural height. Align related leading edges. Avoid forcing short content to fill a neighboring panel. In a long backlog, preview imminent items and provide the total and an accessible toggle for the full list.
 - Use `SelectionTileGroup` and `SelectionTile` for small sets of described choices. The tallest item determines its row. Reflow as available width shrinks or text grows. A trailing exclusive indicator or a leading checkbox communicates the selection model. Keep a single focusable target per option. Use segmented controls for short peer labels.
 - Reorderable rows keep handle, rank, title and movement controls on shared keylines. Provide keyboard and touch moves at the same boundaries as drag. Keep priority inside its category and show availability separately. Group provider identity and supported categories with its enabled state. Put authentication, connection tests, proxy and configuration next to each other. Reflow actions as a group when width is limited. Localize descriptions while retaining provider names.
+
+### Desktop controls and boundaries
+
+- Center the field, sort, filter, selection and view actions on one line when space permits. Compact pointer actions start at 36 dp. Use a 20 dp action icon, an 18 dp field icon and smaller glyphs for disclosure and metadata. Increase the target for touch and let labels expand it at larger text scales. Keep compact list rows at their existing height when the target already fits.
+- Group actions by purpose. Prefer gaps between groups and a shared surface within each group. History and shell actions use transparent buttons. A secondary control needs no outline simply because it is clickable. Menu edges separate layers, input edges identify editable regions, and a focus ring or error line identifies a specific state. Draw these without shifting the label. Avoid tracing each child of an already bounded panel.
+- Put the title and characteristics along a shared top inset. A heading belongs with its content. Let each panel end after its last item. Place tabs after the tallest content without reserving a blank row for an equivalent Back action. Keep local navigation when the shell cannot perform the same action.
+- Group the ring and editable count with a stable adjustment cluster. At a limit, disable an unavailable step in place. Keep the start action for untouched works. Unknown totals have no percentage. Put time, pace and estimates on a second reading level. Separate an interactive track, milestones or a member distribution from the ring by a visible gap. Never use a second passive bar just to repeat the fraction.
+- Keep the ring stroke inside its bounds. Animate actual progress changes only when the route and ticker are active and motion is allowed. Keep vertical scrolling independent of horizontal scrubbing. Use aligned, tabular counts in member rows. Wrap details below the title before squeezing actions.
+- Give notes readable line spacing and preserve paragraph breaks. Attribute personal content within a group. Use a quiet divider between entries and a single leading rule for a quotation. Keep edit and menu actions reachable by keyboard and touch.
+- Use a full-row `DisclosureButton` for expandable settings. The label and chevron share one focus target and announce expansion. Identify the active source and effective accent separately from any stored input. Opening an editor alone must not write a preference.
+- A persistent selection has an indicator and a surface that survives pointer movement. Hover alone must never add a check. Make the whole described choice a single accessible target and let its text wrap. Put the consequence in the dialog confirmation label. Keep an optional persistent preference separate from a one-time action.
 
 ## Color and motion
 

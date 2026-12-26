@@ -906,6 +906,7 @@ class _GroupRatings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
     final ratings = group.memberProgress
         .map((member) => member.userRating)
         .whereType<int>()
@@ -934,27 +935,24 @@ class _GroupRatings extends StatelessWidget {
             value: rating.rating.toStringAsFixed(1),
           ),
         if (group.memberProgress.isNotEmpty) ...[
-          const Divider(height: 12),
+          const Divider(height: Workspace.field),
           _GroupSectionLabel(title: t.franchise.memberRatings),
           for (final member in group.memberProgress)
             Column(
               key: ValueKey('franchise-member-ratings-${member.mediaId}'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 4,
+              spacing: Workspace.tight,
               children: [
-                Text(
-                  member.title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                Text(member.title, style: type.titleSmall),
                 Text(
                   [
                     for (final rating in member.externalRatings)
                       '${rating.source} ${rating.rating.toStringAsFixed(1)}',
                     '${t.detail.userScoreLabel} ${member.userRating ?? '—'}',
                   ].join(' · '),
-                  style: _numbers.copyWith(
+                  style: type.bodySmall?.copyWith(
                     color: theme.textSecondary,
-                    fontSize: 12,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -1591,9 +1589,11 @@ class _GroupFiles extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (files.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(t.franchise.noFiles),
+          Text(
+            t.franchise.noFiles,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: TsundokuTheme.of(context).textMuted,
+            ),
           ),
         for (final entry in files)
           DetailFileRow(
@@ -1615,6 +1615,7 @@ class _GroupPeople extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
     final people = <String, (String, Set<String>, String?)>{};
     for (final (rawName, role, image) in [
       for (final author in group.summary.authors)
@@ -1655,7 +1656,7 @@ class _GroupPeople extends StatelessWidget {
                   SizedBox(
                     width: width,
                     child: Row(
-                      spacing: 8,
+                      spacing: Workspace.related,
                       children: [
                         if (image != null)
                           _GroupImage(
@@ -1668,17 +1669,10 @@ class _GroupPeople extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                name,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              Text(name, style: type.titleSmall),
                               Text(
                                 roles.join(' · '),
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: type.bodySmall?.copyWith(
                                   color: TsundokuTheme.of(context)
                                       .textSecondary,
                                 ),

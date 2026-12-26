@@ -12,6 +12,7 @@ class DetailRecordPanel extends StatefulWidget {
     this.action,
     this.count = 0,
     this.onEmptyTap,
+    this.dragging = false,
   });
 
   final String title;
@@ -20,6 +21,7 @@ class DetailRecordPanel extends StatefulWidget {
   final Widget? action;
   final int count;
   final VoidCallback? onEmptyTap;
+  final bool dragging;
 
   @override
   State<DetailRecordPanel> createState() => _DetailRecordPanelState();
@@ -39,11 +41,13 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Workspace.panelRadius),
         border: Border.all(
-          color: onEmptyTap != null && _hovered
+          color: widget.dragging
+              ? theme.roles.ring
+              : onEmptyTap != null && _hovered
               ? theme.borderHover
               : theme.borderSubtle,
         ),
-        color: theme.bgSurface,
+        color: widget.dragging ? theme.roles.selected : theme.bgSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,28 +60,34 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
               children: [
                 Icon(widget.icon, size: Workspace.iconField, color: theme.textMuted),
                 Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Tooltip(
-                      message: widget.title,
-                      excludeFromSemantics: true,
-                      child: Text(
-                        widget.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Workspace.related,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Tooltip(
+                          message: widget.title,
+                          excludeFromSemantics: true,
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (widget.count > 0)
+                        Text(
+                          '${widget.count}',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.textMuted,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (widget.count > 0)
-                  Text(
-                    '${widget.count}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: theme.textMuted,
-                    ),
-                  ),
                 if (widget.action != null) widget.action!,
               ],
             ),

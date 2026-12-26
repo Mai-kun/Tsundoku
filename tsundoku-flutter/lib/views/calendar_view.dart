@@ -19,6 +19,7 @@ import '../shared/platform/platform.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/dtos.dart';
 import '../shared/ui/media_cover_placeholder.dart';
+import '../shared/ui/panel.dart';
 import '../shared/ui/segmented_control.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/popover_menu.dart';
@@ -71,6 +72,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
   Object? _loadError;
 
   List<BacklogDeadlineDto> _backlogItems = const [];
+  bool _backlogExpanded = false;
   bool _isExportingIcs = false;
   Set<String> _checkingIds = const {};
   final Set<String> _brokenCovers = {};
@@ -567,75 +569,38 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     Locale locale,
     TsundokuTheme tokens,
   ) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: tokens.textMuted,
+    );
     if (item.kind == CalendarEventKind.airDate) {
       final behind = _formatBacklogBehind(item, t);
       final pace = _formatBacklogPace(item, t);
-      final hasEpisode =
-          item.seasonNumber != null && item.episodeNumber != null;
-
-      final spans = <InlineSpan>[];
-      if (behind != null) {
-        spans.add(TextSpan(text: behind));
-        if (pace != null) {
-          spans.add(
-            TextSpan(
-              text: ' • ',
-              style: TextStyle(color: tokens.textMuted),
-            ),
-          );
-          spans.add(
-            TextSpan(
-              text: pace,
-              style: TextStyle(color: tokens.roles.success),
-            ),
-          );
-        }
-      }
-      if (hasEpisode) {
-        spans.add(
-          TextSpan(
-            text:
-                ' · ${t.mediaDetailUi.seasonEpisodeNumber(season: item.seasonNumber!, episode: item.episodeNumber!)}',
-            style: TextStyle(color: tokens.textMuted),
-          ),
-        );
-      }
-      return Text.rich(
-        TextSpan(
-          style: TextStyle(fontSize: 11, color: tokens.textMuted),
-          children: spans,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      final season = item.seasonNumber;
+      final episode = item.episodeNumber;
+      return Text(
+        [
+          if (behind == null && (season == null || episode == null))
+            _backlogTypeLabel(item.type, t),
+          if (behind != null) behind,
+          if (pace != null) pace,
+          if (season != null && episode != null)
+            t.mediaDetailUi.seasonEpisodeNumber(season: season, episode: episode),
+        ].join(' · '),
+        style: style,
       );
-    } else {
-      final blockerTitle = item.blockerTitle;
-      if (blockerTitle != null) {
-        final progress = _formatBlockerProgress(item, locale);
-        return Text.rich(
-          TextSpan(
-            style: TextStyle(fontSize: 11, color: tokens.textMuted),
-            children: [
-              TextSpan(text: t.views.calendarFinishFirst(title: blockerTitle)),
-              if (progress != null)
-                TextSpan(
-                  text: ' · $progress',
-                  style: TextStyle(color: tokens.textMuted),
-                ),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        );
-      } else {
-        return Text(
-          _backlogTypeLabel(item.type, t),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: tokens.textMuted),
-        );
-      }
     }
+    final blockerTitle = item.blockerTitle;
+    final progress = _formatBlockerProgress(item, locale);
+    return Text(
+      [
+        if (blockerTitle != null)
+          t.views.calendarFinishFirst(title: blockerTitle)
+        else
+          _backlogTypeLabel(item.type, t),
+        if (progress != null) progress,
+      ].join(' · '),
+      style: style,
+    );
   }
 
   String _formatEventsCount(int count, Translations t) =>
@@ -827,184 +792,141 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     Locale locale,
     TsundokuTheme tokens,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.bgSurface,
-        borderRadius: BorderRadius.circular(Workspace.panelRadius),
-        border: Border.all(color: tokens.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
+    final typography = Theme.of(context).textTheme;
+    return TsundokuPanel(
+      key: const ValueKey('calendar-deadlines'),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Leave room for both a useful line of text and the due date.
+          // Reflow before increasing the number of columns at large scales.
+          final em = MediaQuery.textScalerOf(context).scale(14);
+          const gap = Workspace.group;
+          final columns = ((constraints.maxWidth + gap) / (34 * em + gap))
+              .floor()
+              .clamp(1, 3)
+              .toInt();
+          final width = (constraints.maxWidth + gap) / columns - gap;
+          final preview = 2 * columns;
+          final count = backlogItems.length;
+          final visible = _backlogExpanded ? count : math.min(preview, count);
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Workspace.related,
             children: [
-              Icon(LucideIcons.clock3, size: 16, color: tokens.accentSoft),
-              const SizedBox(width: 8),
-              Text(
-                t.views.backlogTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: tokens.textPrimary,
-                ),
-              ),
-              Text(
-                ' · ${t.views.backlogSubtitle}',
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tokens.bgCard,
-                  borderRadius: BorderRadius.circular(Workspace.radius),
-                  border: Border.all(color: tokens.borderSubtle),
-                ),
-                child: Text(
-                  backlogItems.length.toString(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: tokens.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              Wrap(
+                spacing: tokens.gap,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: Workspace.related,
+                    children: [
+                      Flexible(child: TsundokuSectionHeader(t.views.backlogTitle)),
+                      Text('$count', style: typography.titleSmall),
+                    ],
                   ),
+                  Text(
+                    t.views.backlogSubtitle,
+                    style: typography.bodySmall?.copyWith(color: tokens.textMuted),
+                  ),
+                  if (count > preview)
+                    Semantics(
+                      expanded: _backlogExpanded,
+                      child: TextButton.icon(
+                        onPressed: () => setState(
+                          () => _backlogExpanded = !_backlogExpanded,
+                        ),
+                        icon: Icon(
+                          _backlogExpanded
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: Workspace.iconSmall,
+                        ),
+                        label: Text(
+                          _backlogExpanded ? t.common.collapse : t.common.expand,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: Workspace.related,
+                  children: [
+                    for (final item in backlogItems.take(visible))
+                      SizedBox(
+                        key: ValueKey(item.mediaId),
+                        width: width,
+                        child: _buildDeadlineRow(
+                          item,
+                          t,
+                          locale,
+                          tokens,
+                          stackDate: width < 28 * em,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final crossAxisCount =
-                  constraints.maxWidth >=
-                      1536 // 2xl:grid-cols-3
-                  ? 3
-                  : constraints.maxWidth >=
-                        1024 // lg:grid-cols-2
-                  ? 2
-                  : 1;
+          );
+        },
+      ),
+    );
+  }
 
-              final cellWidth =
-                  (constraints.maxWidth - 8 * (crossAxisCount - 1)) /
-                  crossAxisCount;
-              final scaler = MediaQuery.textScalerOf(context);
-              final minHeight = math.max(
-                80.0,
-                32.0 + 1.5 * (scaler.scale(14) + scaler.scale(11)),
-              );
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: backlogItems.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  mainAxisExtent: math.max(minHeight, cellWidth / 3.8),
-                ),
-                itemBuilder: (context, index) {
-                  final item = backlogItems[index];
-                  return InkWell(
-                    onTap: () => widget.onOpenMedia?.call(item.mediaId),
-                    borderRadius: BorderRadius.circular(Workspace.panelRadius),
-                    child: Container(
-                      padding: const EdgeInsets.all(Workspace.related),
-                      decoration: BoxDecoration(
-                        color: tokens.bgCard,
-                        borderRadius: BorderRadius.circular(
-                          Workspace.panelRadius,
-                        ),
-                        border: Border.all(color: tokens.roles.line),
-                      ),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              Workspace.radius,
-                            ),
-                            child: SizedBox(
-                              width: 40,
-                              height: 60,
-                              child:
-                                  item.coverUrl != null &&
-                                      !_brokenCovers.contains(item.coverUrl)
-                                  ? TsundokuImage(
-                                      src: item.coverUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (
-                                        context,
-                                        error,
-                                        stackTrace,
-                                      ) => const MediaCoverPlaceholder(),
-                                      placeholder:
-                                          const MediaCoverPlaceholder(),
-                                    )
-                                  : const MediaCoverPlaceholder(),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: tokens.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: Workspace.tight),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: tokens.roles.card,
-                                        borderRadius: BorderRadius.circular(
-                                          Workspace.radius,
-                                        ),
-                                        border: Border.all(
-                                          color: tokens.roles.warning.withAlpha(
-                                            76,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        _formatDaysLeft(item.daysLeft, t),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: tokens.roles.warning,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                _buildBacklogSubtitle(item, t, locale, tokens),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
+  Widget _buildDeadlineRow(
+    BacklogDeadlineDto item,
+    Translations t,
+    Locale locale,
+    TsundokuTheme tokens, {
+    required bool stackDate,
+  }) {
+    final typography = Theme.of(context).textTheme;
+    final due = Text(
+      _formatDaysLeft(item.daysLeft, t),
+      style: typography.labelLarge?.copyWith(
+        color: item.daysLeft <= 1 ? tokens.roles.warning : tokens.textSecondary,
+      ),
+    );
+    final open = widget.onOpenMedia;
+    return InkWell(
+      onTap: open == null ? null : () => open(item.mediaId),
+      borderRadius: BorderRadius.circular(Workspace.radius),
+      child: Row(
+        spacing: tokens.gap,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(Workspace.radius),
+            child: SizedBox(
+              width: 32,
+              height: 48,
+              child: item.coverUrl != null && !_brokenCovers.contains(item.coverUrl)
+                  ? TsundokuImage(
+                      src: item.coverUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const MediaCoverPlaceholder(),
+                      placeholder: const MediaCoverPlaceholder(),
+                    )
+                  : const MediaCoverPlaceholder(),
+            ),
           ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: Workspace.micro,
+              children: [
+                Text(item.title, style: typography.titleSmall),
+                _buildBacklogSubtitle(item, t, locale, tokens),
+                if (stackDate) due,
+              ],
+            ),
+          ),
+          if (!stackDate) due,
         ],
       ),
     );

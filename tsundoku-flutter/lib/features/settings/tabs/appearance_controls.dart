@@ -264,7 +264,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                 (v) => _edit(prefs.copyWith(surface: v)),
               ),
             ),
-            const Divider(),
+            const Divider(height: Workspace.hairline),
             _Setting(title: a.palette, header: true, description: a.paired),
             _PaletteGrid(
               preferences: prefs,
@@ -281,7 +281,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                   CatFlavor.mocha: a.mocha,
                 }, (v) => _edit(prefs.copyWith(flavor: v))),
               ),
-            const Divider(),
+            const Divider(height: Workspace.hairline),
             _Setting(
               title: t.settingsModal.appearance.accentColorTitle,
               description: unavailable ? a.unavailable : a.paletteDefault,
@@ -296,7 +296,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
               title: a.color,
               description: a.colorHint,
               control: Wrap(
-                spacing: Workspace.tight,
+                spacing: Workspace.related,
                 runSpacing: Workspace.related,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
@@ -364,7 +364,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                 ),
               ),
             ),
-            const Divider(),
+            const Divider(height: Workspace.hairline),
             _Setting(
               title: a.artwork,
               description: a.artworkHint,
@@ -384,7 +384,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                 ],
               ),
             ),
-            const Divider(),
+            const Divider(height: Workspace.hairline),
             _Setting(
               title: a.density,
               control: _choices(prefs.density, {
@@ -569,7 +569,9 @@ class _PaletteGrid extends StatelessWidget {
     final theme = TsundokuTheme.of(context);
     return LayoutBuilder(
       builder: (context, bounds) {
-        final minWidth = MediaQuery.textScalerOf(context).scale(148);
+        // Both selected and unselected labels have the same room to wrap.
+        final minWidth = MediaQuery.textScalerOf(context).scale(128) +
+            2 * Workspace.related + Workspace.iconSmall + Workspace.tight;
         final gap = theme.gap;
         final columns = ((bounds.maxWidth + gap) / (minWidth + gap))
             .floor()
@@ -637,11 +639,10 @@ class _PaletteCardState extends State<_PaletteCard> {
       onTap: widget.onTap,
       excludeSemantics: true,
       child: Material(
-        color: th.bgCard,
+        color: selected ? th.roles.selected : th.bgCard,
         shape: RoundedRectangleBorder(
           side: BorderSide(
             color: selected ? th.roles.edge : th.borderSubtle,
-            width: selected ? Workspace.focusWidth : Workspace.hairline,
           ),
           borderRadius: radius,
         ),
@@ -666,12 +667,13 @@ class _PaletteCardState extends State<_PaletteCard> {
               children: [
                 ExcludeSemantics(
                   child: SizedBox(
-                    height: Workspace.spacious,
+                    height: Workspace.touch,
                     width: double.infinity,
                     child: CustomPaint(painter: _MiniWorkspace(widget.recipe)),
                   ),
                 ),
                 Row(
+                  spacing: Workspace.tight,
                   children: [
                     Expanded(
                       child: Text(
@@ -679,12 +681,11 @@ class _PaletteCardState extends State<_PaletteCard> {
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                     ),
-                    if (selected)
-                      Icon(
-                        Icons.check,
-                        size: Workspace.iconSmall,
-                        color: th.roles.link,
-                      ),
+                    Icon(
+                      selected ? Icons.check : null,
+                      size: Workspace.iconSmall,
+                      color: th.roles.link,
+                    ),
                   ],
                 ),
               ],
@@ -730,7 +731,8 @@ class _MiniWorkspace extends CustomPainter {
     rect(.33, .22, .38, .08, roles.text);
     rect(.33, .38, .52, .06, roles.muted);
     rect(.33, .53, .6, .26, roles.selected);
-    rect(.36, .6, .24, .12, roles.accent);
+    rect(.36, .62, .24, .08, roles.progress);
+    rect(.76, .18, .16, .15, roles.accent);
   }
 
   @override
@@ -773,8 +775,8 @@ class _Swatch extends StatelessWidget {
         tooltip: label,
         onPressed: onTap,
         icon: Container(
-          width: Workspace.iconLarge,
-          height: Workspace.iconLarge,
+          width: Workspace.icon,
+          height: Workspace.icon,
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,

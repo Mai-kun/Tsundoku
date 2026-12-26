@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,57 @@ void main() {
     expect(index.match('theme accent'), contains(SettingsTab.appearance));
     index.update(app.translationsFor(app.Locale.ru));
     expect(index.match('палитра контраст'), contains(SettingsTab.appearance));
+  });
+
+  testWidgets('localized palette names preserve existing device IDs', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final recorder = await _mount(tester, stored: '{"version":1,"palette":"logisticOne"}');
+    final scope = _container(tester);
+    final english = app.translationsFor(app.Locale.en).appearance;
+    expect(english.logisticOne, 'Steel Blue');
+    expect(english.openprofile, 'Amber');
+    expect(english.qrafthive, 'Copper');
+    expect(english.tiesen, 'Cobalt');
+    expect(scope.read(uiSettingsProvider).visualPreferences.palette, PaletteFamily.logisticOne);
+    for (final (id, name) in [
+      ('logisticOne', 'Стальной синий'),
+      ('openprofile', 'Янтарь'),
+      ('qrafthive', 'Медь'),
+      ('tiesen', 'Кобальт'),
+    ]) {
+      expect(find.descendant(
+        of: find.byKey(ValueKey('appearance-$id')),
+        matching: find.text(name),
+      ), findsOneWidget);
+    }
+    expect(recorder.attempts, 0);
+    await _tap(tester, 'qrafthive');
+    await _tap(tester, 'apply');
+    final prefs = await SharedPreferences.getInstance();
+    expect((jsonDecode(prefs.getString(_key)!) as Map<String, dynamic>)['palette'], 'qrafthive');
+    expect(recorder.attempts, 1);
+  });
+
+  testWidgets('selection preserves tile and label geometry across the palette grid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(768, 1060));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _mount(tester);
+    final tiles = [
+      for (final family in PaletteFamily.values)
+        find.byKey(ValueKey('appearance-${family.name}')),
+    ];
+    List<Rect> bounds() => [
+      for (final tile in tiles) ...[
+        tester.getRect(tile),
+        tester.getRect(find.descendant(of: tile, matching: find.byType(Text))),
+      ]
+    ];
+    final before = bounds();
+    expect(tiles.map(tester.getSize).toSet(), hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('appearance-logisticOne')));
+    await tester.pumpAndSettle();
+    expect(bounds(), before);
   });
 
   testWidgets('flavor options keep the palette grid anchored', (tester) async {

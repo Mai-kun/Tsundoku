@@ -124,7 +124,7 @@ void main() {
 
       expect(find.text('Запомнить мой выбор'), findsOneWidget);
       expect(
-        find.textContaining('Окно открыто по нажатию кнопки завершения'),
+        find.textContaining('Выбор действует один раз'),
         findsNothing,
       );
 
@@ -152,7 +152,7 @@ void main() {
 
       expect(find.text('Запомнить мой выбор'), findsNothing);
       expect(
-        find.textContaining('Окно открыто по нажатию кнопки завершения'),
+        find.textContaining('Выбор действует один раз'),
         findsOneWidget,
       );
       expect(find.textContaining('Настройки → Приложение'), findsOneWidget);

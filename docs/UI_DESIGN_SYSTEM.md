@@ -83,6 +83,15 @@ return Padding(
 - Use a full-row `DisclosureButton` for expandable settings. The label and chevron share one focus target and announce expansion. Identify the active source and effective accent separately from any stored input. Opening an editor alone must not write a preference.
 - A persistent selection has an indicator and a surface that survives pointer movement. Hover alone must never add a check. Make the whole described choice a single accessible target and let its text wrap. Put the consequence in the dialog confirmation label. Keep an optional persistent preference separate from a one-time action.
 
+### Library, progress and personal history
+
+- On a desktop, trim space between sidebar entries before reducing their hit areas. Spend spare toolbar width on search. Keep touch spacing on phones.
+- Share the two-line title allowance and numeric baseline across a grid row. Hold the caption in place during hover. Give an unknown total a localized current unit and omit the fraction. Avoid guessing a unit from the first member of a mixed group.
+- Use `ProgressLayout` to pair a completion summary with the controls, estimates or member distribution. Stack these regions when text scaling or window width leaves insufficient space for the controls. Keep the ring and seek target separate.
+- Present reading format as an inline, editable history value. Keep the disclosure visible, the focus ring clear and saved values intact when opening the menu.
+- Identify the current or most recent consumption by number and status. Separate earlier entries, localize the recorded calendar day and scope each edit to its entry. On removal, name the affected repeat and focus the safe action.
+- For a custom choice use `SelectionSurface` with an explicit indicator and selection semantics. Reserve the stronger outline for keyboard focus. A segment without a check may use a short underline.
+
 ## Color and motion
 
 Resolve the paired family and brightness, then surface and accent. Use `roles.text` on normal surfaces, `sideText` and `sideInk` in navigation, `onAccent` on primary fills, `link` for text, `input` for necessary edges and `ring` for focus. Use separate error, success, warning and information tones. Use c0–c4 with labels and patterns. A local detail action may opt into `detailAction`. A cover never recolors the app. Preserve saved list colors, provider identity and justified on-art scrims. Never assume white works on a custom accent. See [settings ownership](SETTINGS_OWNERSHIP.md).

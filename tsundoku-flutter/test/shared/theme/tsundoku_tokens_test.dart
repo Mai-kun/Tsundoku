@@ -10,12 +10,12 @@ void main() {
 
   group('Graphite dark defaults', () {
     final t = TsundokuTheme.obsidian;
-    test('compatibility roles match the signed-off sRGB recipe', () {
+    test('compatibility roles expose the resolved Graphite colors', () {
       expect(t.bgCanvas, rgb(17, 19, 21));
       expect(t.bgCard, rgb(27, 30, 33));
       expect(t.bgOverlay, rgb(36, 40, 44));
       expect(t.textPrimary, rgb(242, 244, 246));
-      expect(t.accent, rgb(104, 214, 209));
+      expect(t.accent, rgb(91, 175, 171));
       expect(t.roles.onAccent, rgb(0, 0, 0));
       expect(t.danger, t.roles.error);
       expect(t.chartBlue, t.roles.c0);

@@ -311,6 +311,7 @@ Future<void> _pumpGroup(
   _GroupAdapter adapter, {
   ValueChanged<String>? onOpenMember,
   Size size = const Size(1440, 1300),
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -325,6 +326,12 @@ Future<void> _pumpGroup(
       ],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: child!,
+        ),
         home: Scaffold(
           body: FranchiseGroupDetailView(
             franchiseId: 'group-1',
@@ -927,6 +934,97 @@ void main() {
     expect(find.text('Read more'), findsNothing);
     expect(find.text('Collapse'), findsNothing);
   });
+
+  testWidgets(
+    'scrolling reveals the full group summary and aligned member controls',
+    (tester) async {
+      final adapter = _GroupAdapter()..progress = 9;
+      String? opened;
+      await _pumpGroup(
+        tester,
+        adapter,
+        size: const Size(1280, 720),
+        onOpenMember: (id) => opened = id,
+      );
+      final main = find.byKey(const ValueKey('franchise-overview-main'));
+      final ring = find.descendant(
+        of: main,
+        matching: find.byType(CircularProgressIndicator),
+      );
+      final title = find.text('Group progress');
+      final track = find.byKey(
+        const ValueKey('franchise-progress-segment-book-1'),
+      );
+      final end = find.byKey(
+        const ValueKey('franchise-progress-segment-book-2'),
+      );
+      final content = find.byKey(const ValueKey('franchise-detail-content'));
+      final start = tester.getTopLeft(content).dy;
+      await Scrollable.ensureVisible(tester.element(main));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(content).dy, lessThan(start));
+      final viewport = tester.getRect(
+        find.ancestor(of: main, matching: find.byType(Scrollable)).first,
+      );
+      for (final item in [ring, title]) {
+        final bounds = tester.getRect(item);
+        expect(bounds.top, greaterThan(viewport.top));
+        expect(bounds.bottom, lessThan(viewport.bottom));
+        expect(bounds.bottom, lessThan(tester.getTopLeft(track).dy));
+      }
+
+      final plus = find.byTooltip('Increase progress for Second book');
+      final minus = find.byTooltip('Decrease progress for Second book');
+      final plusRect = tester.getRect(plus);
+      final minusRect = tester.getRect(minus);
+      expect(plusRect.right, closeTo(tester.getTopRight(end).dx, 1));
+      expect(
+        tester.getCenter(find.byTooltip('Increase progress for First book')).dx,
+        plusRect.center.dx,
+      );
+      expect(
+        tester.getCenter(find.byTooltip('Decrease progress for First book')).dx,
+        minusRect.center.dx,
+      );
+      expect(
+        tester.getTopRight(find.text('9 / 150 pp.')).dx,
+        lessThan(minusRect.left),
+      );
+      await tester.tap(plus);
+      await tester.pumpAndSettle();
+      expect(adapter.progress, 10);
+      expect(tester.getRect(plus), plusRect);
+      expect(tester.getRect(minus), minusRect);
+      await tester.tap(
+        find.descendant(of: main, matching: find.text('Second book')).first,
+      );
+      expect(opened, 'book-2');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'scaled touch layout keeps the group count and step pair together',
+    (tester) async {
+      await _pumpGroup(
+        tester,
+        _GroupAdapter(mixedUnits: true),
+        size: const Size(320, 760),
+        textScale: 1.3,
+      );
+      final count = find.text('0 / 2 volumes');
+      final plus = find.byTooltip('Increase progress for Second book');
+      final minus = find.byTooltip('Decrease progress for Second book');
+      await tester.ensureVisible(plus);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(plus).shortestSide, greaterThanOrEqualTo(48));
+      expect(tester.getCenter(plus).dy, tester.getCenter(minus).dy);
+      expect(tester.getTopRight(count).dx, lessThan(tester.getTopLeft(minus).dx));
+      expect(tester.getCenter(count).dy, closeTo(tester.getCenter(plus).dy, 1));
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets('switches cover and synopsis, and writes the member unit', (
     tester,

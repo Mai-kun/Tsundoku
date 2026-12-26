@@ -33,6 +33,7 @@ import '../shared/ui/tsundoku_image.dart';
 import '../widgets/media-card/card_title_block.dart' show cardCaptionHeight;
 import '../widgets/media-card/card_types.dart';
 import '../widgets/media-card/media_card.dart';
+import '../widgets/media-detail/completion_ring.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
 import '../widgets/media-detail/detail_hero_columns.dart';

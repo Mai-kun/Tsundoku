@@ -580,8 +580,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
         [
           if (behind == null && (season == null || episode == null))
             _backlogTypeLabel(item.type, t),
-          if (behind != null) behind,
-          if (pace != null) pace,
+          ?behind,
+          ?pace,
           if (season != null && episode != null)
             t.mediaDetailUi.seasonEpisodeNumber(
               season: season,
@@ -599,7 +599,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           t.views.calendarFinishFirst(title: blockerTitle)
         else
           _backlogTypeLabel(item.type, t),
-        if (progress != null) progress,
+        ?progress,
       ].join(' · '),
       style: style,
     );

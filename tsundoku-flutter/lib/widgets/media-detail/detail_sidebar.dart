@@ -432,8 +432,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       case _MoreAction.refresh:
         if (!widget.refreshBusy) unawaited(widget.onRefreshMetadata());
       case _MoreAction.fill:
-        if (!widget.refreshBusy && !widget.fillMissingBusy)
+        if (!widget.refreshBusy && !widget.fillMissingBusy) {
           widget.onFillMissing();
+        }
       case _MoreAction.check:
         if (_isOngoing) unawaited(_handleAutoRefresh());
       case _MoreAction.covers:

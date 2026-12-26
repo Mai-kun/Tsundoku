@@ -10,7 +10,7 @@ void main() {
       onChanged:(_)=>fail('disabled option changed'),
     ))));
     await tester.tap(find.text('Two'),warnIfMissed:false);
-    expect(tester.getSemantics(find.text('Two')),containsSemantics(isEnabled:false,
+    expect(tester.getSemantics(find.text('Two')),isSemantics(isEnabled:false,hasTapAction:false,
       label:'Two',isButton:true,hasEnabledState:true,hasSelectedState:true,
     ));
   });

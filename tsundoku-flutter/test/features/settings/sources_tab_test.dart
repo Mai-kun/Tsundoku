@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/sources_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
@@ -17,6 +18,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   Completer<ResponseBody>? pendingSourceToggle;
   bool hasOfflineDatabases = true;
   bool includeBrowserSession = false;
+  String providerName = 'AniList';
 
   @override
   Future<ResponseBody> fetch(
@@ -247,7 +249,7 @@ class _CapturingAdapter implements HttpClientAdapter {
           },
           {
             'id': 'anilist',
-            'name': 'AniList',
+            'name': providerName,
             'description': 'Anime and manga database',
             'mediaTypes': ['anime', 'manga'],
             'requiresApiKey': true,
@@ -313,16 +315,24 @@ Widget _buildSubject({
   void Function(String sourceId, String? type)? onTestSearch,
   SourcesTabSection section = SourcesTabSection.all,
   bool localServer = false,
+  double scale = 1,
+  app.Locale? locale,
 }) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
     overrides: [
       apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      if (locale != null)
+        app.tProvider.overrideWithValue(app.translationsFor(locale)),
       if (localServer)
         serverConnectionsProvider.overrideWith(_LocalConnection.new),
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: SourcesTab(section: section, onTestSearch: onTestSearch),
       ),
@@ -331,6 +341,54 @@ Widget _buildSubject({
 }
 
 void main() {
+  testWidgets('wide provider settings pair controls with identity and key input', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(section: SourcesTabSection.providers));
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const ValueKey('anilist'));
+    Rect bounds(Finder control) => tester.getRect(find.descendant(of: card, matching: control));
+    expect(find.text('Anime and manga database'), findsNothing);
+    final detail = bounds(find.text('Каталог и оценки аниме и манги'));
+    final test = bounds(find.text('Проверить связь'));
+    final toggle = bounds(find.byType(Switch));
+    expect(test.left, greaterThan(detail.right));
+    expect(toggle.left, greaterThan(test.right));
+    expect(toggle.top, lessThan(test.center.dy));
+    expect(toggle.bottom, greaterThan(test.center.dy));
+    final key = bounds(find.byType(TextField));
+    final save = bounds(find.text('Сохранить ключ'));
+    expect(save.left, greaterThan(key.right));
+    expect(key.top, lessThan(save.center.dy));
+    expect(key.bottom, greaterThan(save.center.dy));
+  });
+
+  testWidgets('narrow provider settings reflow at large text scale', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final adapter = _CapturingAdapter()
+      ..providerName = 'Synthetic catalog with an unusually long provider name'
+      ..includeBrowserSession = true;
+    await tester.pumpWidget(_buildSubject(
+      adapter: adapter,
+      section: SourcesTabSection.providers,
+      scale: 2,
+      locale: app.Locale.en,
+    ));
+    await tester.pumpAndSettle();
+    final description = find.text('Catalog and ratings for anime and manga');
+    expect(description, findsOneWidget);
+    expect(find.text(adapter.providerName), findsOneWidget);
+    final card = find.byKey(const ValueKey('anilist'));
+    final test = find.descendant(
+      of: card,
+      matching: find.text(app.translationsFor(app.Locale.en).settingsModal.sources.testConnection),
+    );
+    expect(tester.getTopLeft(test).dy, greaterThan(tester.getBottomLeft(description).dy));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'browser session detection leaves provider cards usable while pending',
     (tester) async {

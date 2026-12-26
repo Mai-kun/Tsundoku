@@ -17,6 +17,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/appearance.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 
@@ -278,7 +279,9 @@ void main() {
     await tester.tap(find.text('Импорт'));
     await tester.pumpAndSettle();
     expect(find.byType(ImportTab), findsOneWidget);
-    expect(find.byType(GridView), findsOneWidget);
+    final choices = find.descendant(of:find.byType(ImportTab), matching:find.byType(SelectionTileGroup));
+    expect(choices, findsOneWidget);
+    expect(find.descendant(of:choices, matching:find.byType(SelectionTile)), findsNWidgets(5));
     final customSource = find.text('Свой файл');
     await tester.tap(customSource);
     await tester.pumpAndSettle();

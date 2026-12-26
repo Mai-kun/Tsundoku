@@ -500,29 +500,33 @@ void main() {
     const name =
         'International Film and Animation Catalogue With Regional Editions';
     final adapter = _CapturingAdapter(firstEnabled: false, firstName: name);
+    tester.view.physicalSize = const Size(320, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final dio = Dio()..httpClientAdapter = adapter;
-    await tester.binding.setSurfaceSize(const Size(320, 4000));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
         child: MaterialApp(
           theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          home: const MediaQuery(
-            data: MediaQueryData(
-              size: Size(320, 4000),
-              textScaler: TextScaler.linear(1.3),
-            ),
-            child: Scaffold(body: SearchTab(section: SearchTabSection.order)),
+          builder:(context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
           ),
+          home: const Scaffold(body: SearchTab(section: SearchTabSection.order)),
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip(name), findsOneWidget);
-    expect(tester.widget<Text>(find.text(name)).maxLines, 1);
     final row = find.byKey(const ValueKey('prio-anime-shikimori'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    final title = find.descendant(of: row, matching:find.text(name));
+    expect(title, findsOneWidget);
+    final hint = find.ancestor(of:title, matching:find.byType(Tooltip));
+    expect(tester.widget<Tooltip>(hint).message,name);
+    expect(tester.widget<Text>(title).maxLines, 1);
     final next = find.byKey(const ValueKey('priority-heading-manga'));
     expect(
       tester.getTopLeft(next).dy,

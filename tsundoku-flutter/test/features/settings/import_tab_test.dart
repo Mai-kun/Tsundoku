@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,11 +89,13 @@ void main() {
       expect(find.textContaining('1. '), findsNothing);
       expect(find.textContaining('2. '), findsNothing);
 
-      // Provider subtitles allow 2 lines without ellipsis truncation
+      // Let subtitles grow beyond two lines when text scaling requires it.
       final subtitleText = tester.widget<Text>(
         find.text('Профиль пользователя'),
       );
-      expect(subtitleText.maxLines, 2);
+      expect(subtitleText.maxLines, isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(find.text('Профиль пользователя'));
+      expect(paragraph.didExceedMaxLines, isFalse);
       expect(subtitleText.overflow, isNull);
       await tester.tap(find.text('Свой файл'));
       await tester.pumpAndSettle();

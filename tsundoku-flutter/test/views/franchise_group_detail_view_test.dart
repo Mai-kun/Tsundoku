@@ -604,6 +604,10 @@ void main() {
       expect(endDate.dy, startDate.dy);
       expect(endDate.dx, status.dx);
       expect(find.text('2 parts'), findsOneWidget);
+      expect(
+        find.descendant(of: hero, matching: find.text('Game')),
+        findsOneWidget,
+      );
       expect(find.text('Hollow Knight: Silksong'), findsWidgets);
       expect(
         find.descendant(of: characteristics, matching: find.text('123 hours')),
@@ -613,7 +617,8 @@ void main() {
         find.descendant(of: content, matching: find.text('123 hours')),
         findsNWidgets(2),
       );
-      expect(find.text('123 hours · 7,380 min'), findsOneWidget);
+      expect(find.byTooltip('Time spent · 7,380 min'), findsOneWidget);
+      expect(find.textContaining('7,380 min'), findsNothing);
       expect(find.text('64 h'), findsOneWidget);
       expect(find.text('59 h'), findsOneWidget);
 

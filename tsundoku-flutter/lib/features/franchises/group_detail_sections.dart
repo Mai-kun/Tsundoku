@@ -147,54 +147,42 @@ class _GroupSkeletonContent extends StatelessWidget {
 }
 
 class _GroupOverviewColumns extends StatelessWidget {
-  const _GroupOverviewColumns({
-    required this.facts,
-    required this.main,
-    required this.aside,
-  });
+  const _GroupOverviewColumns({required this.main, required this.aside});
 
-  final Widget facts;
   final List<Widget> main;
   final List<Widget> aside;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: Workspace.group,
-    children: [
-      facts,
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final leftColumn = Column(
-            key: const ValueKey('franchise-overview-main'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
-            children: main,
-          );
-          final rightColumn = Column(
-            key: const ValueKey('franchise-overview-aside'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
-            children: aside,
-          );
-          if (constraints.maxWidth < 640) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
-              children: [leftColumn, rightColumn],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 16,
-            children: [
-              Expanded(flex: 62, child: leftColumn),
-              Expanded(flex: 38, child: rightColumn),
-            ],
-          );
-        },
-      ),
-    ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final leftColumn = Column(
+        key: const ValueKey('franchise-overview-main'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.inset,
+        children: main,
+      );
+      final rightColumn = Column(
+        key: const ValueKey('franchise-overview-aside'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.inset,
+        children: aside,
+      );
+      if (constraints.maxWidth < 640) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Workspace.inset,
+          children: [leftColumn, rightColumn],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Workspace.inset,
+        children: [
+          Expanded(flex: 62, child: leftColumn),
+          Expanded(flex: 38, child: rightColumn),
+        ],
+      );
+    },
   );
 }
 
@@ -836,59 +824,20 @@ class _GroupQuickFacts extends StatelessWidget {
   final FranchiseSummary summary;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 8,
-    children: [
-      _GroupSectionLabel(title: t.detail.quickFacts),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          _GroupFactChip(text: _mediaTypeLabel(summary.mediaType, t)),
-          if (_groupReleaseLabel(summary.releaseStatus, t) case final status?)
-            _GroupFactChip(text: status),
-          if (summary.totalEpisodes > 0)
-            _GroupFactChip(
-              text: t.detail.factsEpisodes(count: summary.totalEpisodes),
-            ),
-          if (summary.totalChapters > 0)
-            _GroupFactChip(
-              text: t.detail.factsChapters(count: summary.totalChapters),
-            ),
-          if (summary.totalPages > 0)
-            _GroupFactChip(
-              text: t.detail.factsPages(count: summary.totalPages),
-            ),
-          if (summary.mediaType == 'game' && summary.sumCurrent > 0)
-            _GroupFactChip(text: _groupHours(summary.sumCurrent, t)),
-        ],
-      ),
+  Widget build(BuildContext context) => DetailQuickFacts(
+    label: t.detail.quickFacts,
+    facts: [
+      t.franchise.partCount(count: summary.memberCount),
+      _mediaTypeLabel(summary.mediaType, t),
+      if (_groupReleaseLabel(summary.releaseStatus, t) case final status?)
+        status,
+      if (summary.totalEpisodes > 0)
+        t.detail.factsEpisodes(count: summary.totalEpisodes),
+      if (summary.totalChapters > 0)
+        t.detail.factsChapters(count: summary.totalChapters),
+      if (summary.totalPages > 0) t.detail.factsPages(count: summary.totalPages),
     ],
   );
-}
-
-class _GroupFactChip extends StatelessWidget {
-  const _GroupFactChip({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = TsundokuTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: theme.bgSurface.withAlpha(153),
-        border: Border.all(color: theme.borderSubtle),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: _numbers.copyWith(color: theme.textMuted, fontSize: 12),
-      ),
-    );
-  }
 }
 
 class _GroupFactList extends StatelessWidget {
@@ -1065,11 +1014,11 @@ class _GroupProgressPanel extends StatelessWidget {
     String unit(FranchiseMemberProgress member) =>
         _groupProgressUnitLabel(unitById[member.mediaId], t, compact: true);
     final totalLabel = [
-      if (isGame)
+      if (isGame && !mixedUnits)
         _groupHours(progress.sumCurrent, t)
       else if (!mixedUnits)
         '$unitLabel · ${_groupProgressValue(progress.sumCurrent, progress.sumTotal, t)}',
-      if (minutes > 0) _groupMinutes(minutes, t),
+      if (minutes > 0 && (!isGame || mixedUnits)) _groupMinutes(minutes, t),
     ].join(' · ');
     return TsundokuPanel(
       padding: EdgeInsets.all(theme.padding),
@@ -1118,7 +1067,9 @@ class _GroupProgressPanel extends StatelessWidget {
                     ),
                     if (totalLabel.isNotEmpty)
                       Tooltip(
-                        message: t.franchise.timeSpent,
+                        message: isGame && !mixedUnits && minutes > 0
+                            ? '${t.franchise.timeSpent} · ${_groupMinutes(minutes, t)}'
+                            : t.franchise.timeSpent,
                         child: Text(totalLabel, style: _numbers),
                       ),
                   ],

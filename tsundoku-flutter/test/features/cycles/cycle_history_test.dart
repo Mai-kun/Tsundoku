@@ -77,9 +77,8 @@ Future<ProviderContainer> _open(
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: Scaffold(
@@ -114,15 +113,17 @@ void main() {
   testWidgets('first reading keeps unknown dates and totals explicit', (
     tester,
   ) async {
-    final adapter = StubAdapter((_) => jsonBody({
-      ..._firstPage,
-      'completedCount': 0,
-      'current': {
-        ..._second,
-        'ordinal': 1,
-        'progress': {'mediaType': 'Manga', 'currentChapter': 7},
-      },
-    }));
+    final adapter = StubAdapter(
+      (_) => jsonBody({
+        ..._firstPage,
+        'completedCount': 0,
+        'current': {
+          ..._second,
+          'ordinal': 1,
+          'progress': {'mediaType': 'Manga', 'currentChapter': 7},
+        },
+      }),
+    );
     final container = await _open(
       tester,
       adapter,
@@ -149,21 +150,23 @@ void main() {
       'hoursPlayed': 82,
       'cumulativeHours': true,
     };
-    final adapter = StubAdapter((_) => jsonBody({
-      ..._repeating,
-      'current': {
-        'id': 'third',
-        'ordinal': 3,
-        'status': 4,
-        'progress': {...game, 'dropNotes': 'Stopped at the tower'},
-      },
-      'total': 2,
-      'completedCount': 2,
-      'history': [
-        {..._second, 'status': 2, 'progress': game},
-        {..._first, 'progress': game},
-      ],
-    }));
+    final adapter = StubAdapter(
+      (_) => jsonBody({
+        ..._repeating,
+        'current': {
+          'id': 'third',
+          'ordinal': 3,
+          'status': 4,
+          'progress': {...game, 'dropNotes': 'Stopped at the tower'},
+        },
+        'total': 2,
+        'completedCount': 2,
+        'history': [
+          {..._second, 'status': 2, 'progress': game},
+          {..._first, 'progress': game},
+        ],
+      }),
+    );
     final container = await _open(
       tester,
       adapter,
@@ -208,19 +211,21 @@ void main() {
     tester,
   ) async {
     final title = 'A long series title ' * 12;
-    final adapter = StubAdapter((_) => jsonBody({
-      ..._firstPage,
-      'current': {
-        ..._first,
-        'progress': {
-          'mediaType': 'TvShow',
-          'seasons': [
-            for (var n = 1; n <= 5; n++)
-              {'number': n, 'currentEpisode': 12, 'totalEpisodes': 12},
-          ],
+    final adapter = StubAdapter(
+      (_) => jsonBody({
+        ..._firstPage,
+        'current': {
+          ..._first,
+          'progress': {
+            'mediaType': 'TvShow',
+            'seasons': [
+              for (var n = 1; n <= 5; n++)
+                {'number': n, 'currentEpisode': 12, 'totalEpisodes': 12},
+            ],
+          },
         },
-      },
-    }));
+      }),
+    );
     final container = await _open(
       tester,
       adapter,

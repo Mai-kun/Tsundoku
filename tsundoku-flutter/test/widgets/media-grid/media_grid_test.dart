@@ -139,11 +139,8 @@ void main() {
     ) async {
       final rows = [
         item('known').copyWithFields(currentPage: 4, totalPages: 8),
-        item('open').copyWithFields(
-          title: title,
-          currentPage: 11,
-          totalPages: 0,
-        ),
+        item('open')
+            .copyWithFields(title: title, currentPage: 11, totalPages: 0),
         MediaItem.fromJson({
           'id': 'games',
           'type': 'game',

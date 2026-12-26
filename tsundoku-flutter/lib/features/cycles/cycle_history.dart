@@ -339,9 +339,8 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
       if (!canStart)
         Text(
           c.continueHint,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: th.textMuted,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: th.textMuted),
         ),
       if (canStart || canRemove)
         Wrap(
@@ -363,10 +362,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
               ),
           ],
         ),
-      if (page.total > 0) ...[
-        divider,
-        TsundokuSectionHeader(c.earlier),
-      ],
+      if (page.total > 0) ...[divider, TsundokuSectionHeader(c.earlier)],
       // The server returns the most recent attempts first. Mutation replies
       // can include more rows than the dialog requests.
       for (final (index, cycle) in page.past.take(_limit).indexed) ...[
@@ -524,10 +520,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
             onChanged: (status) => setState(() => _status = status),
             options: [
               for (final status in [MediaStatus.completed, MediaStatus.dropped])
-                SegmentedOption(
-                  label: statusLabel(status, t),
-                  value: status,
-                ),
+                SegmentedOption(label: statusLabel(status, t), value: status),
             ],
           ),
           _date(c.start, _start, (date) => _start = date),

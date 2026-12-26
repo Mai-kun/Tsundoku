@@ -420,11 +420,7 @@ class _CoverSourceTile extends StatelessWidget {
               SizedBox(
                 width: 14,
                 child: selected
-                    ? Icon(
-                        LucideIcons.check,
-                        size: 14,
-                        color: theme.accentSoft,
-                      )
+                    ? Icon(LucideIcons.check, size: 14, color: theme.accentSoft)
                     : null,
               ),
             ],

@@ -680,35 +680,29 @@ void main() {
     expect(input.focusNode!.hasFocus, isFalse);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets(
-    'reading format disclosure opens without saving an unset value',
-    (tester) async {
-      await pumpSidebar(
-        tester,
-        media: media({'type': 'book'}),
-        phoneWidth: 390,
-      );
-      final trigger = find.byTooltip('Формат чтения');
-      await tester.ensureVisible(trigger);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(trigger).shortestSide, greaterThanOrEqualTo(48));
-      final input = tester.widget<TsundokuTextField>(
-        find.byType(TsundokuTextField),
-      );
-      expect(input.placeholder, '—');
-      await tester.tap(trigger);
-      await tester.pumpAndSettle();
-      expect(find.text('Электронная'), findsOneWidget);
-      expect(find.text('Печатная'), findsOneWidget);
-      expect(find.text('Аудиокнига'), findsOneWidget);
-      expect(recorder['watchedOnSaved'], isNull);
-      await tester.tap(find.text('Печатная'));
-      await tester.pumpAndSettle();
-      expect(recorder['watchedOnInput'], 'Печатная');
-      expect(recorder['watchedOnSaved'], isTrue);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('reading format disclosure opens without saving an unset value', (
+    tester,
+  ) async {
+    await pumpSidebar(tester, media: media({'type': 'book'}), phoneWidth: 390);
+    final trigger = find.byTooltip('Формат чтения');
+    await tester.ensureVisible(trigger);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(trigger).shortestSide, greaterThanOrEqualTo(48));
+    final input = tester.widget<TsundokuTextField>(
+      find.byType(TsundokuTextField),
+    );
+    expect(input.placeholder, '—');
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(find.text('Электронная'), findsOneWidget);
+    expect(find.text('Печатная'), findsOneWidget);
+    expect(find.text('Аудиокнига'), findsOneWidget);
+    expect(recorder['watchedOnSaved'], isNull);
+    await tester.tap(find.text('Печатная'));
+    await tester.pumpAndSettle();
+    expect(recorder['watchedOnInput'], 'Печатная');
+    expect(recorder['watchedOnSaved'], isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'voice/reading combobox открывает список при вводе текста и фильтрует опции',

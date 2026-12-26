@@ -148,7 +148,7 @@ class Header extends ConsumerWidget {
                     onPressed: onExitClick,
                     child: Icon(
                       LucideIcons.power,
-                      size: compact ? Workspace.icon : Workspace.iconSmall,
+                      size: Workspace.icon,
                       color: th.textMuted,
                     ),
                   ),
@@ -320,7 +320,7 @@ class _CenteredSearch extends ConsumerWidget {
                   onPressed: onSearch,
                   child: Icon(
                     LucideIcons.search,
-                    size: compact ? Workspace.icon : Workspace.iconSmall,
+                    size: Workspace.icon,
                     color: compact ? th.textPrimary : th.textMuted,
                   ),
                 ),
@@ -338,7 +338,7 @@ class _CenteredSearch extends ConsumerWidget {
                     children: [
                       Icon(
                         LucideIcons.search,
-                        size: Workspace.iconSmall,
+                        size: Workspace.iconField,
                         color: th.textMuted,
                       ),
                       const SizedBox(width: 8),
@@ -365,9 +365,8 @@ class _CenteredSearch extends ConsumerWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: th.bgCanvas, // bg-canvas
-                            borderRadius: BorderRadius.circular(4), // rounded
-                            border: Border.all(color: th.borderSubtle),
+                            color: th.bgCanvas,
+                            borderRadius: BorderRadius.circular(Workspace.tight),
                           ),
                           child: Text(
                             t.common.searchShortcut,
@@ -425,10 +424,10 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
         constraints: BoxConstraints(minHeight: th.target(context)),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(Workspace.radius),
-          color: _hovered
-              ? th.bgHover
-              : widget.isOpen
+          color: widget.isOpen
               ? th.roles.selected
+              : _hovered
+              ? th.bgHover
               : Colors.transparent,
         ),
         child: Row(
@@ -437,7 +436,7 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
             const SizedBox(width: Workspace.related),
             Icon(
               LucideIcons.languages,
-              size: Workspace.iconSmall,
+              size: Workspace.icon,
               color: _hovered || widget.isOpen ? th.textPrimary : th.textMuted,
             ),
             const SizedBox(width: Workspace.tight),

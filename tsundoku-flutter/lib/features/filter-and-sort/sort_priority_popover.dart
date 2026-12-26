@@ -120,11 +120,11 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
           key: _triggerKey,
           child: Semantics(
             expanded: _isOpen,
-            child: OutlinedButton.icon(
+            child: TextButton.icon(
               onPressed: _toggle,
               icon: Icon(
                 LucideIcons.arrowUpDown,
-                size: Workspace.iconSmall,
+                size: Workspace.iconField,
                 color: _isOpen ? th.roles.link : th.textMuted,
               ),
               label: Tooltip(

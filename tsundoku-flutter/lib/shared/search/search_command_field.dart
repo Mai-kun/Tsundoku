@@ -221,6 +221,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
             : const <String>[];
         final field = TsundokuTextField(
           borderColor: th.borderSubtle,
+          backgroundColor: th.bgCard,
           contentPadding: const EdgeInsetsDirectional.only(
             start: Workspace.related,
           ),
@@ -228,7 +229,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
           focusNode: _focus,
           autofocus: widget.autofocus,
           placeholder: widget.placeholder,
-          prefixIcon: Icon(LucideIcons.search, size: 16, color: th.textMuted),
+          prefixIcon: Icon(LucideIcons.search, size: Workspace.iconField, color: th.textMuted),
           suffix: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

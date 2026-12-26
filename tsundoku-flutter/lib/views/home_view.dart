@@ -1165,13 +1165,13 @@ class _HomeViewState extends ConsumerState<HomeView>
     ),
     IconButton(
       tooltip: t.home.randomPick,
-      icon: const Icon(LucideIcons.dices, size: Workspace.iconSmall),
+      icon: const Icon(LucideIcons.dices, size: Workspace.icon),
       onPressed: _partial ? null : _pickRandomTitle,
     ),
     IconButton(
       key: const ValueKey('library-row-limit'),
       tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
-      icon: const Icon(LucideIcons.layoutGrid, size: Workspace.iconSmall),
+      icon: const Icon(LucideIcons.layoutGrid, size: Workspace.icon),
       isSelected: !compact,
       onPressed: () {
         if (widget.selectedCategory == null) {
@@ -1189,7 +1189,7 @@ class _HomeViewState extends ConsumerState<HomeView>
       TextButton.icon(
         key: const ValueKey('library-select'),
         onPressed: () => setState(() => _selection = <String>{}),
-        icon: const Icon(LucideIcons.squareCheck, size: Workspace.iconSmall),
+        icon: const Icon(LucideIcons.squareCheck, size: Workspace.icon),
         label: Text(t.selectFlow.select),
       ),
   ];

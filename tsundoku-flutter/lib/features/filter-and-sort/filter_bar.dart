@@ -315,11 +315,10 @@ class FilterTrigger extends StatelessWidget {
         constraints: BoxConstraints(minHeight: target, minWidth: target),
         decoration: BoxDecoration(
           color: open ? th.roles.selected : th.bgCard,
-          border: Border.all(color: open ? th.roles.ring : th.borderSubtle),
           borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: label == null
-            ? Icon(icon, size: Workspace.iconSmall, color: th.textPrimary)
+            ? Icon(icon, size: Workspace.icon, color: th.textPrimary)
             : Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: Workspace.field,
@@ -331,7 +330,7 @@ class FilterTrigger extends StatelessWidget {
                     if (icon != null)
                       Icon(
                         icon,
-                        size: Workspace.iconSmall,
+                        size: Workspace.icon,
                         color: th.textPrimary,
                       ),
                     Flexible(

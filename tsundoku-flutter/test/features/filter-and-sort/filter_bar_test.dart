@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
+import 'package:tsundoku_flutter/features/filter-and-sort/sort_priority_popover.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
@@ -33,6 +35,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          theme: buildTsundokuTheme(),
           builder: scale == 1
               ? null
               : (context, child) => MediaQuery(
@@ -63,6 +66,41 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets(
+    'toolbar shares a control height and aligns icons with the field',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 780);
+      addTearDown(tester.view.reset);
+      await pumpBar(tester);
+      final filters = find.byType(FilterTrigger);
+      final field = find.byType(TsundokuTextField);
+      final sort = find.byType(SortPriorityPopover);
+      final target = tester.getSize(filters.first).height;
+      expect(target, inInclusiveRange(36, 40));
+      for(final control in [filters.last,field,sort]){
+        expect(tester.getSize(control).height, target);
+        expect(tester.getCenter(control).dy, tester.getCenter(filters.first).dy);
+      }
+      expect(tester.widget<Icon>(find.byIcon(LucideIcons.arrowUpDown)).size, inInclusiveRange(18,20));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'the phone toolbar preserves touch targets',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 800);
+      addTearDown(tester.view.reset);
+      await pumpBar(tester,scale:1.3);
+      for(final control in [find.byType(FilterTrigger).first,find.byType(TsundokuTextField),find.byType(SortPriorityPopover)]){
+        expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets('search keeps its own row inside narrow Home insets', (
     tester,

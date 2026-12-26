@@ -198,9 +198,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                   CardProgressReadout((
                     label: total > 0
                         ? '$current / $total'
-                        : current > 0
-                        ? '$current'
-                        : '',
+                        : unboundedProgressLabel(item, current, t),
                     current: current,
                     total: total,
                   )),

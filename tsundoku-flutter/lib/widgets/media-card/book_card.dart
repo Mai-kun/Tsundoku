@@ -3,6 +3,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../entities/media/model/progress_rules.dart';
 import '../../features/update-progress/progress_controller.dart';
 import '../../features/update-progress/status_promotion_toast.dart';
 import '../../shared/i18n/index.dart';
@@ -68,20 +69,19 @@ class _BookCardState extends ConsumerState<BookCard> {
     final t = ref.watch(tProvider);
     final item = widget.props.item;
 
-    final isNovel = item.format == 'light_novel' || item.format == 'web_novel';
+    final isNovel = usesNovelChapters(item);
 
     final value = _progress!.value;
-    final progressText = isNovel
-        ? t.card.chapters(current: value, total: item.totalChapters ?? 0)
-        : t.card.pages(current: value, total: item.totalPages ?? 0);
+    final total = isNovel ? item.totalChapters : item.totalPages;
+    final progressText = total == null || total <= 0
+        ? unboundedProgressLabel(item, value, t)
+        : isNovel
+        ? t.card.chapters(current: value, total: total)
+        : t.card.pages(current: value, total: total);
     return BaseCard(
       props: widget.props,
       progress: widget.props.showProgress
-          ? (
-              label: progressText,
-              current: value,
-              total: isNovel ? item.totalChapters : item.totalPages,
-            )
+          ? (label: progressText, current: value, total: total)
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(

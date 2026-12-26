@@ -153,9 +153,7 @@ class MediaGrid extends ConsumerWidget {
       children: [
         card,
         Positioned(
-          bottom:
-              cardCaptionHeight(context, progress: showProgress) +
-              Workspace.related,
+          bottom: caption + Workspace.related,
           right: Workspace.related,
           child: Material(
             color: TsundokuTheme.of(context).bgCard,

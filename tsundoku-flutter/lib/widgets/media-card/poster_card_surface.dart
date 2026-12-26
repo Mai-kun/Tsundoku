@@ -58,7 +58,7 @@ class PosterCardSurface extends StatelessWidget {
             minHeight: cardCaptionHeight(context, progress: showProgress),
           ),
           child: Padding(
-            padding: EdgeInsets.only(top: theme.gap),
+            padding: const EdgeInsets.only(top: cardCaptionGap),
             child: footer,
           ),
         ),

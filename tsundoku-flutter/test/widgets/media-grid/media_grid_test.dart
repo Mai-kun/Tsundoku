@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_status_badge.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
@@ -12,6 +13,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_progress_controls.dart';
+import 'package:tsundoku_flutter/widgets/media-card/card_title_block.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
@@ -126,6 +128,71 @@ void main() {
         }
       },
     );
+  }
+
+  for (final (locale, title, pages, hours) in [
+    (i18n.Locale.en, 'Long title\nSecond line\nHidden line', '11 pp.', '9 h'),
+    (i18n.Locale.ru, 'Заголовок\nВторая строка\nТретья', '11 стр.', '9 ч.'),
+  ]) {
+    testWidgets('mixed progress labels stay aligned on hover in $locale', (
+      tester,
+    ) async {
+      final rows = [
+        item('known').copyWithFields(currentPage: 4, totalPages: 8),
+        item('open').copyWithFields(
+          title: title,
+          currentPage: 11,
+          totalPages: 0,
+        ),
+        MediaItem.fromJson({
+          'id': 'games',
+          'type': 'game',
+          'title': 'Saga',
+          'isGroup': true,
+          'memberCount': 3,
+          'sumCurrent': 9,
+          'sumTotal': 0,
+          'status': 1,
+          'createdAt': '2024-01-01T00:00:00Z',
+        }),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            i18n.i18nProvider.overrideWith(() => i18n.I18nController(locale)),
+          ],
+          child: MaterialApp(
+            theme: buildTsundokuTheme(),
+            home: Scaffold(
+              body: CustomScrollView(slivers: [MediaGrid(items: rows)]),
+            ),
+          ),
+        ),
+      );
+      final labels = [find.text('50%'), find.text(pages), find.text(hours)];
+      final blocks = find.byType(CardTitleBlock);
+      final line = tester.getTopLeft(labels.first).dy;
+      for (final (index, label) in labels.indexed) {
+        expect(tester.getTopLeft(label).dy, line);
+        expect(tester.getBottomLeft(blocks.at(index)).dy, line);
+      }
+      final track = find.byType(LinearProgressIndicator);
+      expect(track, findsOneWidget);
+      expect(
+        tester.getTopLeft(track).dy - tester.getBottomLeft(labels.first).dy,
+        Workspace.micro,
+      );
+      final caption = tester.getRect(labels[1]);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text(title)));
+      await tester.pump();
+      expect(find.byType(CardProgressControls), findsOneWidget);
+      expect(tester.getRect(labels[1]), caption);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(labels[1]), caption);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets(

@@ -74,7 +74,7 @@ void main() {
     expect(find.text('Манга'), findsOneWidget);
   });
 
-  testWidgets('MangaCard: главы с total, 0 → прочерк', (tester) async {
+  testWidgets('MangaCard: главы с total и без него', (tester) async {
     await pump(
       tester,
       MangaCard(
@@ -96,7 +96,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('7 / — гл.'), findsOneWidget);
+    expect(find.text('7 гл.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 }
 

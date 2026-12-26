@@ -184,9 +184,12 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     ];
 
     final count = widget.counts[widget.status];
+    final gap = th.target(context) < Workspace.touch
+        ? th.gap - Workspace.tight
+        : th.gap;
 
     final filters = Wrap(
-      spacing: th.gap,
+      spacing: gap,
       runSpacing: th.gap,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
@@ -247,34 +250,37 @@ class _FilterBarState extends ConsumerState<FilterBar> {
         const pairWidth = 512.0;
         final scaled = MediaQuery.textScalerOf(context).scale(14) > 18;
         final inline = constraints.maxWidth >= Workspace.desktop && !scaled;
-        final right = inline ? pairWidth : constraints.maxWidth;
-        final stack = right < pairWidth || scaled;
-        return Wrap(
+        final stack = constraints.maxWidth < pairWidth || scaled;
+        return Flex(
+          direction: inline ? Axis.horizontal : Axis.vertical,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: inline
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.stretch,
           spacing: th.gap,
-          runSpacing: th.gap,
-          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            SizedBox(
-              width: inline
-                  ? constraints.maxWidth - right - th.gap
-                  : constraints.maxWidth,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: inline
+                    ? constraints.maxWidth - pairWidth - th.gap
+                    : constraints.maxWidth,
+              ),
               child: filters,
             ),
-            SizedBox(
-              width: right,
+            Flexible(
               child: Flex(
                 direction: stack ? Axis.vertical : Axis.horizontal,
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: stack
                     ? CrossAxisAlignment.stretch
                     : CrossAxisAlignment.center,
-                spacing: th.gap,
+                spacing: gap,
                 children: [
                   Flexible(child: search),
                   // Reserve search space only when both controls share a row.
                   ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: stack ? right : pairWidth / 2,
+                      maxWidth: stack ? constraints.maxWidth : pairWidth / 2,
                     ),
                     child: sort,
                   ),

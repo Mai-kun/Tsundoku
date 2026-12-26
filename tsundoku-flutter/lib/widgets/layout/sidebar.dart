@@ -141,10 +141,13 @@ class _SidebarState extends ConsumerState<Sidebar> {
       (AppViews.settings, n.settings, LucideIcons.settings),
     ];
     final type = Theme.of(context).textTheme;
+    final compact = isDesktop && th.target(context) < Workspace.touch;
+    final rowGap = compact ? Workspace.micro : Workspace.tight;
+    final groupGap = compact ? Workspace.inset : Workspace.group;
     Widget groupLabel(String label) => Padding(
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: Workspace.field,
-        vertical: Workspace.tight,
+        vertical: rowGap,
       ),
       child: Semantics(
         header: true,
@@ -155,7 +158,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
       ),
     );
     final toolGroup = Column(
-      spacing: Workspace.tight,
+      spacing: rowGap,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         groupLabel(n.toolsLabel),
@@ -190,11 +193,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 Workspace.field,
                 Workspace.related,
                 Workspace.field,
-                Workspace.group,
+                groupGap,
               ),
               child: Row(
                 children: [
@@ -217,10 +220,10 @@ class _SidebarState extends ConsumerState<Sidebar> {
               ),
             ),
             Column(
-              spacing: Workspace.tight,
+              spacing: rowGap,
               children: [for (final item in destinations) destination(item)],
             ),
-            const SizedBox(height: Workspace.group),
+            SizedBox(height: groupGap),
             toolGroup,
           ],
         ),

@@ -217,7 +217,7 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
   bool get reducedMotion => preferences.motion == MotionPreference.reduced;
   Duration motion(Duration normal) => reducedMotion ? Duration.zero : normal;
   double get controlHeight => switch (preferences.density) {
-    InterfaceDensity.compact => 32,
+    InterfaceDensity.compact => 36,
     InterfaceDensity.standard => 40,
     InterfaceDensity.comfortable => 48,
   };
@@ -232,7 +232,10 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
     InterfaceDensity.standard => Workspace.inset,
     InterfaceDensity.comfortable => Workspace.group,
   };
-  double get rowHeight => controlHeight + Workspace.tight;
+  // Compact list rows already have room for a full pointer action.
+  double get rowHeight => preferences.density == InterfaceDensity.compact
+      ? controlHeight
+      : controlHeight + Workspace.tight;
   double target(BuildContext context) => switch (Theme.of(context).platform) {
     TargetPlatform.iOS ||
     TargetPlatform.android ||
@@ -611,6 +614,7 @@ abstract final class Workspace {
   static const double radius = 8,
       panelRadius = 12,
       iconSmall = 16,
+      iconField = 18,
       icon = 20,
       iconLarge = 24,
       hairline = 1,

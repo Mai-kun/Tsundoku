@@ -196,9 +196,6 @@ class _TsundokuButtonState extends State<TsundokuButton> {
             },
           )
         : switch (widget.variant) {
-            ButtonVariant.secondary => BorderSide(
-              color: activeHover ? th.borderStrong : th.borderSubtle,
-            ),
             ButtonVariant.outline => BorderSide(
               color: activeHover ? th.borderStrong : th.borderSubtle,
             ),

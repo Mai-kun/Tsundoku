@@ -219,6 +219,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     ),
     iconButtonTheme: IconButtonThemeData(
       style: buttons.copyWith(
+        iconSize: const WidgetStatePropertyAll(Workspace.icon),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
               ? r.disabled
@@ -227,6 +228,21 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
               : r.icon,
         ),
       ),
+    ),
+    chipTheme: ChipThemeData(
+      shape: shape,
+      backgroundColor: r.pan,
+      disabledColor: r.subdued,
+      selectedColor: r.selected,
+      secondarySelectedColor: r.selected,
+      checkmarkColor: r.text,
+      side: WidgetStateBorderSide.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return BorderSide.none;
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(color: r.ring, width: Workspace.focusWidth);
+        }
+        return BorderSide.none;
+      }),
     ),
     checkboxTheme: CheckboxThemeData(
       overlayColor: stateLayer,

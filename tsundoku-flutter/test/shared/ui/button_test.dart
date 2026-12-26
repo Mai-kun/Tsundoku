@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -55,6 +56,30 @@ void main() {
     expect(pressed, 0);
   });
 
+  testWidgets(
+    'secondary actions gain a keyboard ring without shifting the label',
+    (tester) async {
+      await pump(tester, onPressed: () {});
+      final button = find.byType(TsundokuButton);
+      final material = find.descendant(of: button, matching: find.byType(Material));
+      BorderSide edge() =>
+          (tester.widget<Material>(material).shape! as RoundedRectangleBorder).side;
+
+      final bounds = tester.getRect(button);
+      final label = tester.getRect(find.text('OK'));
+      expect(edge(), BorderSide.none);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(edge().style, BorderStyle.solid);
+      expect(edge().width, greaterThan(0));
+      expect(tester.getRect(button), bounds);
+      expect(tester.getRect(find.text('OK')), label);
+      await pump(tester, disabled: true, onPressed: () {});
+      expect(edge(), BorderSide.none);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('holdProgress fill: FractionallySizedBox отрисован', (
     tester,
   ) async {
@@ -71,7 +96,7 @@ void main() {
         Theme.of(tester.element(find.byType(TsundokuButton))).platform ==
             TargetPlatform.android
         ? 48.0
-        : 32.0;
+        : 36.0;
     final container = tester.widget<Container>(
       find.byWidgetPredicate(
         (w) => w is Container && w.constraints?.minWidth == target,

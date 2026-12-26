@@ -142,6 +142,19 @@ void main() {
       expect(data.sliderTheme.activeTrackColor, r.progress);
       expect(data.textSelectionTheme.cursorColor, r.edge);
       expect(data.inputDecorationTheme.focusedBorder!.borderSide.color, r.ring);
+      final chip = data.chipTheme;
+      expect(chip.selectedColor, r.selected);
+      expect(chip.checkmarkColor, r.text);
+      for (final states in [<WidgetState>{}, hovered, selected, disabled]) {
+        expect(
+          WidgetStateProperty.resolveAs<BorderSide?>(chip.side, states),
+          BorderSide.none,
+        );
+      }
+      expect(
+        WidgetStateProperty.resolveAs<BorderSide?>(chip.side, focused)?.color,
+        r.ring,
+      );
       final side = data.checkboxTheme.side as WidgetStateBorderSide;
       expect(
         WidgetStateProperty.resolveAs<BorderSide?>(side, focused)?.color,

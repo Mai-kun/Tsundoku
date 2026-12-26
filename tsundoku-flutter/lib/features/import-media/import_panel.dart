@@ -1685,6 +1685,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         _buildSectionHeader(title: t.importModal.fileLabel),
         const SizedBox(height: Workspace.related),
         TsundokuSegmentedControl<String>(
+          enabled: !_busy,
           adaptive: true,
           animateSelection: false,
           value: _steamMode,
@@ -1862,6 +1863,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
         // 1. Mode switcher: Collector vs File
         TsundokuSegmentedControl<String>(
+          enabled: !_busy,
           animateSelection: false,
           adaptive: true,
           value: _mangalibMode,
@@ -2580,6 +2582,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TsundokuSegmentedControl<String>(
+          enabled: !_busy,
                   adaptive: true,
                   animateSelection: false,
                   value: _listMode,

@@ -20,6 +20,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
   final List<SegmentedOption<T>> options;
   final T value;
   final ValueChanged<T> onChanged;
+  final bool enabled;
   final bool expand;
   final bool equalWidth;
   final bool animateSelection;
@@ -40,6 +41,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
     required this.options,
     required this.value,
     required this.onChanged,
+    this.enabled = true,
     this.expand = false,
     this.equalWidth = false,
     this.animateSelection = true,
@@ -187,8 +189,8 @@ class _TsundokuSegmentedControlState<T>
     for (int i = 0; i < widget.options.length; i++) {
       final opt = widget.options[i];
       final isSelected = opt.value == widget.value;
-      final isHovered = _hoveredIndex == i && !isSelected;
-      final fgColor = isSelected
+      final isHovered = widget.enabled && _hoveredIndex == i && !isSelected;
+      final fgColor = !widget.enabled ? th.roles.disabled : isSelected
           ? actText
           : isHovered
           ? th.textPrimary
@@ -205,14 +207,14 @@ class _TsundokuSegmentedControlState<T>
         ),
       );
       Widget button = MouseRegion(
-        cursor: SystemMouseCursors.click,
+        cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onEnter: (_) => setState(() => _hoveredIndex = i),
         onExit: (_) {
           if (_hoveredIndex == i) setState(() => _hoveredIndex = null);
         },
         child: InkWell(
           key: slide ? _itemKeys[i] : null,
-          onTap: () => widget.onChanged(opt.value),
+          onTap: widget.enabled ? () => widget.onChanged(opt.value) : null,
           onFocusChange: (value) => setState(
             () => _focusedIndex = value
                 ? i
@@ -280,6 +282,7 @@ class _TsundokuSegmentedControlState<T>
       button = Semantics(
         container: true,
         button: true,
+        enabled: widget.enabled,
         selected: isSelected,
         child: button,
       );

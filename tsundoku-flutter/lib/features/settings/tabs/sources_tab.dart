@@ -1769,12 +1769,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         ),
       ],
     );
-    final proxyColor = isProxied ? theme.success : theme.textMuted;
+    final proxyEnabled = proxyReady && !_proxyMutationBusy;
+    final proxyColor = !proxyEnabled ? theme.roles.disabled :
+        isProxied ? theme.success : theme.textMuted;
     final actions = [
       Semantics(
         toggled: isProxied,
         child: OutlinedButton.icon(
-          onPressed: !proxyReady || _proxyMutationBusy
+          onPressed: !proxyEnabled
               ? null
               : () => _handleToggleSourceProxy(source, t),
           icon: togglingProxy

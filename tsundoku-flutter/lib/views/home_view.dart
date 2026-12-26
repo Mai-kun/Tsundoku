@@ -1183,14 +1183,20 @@ class _HomeViewState extends ConsumerState<HomeView>
         }
       },
     ),
-    if (widget.onListsChanged != null &&
-        _selection == null &&
-        _sections.isNotEmpty)
-      TextButton.icon(
-        key: const ValueKey('library-select'),
-        onPressed: () => setState(() => _selection = <String>{}),
-        icon: const Icon(LucideIcons.squareCheck, size: Workspace.icon),
-        label: Text(t.selectFlow.select),
+    if (widget.onListsChanged != null && _sections.isNotEmpty)
+      // Keep the search field anchored when selection actions replace this
+      // command. Narrow toolbars place search on a separate line.
+      Visibility(
+        visible: _selection == null,
+        maintainSize: MediaQuery.sizeOf(context).width >= Workspace.desktop,
+        maintainAnimation: true,
+        maintainState: true,
+        child: TextButton.icon(
+          key: const ValueKey('library-select'),
+          onPressed: () => setState(() => _selection = <String>{}),
+          icon: const Icon(LucideIcons.squareCheck, size: Workspace.icon),
+          label: Text(t.selectFlow.select),
+        ),
       ),
   ];
 

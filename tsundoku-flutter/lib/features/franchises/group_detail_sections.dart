@@ -1035,7 +1035,9 @@ class _GroupProgressPanel extends StatelessWidget {
         ),
         if (totalLabel.isNotEmpty)
           Tooltip(
-            message: isGame && !mixedUnits && minutes > 0
+            message: minutes == 0
+                ? ''
+                : isGame && !mixedUnits
                 ? '${t.franchise.timeSpent} · ${_groupMinutes(minutes, t)}'
                 : t.franchise.timeSpent,
             child: Text(

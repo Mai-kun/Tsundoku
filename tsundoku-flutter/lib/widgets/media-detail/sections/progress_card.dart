@@ -536,7 +536,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 if (widget.unitNoun case final noun?)
                   metric(
                     noun,
-                    t.progress.minutesValue(minutes: widget.minsPerUnit!.round()),
+                    '${formatNumber(widget.minsPerUnit!, locale)} ${t.progress.minShort}',
                   ),
               ],
             ),

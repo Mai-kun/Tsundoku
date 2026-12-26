@@ -149,6 +149,7 @@ void main() {
 
     // doneCaption: «Прочитано 60 мин» (bookPageMinutes 1.5 × 40).
     expect(find.textContaining('60 мин'), findsOneWidget);
+    expect(find.text('1,5 мин'), findsOneWidget);
     // Проверим, что стейт хранит дефолт.
     expect(container.read(uiSettingsProvider).bookPageMinutes, 1.5);
   });

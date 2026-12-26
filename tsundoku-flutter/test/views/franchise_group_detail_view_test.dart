@@ -47,6 +47,7 @@ class _GroupAdapter implements HttpClientAdapter {
   String primary = 'book-1';
   String? customCover;
   final memberNotes = {'book-2': 'A member note'};
+  int bookMinutes = 205;
   final memberQuotes = <String, List<Map<String, dynamic>>>{
     'book-1': [
       {'id': 'quote-1', 'text': 'First quote'},
@@ -227,7 +228,7 @@ class _GroupAdapter implements HttpClientAdapter {
           : mixedUnits
           ? 102
           : 250,
-      'totalTimeMinutes': hollowKnight ? 7380 : 205,
+      'totalTimeMinutes': hollowKnight ? 7380 : bookMinutes,
     },
     'members': [
       {
@@ -1031,7 +1032,9 @@ void main() {
   testWidgets(
     'scrolling reveals the full group summary and aligned member controls',
     (tester) async {
-      final adapter = _GroupAdapter()..progress = 9;
+      final adapter = _GroupAdapter()
+        ..bookMinutes = 0
+        ..progress = 9;
       String? opened;
       await _pumpGroup(
         tester,
@@ -1045,6 +1048,7 @@ void main() {
         matching: find.byType(CircularProgressIndicator),
       );
       final title = find.text('Group progress');
+      expect(find.byTooltip('Time spent'), findsNothing);
       final track = find.byKey(
         const ValueKey('franchise-progress-segment-book-1'),
       );

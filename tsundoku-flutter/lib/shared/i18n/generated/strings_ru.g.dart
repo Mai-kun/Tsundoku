@@ -182,18 +182,18 @@ class _Translations$appearance$ru extends Translations$appearance$en {
 	@override String get darkOnly => 'В светлой теме вместо глубокого чёрного используется нейтральный фон.';
 	@override String get rememberBlack => 'Сейчас фон нейтральный. В тёмной теме вернётся глубокий чёрный.';
 	@override String get palette => 'Палитра';
-	@override String get paired => 'Пары светлых и тёмных цветов';
+	@override String get paired => 'Предпросмотр с цветом каждой палитры';
 	@override String get graphite => 'Графит';
-	@override String get lightGreen => 'Светло-зелёная';
-	@override String get logisticOne => 'LogisticOne';
-	@override String get openprofile => 'openprofile';
-	@override String get qrafthive => 'qrafthive';
-	@override String get raspberry => 'Малиновая';
-	@override String get tiesen => 'Tiesen';
+	@override String get lightGreen => 'Лайм';
+	@override String get logisticOne => 'Стальной синий';
+	@override String get openprofile => 'Янтарь';
+	@override String get qrafthive => 'Медь';
+	@override String get raspberry => 'Малина';
+	@override String get tiesen => 'Кобальт';
 	@override String get catppuccin => 'Catppuccin';
 	@override String get fjord => 'Фьорд';
-	@override String get sand => 'Песочная';
-	@override String get evergreen => 'Хвойная';
+	@override String get sand => 'Песок';
+	@override String get evergreen => 'Хвоя';
 	@override String get monochrome => 'Монохром';
 	@override String get darkFlavor => 'Тёмный вариант';
 	@override String get latte => 'В светлой теме используется Latte';
@@ -4285,7 +4285,7 @@ class _Translations$settingsModal$search$ru extends Translations$settingsModal$s
 
 	@override String get prioritySaved => 'Приоритет источников сохранён';
 	@override String get saved => 'Порядок сохранён';
-	@override String get sourcePriorityHint => 'Если в первом источнике ничего не найдено, поиск автоматически переходит к следующему.';
+	@override String get sourcePriorityHint => 'Отключённые источники сохраняют место в списке. Поиск пропускает их и при отсутствии результатов переходит к следующему источнику.';
 	@override String get sourcePriorityTitle => 'Приоритет источников по типам';
 	@override String get kinopoisk => 'Кинопоиск';
 	@override String get offlineDatabase => 'Офлайн-база';
@@ -4298,6 +4298,23 @@ class _Translations$settingsModal$sources$ru extends Translations$settingsModal$
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override Map<String, String> get providerDescriptions => {
+		'anilist': 'Каталог и оценки аниме и манги',
+		'imdb': 'Каталог фильмов и сериалов',
+		'kinopoisk': 'Российские и зарубежные фильмы и сериалы, оценки зрителей',
+		'kitsu': 'Оценки аниме и манги от сообщества',
+		'livelib': 'Русскоязычный каталог книг и оценки читателей',
+		'mangadex': 'Главы, тома и оценки манги и манхвы',
+		'mangalib': 'Каталог манги и онлайн-читалка',
+		'mangaupdates': 'Каталог и оценки манги и манхвы',
+		'openlibrary': 'Каталог книг и оценки читателей',
+		'rawg': 'Каталог и оценки видеоигр',
+		'shikimori': 'Каталог аниме и манги с оценками сообщества',
+		'simkl': 'Каталог аниме, фильмов и сериалов с оценками и историей просмотров',
+		'sociallib': 'Общий каталог MangaLib, RanobeLib и AnimeLib',
+		'steam': 'Игры для ПК и достижения. Ключ Web API открывает полную базу достижений и синхронизацию по SteamID64.',
+		'tmdb': 'Каталог и оценки фильмов и сериалов',
+	};
 	@override late final _Translations$settingsModal$sources$browserSession$ru browserSession = _Translations$settingsModal$sources$browserSession$ru._(_root);
 	@override String get currentKey => 'Текущий ключ:';
 
@@ -5524,18 +5541,18 @@ extension on TranslationsRu {
 			'appearance.darkOnly' => 'В светлой теме вместо глубокого чёрного используется нейтральный фон.',
 			'appearance.rememberBlack' => 'Сейчас фон нейтральный. В тёмной теме вернётся глубокий чёрный.',
 			'appearance.palette' => 'Палитра',
-			'appearance.paired' => 'Пары светлых и тёмных цветов',
+			'appearance.paired' => 'Предпросмотр с цветом каждой палитры',
 			'appearance.graphite' => 'Графит',
-			'appearance.lightGreen' => 'Светло-зелёная',
-			'appearance.logisticOne' => 'LogisticOne',
-			'appearance.openprofile' => 'openprofile',
-			'appearance.qrafthive' => 'qrafthive',
-			'appearance.raspberry' => 'Малиновая',
-			'appearance.tiesen' => 'Tiesen',
+			'appearance.lightGreen' => 'Лайм',
+			'appearance.logisticOne' => 'Стальной синий',
+			'appearance.openprofile' => 'Янтарь',
+			'appearance.qrafthive' => 'Медь',
+			'appearance.raspberry' => 'Малина',
+			'appearance.tiesen' => 'Кобальт',
 			'appearance.catppuccin' => 'Catppuccin',
 			'appearance.fjord' => 'Фьорд',
-			'appearance.sand' => 'Песочная',
-			'appearance.evergreen' => 'Хвойная',
+			'appearance.sand' => 'Песок',
+			'appearance.evergreen' => 'Хвоя',
 			'appearance.monochrome' => 'Монохром',
 			'appearance.darkFlavor' => 'Тёмный вариант',
 			'appearance.latte' => 'В светлой теме используется Latte',
@@ -7469,10 +7486,25 @@ extension on TranslationsRu {
 			'settingsModal.search.primary' => 'Основной',
 			'settingsModal.search.prioritySaved' => 'Приоритет источников сохранён',
 			'settingsModal.search.saved' => 'Порядок сохранён',
-			'settingsModal.search.sourcePriorityHint' => 'Если в первом источнике ничего не найдено, поиск автоматически переходит к следующему.',
+			'settingsModal.search.sourcePriorityHint' => 'Отключённые источники сохраняют место в списке. Поиск пропускает их и при отсутствии результатов переходит к следующему источнику.',
 			'settingsModal.search.sourcePriorityTitle' => 'Приоритет источников по типам',
 			'settingsModal.search.kinopoisk' => 'Кинопоиск',
 			'settingsModal.search.offlineDatabase' => 'Офлайн-база',
+			'settingsModal.sources.providerDescriptions.anilist' => 'Каталог и оценки аниме и манги',
+			'settingsModal.sources.providerDescriptions.imdb' => 'Каталог фильмов и сериалов',
+			'settingsModal.sources.providerDescriptions.kinopoisk' => 'Российские и зарубежные фильмы и сериалы, оценки зрителей',
+			'settingsModal.sources.providerDescriptions.kitsu' => 'Оценки аниме и манги от сообщества',
+			'settingsModal.sources.providerDescriptions.livelib' => 'Русскоязычный каталог книг и оценки читателей',
+			'settingsModal.sources.providerDescriptions.mangadex' => 'Главы, тома и оценки манги и манхвы',
+			'settingsModal.sources.providerDescriptions.mangalib' => 'Каталог манги и онлайн-читалка',
+			'settingsModal.sources.providerDescriptions.mangaupdates' => 'Каталог и оценки манги и манхвы',
+			'settingsModal.sources.providerDescriptions.openlibrary' => 'Каталог книг и оценки читателей',
+			'settingsModal.sources.providerDescriptions.rawg' => 'Каталог и оценки видеоигр',
+			'settingsModal.sources.providerDescriptions.shikimori' => 'Каталог аниме и манги с оценками сообщества',
+			'settingsModal.sources.providerDescriptions.simkl' => 'Каталог аниме, фильмов и сериалов с оценками и историей просмотров',
+			'settingsModal.sources.providerDescriptions.sociallib' => 'Общий каталог MangaLib, RanobeLib и AnimeLib',
+			'settingsModal.sources.providerDescriptions.steam' => 'Игры для ПК и достижения. Ключ Web API открывает полную базу достижений и синхронизацию по SteamID64.',
+			'settingsModal.sources.providerDescriptions.tmdb' => 'Каталог и оценки фильмов и сериалов',
 			'settingsModal.sources.browserSession.active' => 'Сессия активна',
 			'settingsModal.sources.browserSession.activeFor' => ({required String source}) => 'Сессия ${source} активна:',
 			'settingsModal.sources.browserSession.detected' => ({required String source}) => 'Авторизация ${source} успешно подхвачена из браузера',
@@ -7512,6 +7544,8 @@ extension on TranslationsRu {
 			'settingsModal.sources.offline.deleteDumpDone' => 'Исходный дамп удалён',
 			'settingsModal.sources.offline.deleteDumpTooltip' => 'Удалить исходный файл (освободить место) — индексированная база останется',
 			'settingsModal.sources.offline.hint' => 'Чтобы подключить свои базы или обновить данные, поместите файлы в папку: data/offline/',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.offline.inactiveBadge' => 'Не активно',
 			'settingsModal.sources.offline.offlineModeActive' => 'Активен',
 			'settingsModal.sources.offline.offlineModeDesc' => 'Отключает любые сетевые запросы к внешним серверам. Поиск и метаданные работают только из локальных SQLite баз',
@@ -7527,8 +7561,6 @@ extension on TranslationsRu {
 			'settingsModal.sources.optionalKey' => 'Ключ необязателен',
 			'settingsModal.sources.optionalKeyHint' => 'Ключ необязателен (поиск, обложки и достижения работают без него). Нужен только для импорта вашей библиотеки по SteamID',
 			'settingsModal.sources.providersCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} источника', many: '${count} источников', one: '${count} источник', other: '${count} источника', zero: '${count} источников', ), 
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.proxy.description' => 'Выборочное проксирование внешних источников: HTTP/HTTPS/SOCKS5. Локальные адреса никогда не проксируются.',
 			'settingsModal.sources.proxy.enabledLabel' => 'Прокси включен',
 			'settingsModal.sources.proxy.latency' => ({required num value}) => '${value} мс',
@@ -8026,6 +8058,8 @@ extension on TranslationsRu {
 			'timeBudget.options.m45' => '45 м',
 			'timeBudget.reset' => 'Сбросить',
 			'timeBudget.summary' => ({required num finishable, required num fitting}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(finishable, few: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', many: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', one: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', other: 'Подходит тайтлов: ${fitting} • 🔥 Можно добить: ${finishable}', zero: 'Подходит тайтлов: ${fitting}', ), 
+			_ => null,
+		} ?? switch (path) {
 			'timeBudget.unitHours' => 'ч',
 			'timeBudget.unitMin' => 'мин',
 			'timeBudget.chipMinutes' => ({required int minutes}) => '${minutes} м',
@@ -8041,8 +8075,6 @@ extension on TranslationsRu {
 			'timeBudget.chaptersSession' => ({required int count}) => 'Успеете: ~${count} гл.',
 			'timeBudget.oneChapter' => ({required int minutes}) => '~1 гл. (~${minutes} мин.)',
 			'timeBudget.gameSession' => ({required int minutes}) => 'Игровая сессия: ${minutes} мин.',
-			_ => null,
-		} ?? switch (path) {
 			'toast.actionFailed' => 'Действие не выполнено',
 			'toast.close' => 'Закрыть',
 			'toast.collapse' => 'Свернуть',

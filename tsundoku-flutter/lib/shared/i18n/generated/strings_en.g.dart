@@ -285,29 +285,29 @@ class Translations$appearance$en {
 	/// en: 'Palette'
 	String get palette => 'Palette';
 
-	/// en: 'Paired light and dark colors'
-	String get paired => 'Paired light and dark colors';
+	/// en: 'Preview with each palette’s own accent'
+	String get paired => 'Preview with each palette’s own accent';
 
 	/// en: 'Graphite'
 	String get graphite => 'Graphite';
 
-	/// en: 'Light Green'
-	String get lightGreen => 'Light Green';
+	/// en: 'Lime'
+	String get lightGreen => 'Lime';
 
-	/// en: 'LogisticOne'
-	String get logisticOne => 'LogisticOne';
+	/// en: 'Steel Blue'
+	String get logisticOne => 'Steel Blue';
 
-	/// en: 'openprofile'
-	String get openprofile => 'openprofile';
+	/// en: 'Amber'
+	String get openprofile => 'Amber';
 
-	/// en: 'qrafthive'
-	String get qrafthive => 'qrafthive';
+	/// en: 'Copper'
+	String get qrafthive => 'Copper';
 
 	/// en: 'Raspberry'
 	String get raspberry => 'Raspberry';
 
-	/// en: 'Tiesen'
-	String get tiesen => 'Tiesen';
+	/// en: 'Cobalt'
+	String get tiesen => 'Cobalt';
 
 	/// en: 'Catppuccin'
 	String get catppuccin => 'Catppuccin';
@@ -318,8 +318,8 @@ class Translations$appearance$en {
 	/// en: 'Sand'
 	String get sand => 'Sand';
 
-	/// en: 'Evergreen'
-	String get evergreen => 'Evergreen';
+	/// en: 'Pine'
+	String get evergreen => 'Pine';
 
 	/// en: 'Monochrome'
 	String get monochrome => 'Monochrome';
@@ -8376,8 +8376,8 @@ class Translations$settingsModal$search$en {
 	/// en: 'Order saved'
 	String get saved => 'Order saved';
 
-	/// en: 'If no results are found in the primary source, search automatically falls back to the next one.'
-	String get sourcePriorityHint => 'If no results are found in the primary source, search automatically falls back to the next one.';
+	/// en: 'The order is saved even for disabled sources. Search skips disabled sources and tries the next one if there are no results.'
+	String get sourcePriorityHint => 'The order is saved even for disabled sources. Search skips disabled sources and tries the next one if there are no results.';
 
 	/// en: 'Source priority by media type'
 	String get sourcePriorityTitle => 'Source priority by media type';
@@ -8396,6 +8396,23 @@ class Translations$settingsModal$sources$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+	Map<String, String> get providerDescriptions => {
+		'anilist': 'Catalog and ratings for anime and manga',
+		'imdb': 'Film and television catalog',
+		'kinopoisk': 'Russian and international releases and ratings',
+		'kitsu': 'Community ratings for anime and manga',
+		'livelib': 'Russian book catalog and reader ratings',
+		'mangadex': 'Manga and manhwa chapters, volumes and ratings',
+		'mangalib': 'Manga catalog and reader',
+		'mangaupdates': 'Manga and manhwa catalog and ratings',
+		'openlibrary': 'Book catalog and reader ratings',
+		'rawg': 'Video game catalog and ratings',
+		'shikimori': 'Anime and manga catalog with community ratings',
+		'simkl': 'Tracking and ratings for anime, films and TV series',
+		'sociallib': 'Combined MangaLib, RanobeLib and AnimeLib catalogs',
+		'steam': 'PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.',
+		'tmdb': 'Film and television catalog and ratings',
+	};
 	late final Translations$settingsModal$sources$browserSession$en browserSession = Translations$settingsModal$sources$browserSession$en.internal(_root);
 
 	/// en: 'Current key:'
@@ -10511,18 +10528,18 @@ extension on Translations {
 			'appearance.darkOnly' => 'Deep black uses neutral surfaces in light mode.',
 			'appearance.rememberBlack' => 'Neutral now. Deep black will return in dark mode.',
 			'appearance.palette' => 'Palette',
-			'appearance.paired' => 'Paired light and dark colors',
+			'appearance.paired' => 'Preview with each palette’s own accent',
 			'appearance.graphite' => 'Graphite',
-			'appearance.lightGreen' => 'Light Green',
-			'appearance.logisticOne' => 'LogisticOne',
-			'appearance.openprofile' => 'openprofile',
-			'appearance.qrafthive' => 'qrafthive',
+			'appearance.lightGreen' => 'Lime',
+			'appearance.logisticOne' => 'Steel Blue',
+			'appearance.openprofile' => 'Amber',
+			'appearance.qrafthive' => 'Copper',
 			'appearance.raspberry' => 'Raspberry',
-			'appearance.tiesen' => 'Tiesen',
+			'appearance.tiesen' => 'Cobalt',
 			'appearance.catppuccin' => 'Catppuccin',
 			'appearance.fjord' => 'Fjord',
 			'appearance.sand' => 'Sand',
-			'appearance.evergreen' => 'Evergreen',
+			'appearance.evergreen' => 'Pine',
 			'appearance.monochrome' => 'Monochrome',
 			'appearance.darkFlavor' => 'Dark flavor',
 			'appearance.latte' => 'Light mode uses Latte',
@@ -12491,14 +12508,31 @@ extension on Translations {
 			'settingsModal.search.primary' => 'Primary',
 			'settingsModal.search.prioritySaved' => 'Source priority saved',
 			'settingsModal.search.saved' => 'Order saved',
-			'settingsModal.search.sourcePriorityHint' => 'If no results are found in the primary source, search automatically falls back to the next one.',
+			'settingsModal.search.sourcePriorityHint' => 'The order is saved even for disabled sources. Search skips disabled sources and tries the next one if there are no results.',
 			'settingsModal.search.sourcePriorityTitle' => 'Source priority by media type',
 			'settingsModal.search.kinopoisk' => 'Kinopoisk',
 			'settingsModal.search.offlineDatabase' => 'Offline Database',
+			'settingsModal.sources.providerDescriptions.anilist' => 'Catalog and ratings for anime and manga',
+			'settingsModal.sources.providerDescriptions.imdb' => 'Film and television catalog',
+			'settingsModal.sources.providerDescriptions.kinopoisk' => 'Russian and international releases and ratings',
+			'settingsModal.sources.providerDescriptions.kitsu' => 'Community ratings for anime and manga',
+			'settingsModal.sources.providerDescriptions.livelib' => 'Russian book catalog and reader ratings',
+			'settingsModal.sources.providerDescriptions.mangadex' => 'Manga and manhwa chapters, volumes and ratings',
+			'settingsModal.sources.providerDescriptions.mangalib' => 'Manga catalog and reader',
+			'settingsModal.sources.providerDescriptions.mangaupdates' => 'Manga and manhwa catalog and ratings',
+			'settingsModal.sources.providerDescriptions.openlibrary' => 'Book catalog and reader ratings',
+			'settingsModal.sources.providerDescriptions.rawg' => 'Video game catalog and ratings',
+			'settingsModal.sources.providerDescriptions.shikimori' => 'Anime and manga catalog with community ratings',
+			'settingsModal.sources.providerDescriptions.simkl' => 'Tracking and ratings for anime, films and TV series',
+			'settingsModal.sources.providerDescriptions.sociallib' => 'Combined MangaLib, RanobeLib and AnimeLib catalogs',
+			'settingsModal.sources.providerDescriptions.steam' => 'PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.',
+			'settingsModal.sources.providerDescriptions.tmdb' => 'Film and television catalog and ratings',
 			'settingsModal.sources.browserSession.active' => 'Session active',
 			'settingsModal.sources.browserSession.activeFor' => ({required String source}) => '${source} session active:',
 			'settingsModal.sources.browserSession.detected' => ({required String source}) => 'Picked up ${source} authorization from the browser',
 			'settingsModal.sources.browserSession.detect' => 'Pick up the browser session',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.browserSession.fallbackHint' => ({required String site}) => 'Sign in to ${site} in your browser and try again',
 			'settingsModal.sources.browserSession.manualInput' => 'Enter the token manually',
 			'settingsModal.sources.browserSession.notFound' => ({required String source}) => 'No ${source} session found in browsers',
@@ -12514,8 +12548,6 @@ extension on Translations {
 			'settingsModal.sources.disable' => 'Disable',
 			'settingsModal.sources.disabledBadge' => 'Disabled',
 			'settingsModal.sources.enable' => 'Enable',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.enabledBadge' => 'Enabled',
 			'settingsModal.sources.filterAll' => 'All types',
 			'settingsModal.sources.filterLabel' => 'Filter by type',
@@ -13013,6 +13045,8 @@ extension on Translations {
 			'stats.taste.traits.visual_language' => 'Visual language',
 			'stats.taste.traits.visual_pacing' => 'Visual pacing',
 			'stats.taste.traits.warmhearted_tales' => 'Warmhearted tales',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.worldScore' => 'World rating',
 			'stats.taste.yourScore' => 'Your score',
 			'stats.title' => 'Statistics',
@@ -13028,8 +13062,6 @@ extension on Translations {
 			'stats.noGenresInCategory' => 'No genre data for this category',
 			'statsFlow.unmeasurableDrops' => ({required num count}) => 'Titles without a progress estimate — ${count}',
 			'status.all' => 'All',
-			_ => null,
-		} ?? switch (path) {
 			'status.completed' => 'Completed',
 			'status.dropped' => 'Dropped',
 			'status.inProgress' => 'In progress',

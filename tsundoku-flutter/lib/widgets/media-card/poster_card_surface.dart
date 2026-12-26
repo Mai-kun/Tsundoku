@@ -53,8 +53,6 @@ class PosterCardSurface extends StatelessWidget {
             ),
           ),
         ),
-        // Keep spare title space below the whole caption, so one-line titles
-        // stay attached to their own poster without moving adjacent covers.
         ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: cardCaptionHeight(context, progress: showProgress),

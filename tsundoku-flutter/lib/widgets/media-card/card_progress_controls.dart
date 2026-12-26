@@ -9,7 +9,8 @@ import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 
 class CardProgressControls extends ConsumerWidget {
-  final String text;
+  /// Standalone steppers can show their value. Poster captions already carry it.
+  final String? text;
   final void Function(int delta) onStep;
   final bool decrementDisabled;
   final bool incrementDisabled;
@@ -19,7 +20,7 @@ class CardProgressControls extends ConsumerWidget {
 
   const CardProgressControls({
     super.key,
-    required this.text,
+    this.text,
     required this.onStep,
     this.decrementDisabled = false,
     this.incrementDisabled = false,
@@ -43,8 +44,8 @@ class CardProgressControls extends ConsumerWidget {
       onPressed: incrementDisabled ? null : () => onStep(1),
       icon: const Icon(LucideIcons.plus, size: Workspace.icon),
     );
-    final value = Text(
-      text,
+    final value = text == null ? null : Text(
+      text!,
       textAlign: TextAlign.center,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
@@ -57,8 +58,14 @@ class CardProgressControls extends ConsumerWidget {
       type: MaterialType.transparency,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (value == null)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: Workspace.tight,
+              children: [stepDown, stepUp],
+            )
+          else
           LayoutBuilder(
             builder: (context, constraints) {
               // Reserve enough room for both full hit areas, even when a

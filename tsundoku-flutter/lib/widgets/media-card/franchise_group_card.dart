@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/progress_rules.dart';
+import '../../entities/media/ui/media_score_badge.dart';
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
@@ -129,11 +130,22 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                 ),
                 Positioned(
                   top: Workspace.tight,
+                  left: Workspace.tight,
                   right: Workspace.field,
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     spacing: Workspace.tight,
                     children: [
+                      if (!props.selecting && rating != null)
+                        Expanded(
+                          child: SizedBox(
+                            height: theme.target(context),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: MediaScoreBadge(score: rating),
+                            ),
+                          ),
+                        ),
                       ?blurControl,
                       Tooltip(
                         message: count,
@@ -175,24 +187,6 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                       ? '$current / $total'
                       : count,
                   deferTooltip: props.deferHover,
-                  trailing: rating == null
-                      ? null
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: Workspace.tight,
-                          children: [
-                            Icon(
-                              LucideIcons.star,
-                              size: Workspace.iconSmall,
-                              color: theme.roles.warning,
-                            ),
-                            Text(
-                              rating.toStringAsFixed(1),
-                              maxLines: 1,
-                              style: label,
-                            ),
-                          ],
-                        ),
                 ),
                 if (props.showProgress)
                   CardProgressReadout((

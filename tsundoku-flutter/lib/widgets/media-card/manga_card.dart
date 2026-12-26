@@ -90,7 +90,6 @@ class _MangaCardState extends ConsumerState<MangaCard> {
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-              text: progressText,
               onStep: _progress!.step,
               decrementDisabled: value <= 0,
               error: _progress!.error,

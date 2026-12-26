@@ -39,7 +39,7 @@ void main() {
   });
 
   testWidgets(
-    'aligns scaled titles below the cover and reserves space after metadata',
+    'aligns scaled title slots and metadata after one, two or three lines',
     (tester) async {
       const titles = [
         'Short',
@@ -78,6 +78,10 @@ void main() {
       final gap = TsundokuTheme.of(tester.element(find.text('Short'))).gap;
       for (final (index, title) in titles.indexed) {
         final subtitle = find.text('Author $index');
+        expect(
+          tester.getTopLeft(subtitle).dy,
+          tester.getTopLeft(find.text('Author 0')).dy,
+        );
         final cover = tester.getRect(find.byKey(ValueKey(index)));
         expect(cover.height, closeTo(firstCover.height, 1));
         expect(

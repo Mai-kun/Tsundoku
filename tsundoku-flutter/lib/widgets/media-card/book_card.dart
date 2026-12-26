@@ -85,7 +85,6 @@ class _BookCardState extends ConsumerState<BookCard> {
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-              text: progressText,
               onStep: _progress!.step,
               decrementDisabled: value <= 0,
               error: _progress!.error,

@@ -108,7 +108,9 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
       }
       _hexFocus.requestFocus();
       final target = _hexFocus.context;
-      if (target != null) await Scrollable.ensureVisible(target, alignment: .5);
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(target, alignment: .5);
+      }
       return;
     }
     final value = _draft;

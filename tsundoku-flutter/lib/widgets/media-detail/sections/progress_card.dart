@@ -17,6 +17,7 @@ import '../../../shared/ui/button.dart';
 import '../../../shared/ui/panel.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/utils/ui_settings.dart';
+import '../completion_ring.dart';
 
 @visibleForTesting
 DateTime Function() readingFinishClock = DateTime.now;
@@ -231,7 +232,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             spacing: Workspace.inset,
             runSpacing: Workspace.related,
             children: [
-              if (widget.total > 0) _CompletionRing(percent: _pct),
+              if (widget.total > 0) CompletionRing(percent: _pct),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -591,65 +592,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
   }
 }
 
-bool _animateProgress(BuildContext context) =>
-    TickerMode.valuesOf(context).enabled &&
-    ModalRoute.isCurrentOf(context) != false &&
-    !MediaQuery.disableAnimationsOf(context) &&
-    !TsundokuTheme.of(context).reducedMotion;
-
-class _CompletionRing extends StatelessWidget {
-  final double percent;
-
-  const _CompletionRing({required this.percent});
-
-  @override
-  Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
-    final style = Theme.of(context).textTheme.labelLarge;
-    final fontSize = style?.fontSize ?? 14;
-    final scale = MediaQuery.textScalerOf(context).scale(fontSize) / fontSize;
-    final fraction = percent / 100;
-    Widget arc(double value) => CircularProgressIndicator(
-      value: value,
-      strokeWidth: Workspace.tight,
-      strokeCap: StrokeCap.round,
-      color: th.roles.localProgress,
-      backgroundColor: th.roles.track,
-    );
-
-    return SizedBox.square(
-      dimension: Workspace.spacious * scale,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // The visible percentage provides the single accessible label.
-          ExcludeSemantics(
-            child: RepaintBoundary(
-              child: _animateProgress(context)
-                  ? TweenAnimationBuilder<double>(
-                      // No begin value: initial paint is already at the target.
-                      tween: Tween<double>(end: fraction),
-                      duration: Workspace.settle,
-                      curve: Workspace.curve,
-                      builder: (context, value, child) => arc(value),
-                    )
-                  : arc(fraction),
-            ),
-          ),
-          Center(
-            child: Text(
-              '${percent.round()}%',
-              style: style?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ProgressCounter extends StatefulWidget {
   final int value;
   final String? maximum;
@@ -702,7 +644,7 @@ class _ProgressCounterState extends State<_ProgressCounter> {
                   child: Text.rich(TextSpan(text: sample), style: count.style),
                 ),
               ),
-            _animateProgress(context)
+            shouldAnimateProgress(context)
                 ? TweenAnimationBuilder<double>(
                     key: ValueKey(widget.value),
                     tween: Tween(

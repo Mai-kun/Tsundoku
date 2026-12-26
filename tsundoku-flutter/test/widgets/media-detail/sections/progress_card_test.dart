@@ -95,6 +95,10 @@ void main() {
     expect(ringValue(tester), .25);
     expect(find.text('25%'), findsOneWidget);
     final ring = find.byType(CircularProgressIndicator);
+    expect(
+      tester.widget<CircularProgressIndicator>(ring).strokeAlign,
+      CircularProgressIndicator.strokeAlignInside,
+    );
     final position = tester.getRect(ring);
     expect(position.contains(tester.getCenter(find.text('25%'))), isTrue);
     expect(position.right, lessThan(tester.getRect(find.text('/ 4 эп.')).left));

@@ -673,6 +673,15 @@ void main() {
     expect(recorder['watchedOnSaved'], isNull);
 
     await tester.enterText(find.byType(TextField), 'Braille');
+    final selection = input.controller!.selection;
+    tester.view.physicalSize = const Size(220, 900);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TsundokuTextField>(field).controller, input.controller);
+    expect(input.focusNode!.hasFocus, isTrue);
+    expect(input.controller!.selection, selection);
+    expect(input.controller!.text, 'Braille');
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(recorder['watchedOnInput'], 'Braille');

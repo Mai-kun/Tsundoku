@@ -11,6 +11,14 @@ Schema 10 adds repeat history without rewriting the existing current attempt. Se
 - Application startup calls `EnsureSchemaAsync` before serving requests. WAL selection belongs to that library. Migration runs only when needed and stamps the supported revision after success. A repository read cannot bootstrap a missing schema.
 - Staged restore uses its explicit initialization path without opting the staged file into WAL. Keep the backup journal, schema rejection, archive verification and restart recovery together. Search cache and offline database connections have separate lifetimes and settings.
 
+### Franchise confirmation during upgrade
+
+Published schema 3 stored automatic and manual memberships identically. On the path that adds `IsUserConfirmed`, the server leaves every franchise and both membership fields in place. Zero means no recorded confirmation. The migration keeps pending and dismissed proposals and mirrors group rejections to member keys while the group is inactive.
+
+For a same-category set of two or more, the original franchise ID identifies a review in the existing suggestion table. Its target is null and its score is zero because no matcher confidence was recorded. Ordinary proposal checks still apply. The original ID and exact stored member set, including hidden rows, establish membership evidence under the write lock. Acceptance or manual selection of that exact set confirms the original group without rewriting positions. Other manual selections follow normal grouping rules. Mixed-category sets and singletons remain stored as individual, unconfirmed titles. Existing confirmation flags are never inferred from names, categories, cover choices or timestamps.
+
+This corrects the unpublished schema 5 transition without changing schema 10. Intermediate databases with the marker keep their flags. A schema 10 startup skips migration. A previous destructive development upgrade cannot be reversed without intact pre-change data or independently verified links and positions. See [manual upgrade and rollback](RELEASE_RUNBOOK.md#manual-schema-3-upgrade-and-rollback).
+
 ## Writing and reading
 
 Keep media, seasons, progress and history in their existing transactions. See [import reconciliation](JOBS_AND_IMPORT.md#import-ownership) and [settings ownership](SETTINGS_OWNERSHIP.md) for cross-store operations. Continue explicit deletion of dependent rows for historical libraries whose foreign keys may lack cascading actions. The Dapper.AOT module attribute and explicit value conversions remain required.

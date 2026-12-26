@@ -28,6 +28,28 @@ Use a fresh disposable OS account per platform. Extract the complete ZIP into an
 - Run the [signed desktop rehearsal](TESTS_AND_AUDIT_GUIDE.md#synthetic-signed-desktop-rehearsal) with disposable keys and an isolated installed fixture. Keep transport overrides out of distribution builds. Reject missing or corrupt signatures, wrong keys, changed bytes, wrong name, platform, tag or repository and downgrades before activation. Interrupt download and replacement. Force failed startup and missing window readiness. Verify rollback, old package and data, ordinary restart and cleanup. Exercise FUSE and `--appimage-extract-and-run` separately. Use trusted manual installation when migrating from a pre-journal AppImage.
 - If restart cannot recover, stop the fixture supervisor and candidate. Preserve the journal, previous package, logs and SQLite sidecars. Use the [retained recovery worker](TESTS_AND_AUDIT_GUIDE.md#portable-package-recovery) for the installed format. Relaunch only after successful recovery. Keep the library restore journal separate.
 
+### Manual schema 3 upgrade and rollback
+
+**Before any restart**, suspend writes, scheduled jobs and supervisor restarts. Let pending saves finish. If v0.9.0 is running, privately record the visible speeds and both server views through an authorized session. Compare `GET /api/settings/reading` (`bookPageMinutes`, `mangaChapterMinutes`) with `GET /api/settings/unified` (`readingAndPace.bookMinutesPerPage`, `readingAndPace.mangaMinutesPerChapter`). Save only the relevant values in the comparison record. The reading endpoint can update SQLite alone. The released server can then replace that edit from JSONC during its own startup. If already stopped, keep it stopped and capture the files first.
+
+Export the native ZIP while quiescent if possible. It captures SQLite before copying JSONC separately. Stop all clients and the server. Make an immutable, verified cold backup of the entire data directory, all SQLite sidecars, effective settings and bootstrap files, covers, media, external attachments and previous application package. Escrow the matching `.secret.key` separately. It is absent from the ZIP. Keep the original account's profile and credential recovery access. Use a new isolated clone for each trial, including rollback.
+
+Before launching **either** binary on a clone, inspect a disposable copy of the complete stopped database read-only and preserve the original JSONC. Compare the following rows with both recorded views and the effective server file. A client mirror cannot establish intent.
+
+```sql
+SELECT Key, Value, UpdatedAt FROM Settings
+WHERE Key IN ('Reading_BookPageMinutes', 'Reading_MangaChapterMinutes');
+SELECT f.Id, f.Name, m.Id, m.FranchiseOrder
+FROM Franchises f LEFT JOIN MediaItems m ON m.FranchiseId = f.Id
+ORDER BY f.Id, m.FranchiseOrder, m.Id;
+```
+
+On the stopped trial require schema 3, a clean integrity check and no foreign key violations. **Resolve conflicts per field with the owner.** Retain both sources, including missing values. Neither timestamps nor a fallback value establish which edit was intended. Do not cut over while a conflict is unresolved. On the upgraded trial, save both approved values together through `PUT /api/settings/reading` using the reading field names above. Compare both GETs, restart, and repeat the comparison after a new backup and restore. Apply the same approved values to the verified cutover copy before reopening writes. If rolling back to v0.9.0, use `PATCH /api/settings/unified` with `application/merge-patch+json` and the two nested `readingAndPace` fields on the restored working copy. Verify again after restart. Never edit the protected backup.
+
+On the upgraded clone, require schema 10, exactly `ok` from `PRAGMA integrity_check` and no rows from `PRAGMA foreign_key_check` before and after restart and restore. Require an exact match for franchise IDs, names, member IDs and positions, including gaps and nulls, before review or further edits. Compare stored rows, since unconfirmed titles appear as individual cards. Same-category groups with at least two members can be reviewed together in franchise suggestions. Acceptance preserves the existing ID and order. Dismissal leaves the stored links inactive. Mixed groups and singletons retain their original rows without becoming new confirmed groups. Deliberate regrouping can replace selected memberships. No routine reconstruction is required. Stop on any unexplained difference.
+
+If migration, startup or validation fails, stop the candidate and keep its failed copy, journals and sidecars separate. Earlier steps can already have committed. Verify the original hashes and restore the old package **together with its full pre-upgrade data, assets, settings and matching key** into an empty location. Check the original schema and SQLite integrity before opening. Never point an old application at an upgraded or partially migrated directory, restore a newer archive into it, or lower `user_version`. Reconcile later changes independently. Manual migration and deployment require separate approval.
+
 ## Deployment and device checks
 
 On an authorized isolated Linux engine, set `TAG` to an unused local image tag. From a clean source export run the following commands. The nginx probe uses a non-root Linux account, nginx, OpenSSL and the published Linux executable.

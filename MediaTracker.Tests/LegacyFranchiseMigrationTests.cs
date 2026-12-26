@@ -233,8 +233,12 @@ public sealed class LegacyFranchiseMigrationTests
         var review = Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions);
         await db.InsertMediaItemAsync(new Book
         {
-            Id = Id(5), Title = "Hidden", Author = "North", FranchiseId = Id(8),
-            SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}",
+            Id = Id(5),
+            Title = "Hidden",
+            Author = "North",
+            FranchiseId = Id(8),
+            SyncStatus = SyncStatus.NeedsReview,
+            PendingMatchesJson = "{}",
         });
         Assert.False((await service.AcceptAsync(review.Id, default)).IsSuccess);
         Assert.Empty(await db.GetAllFranchisesAsync(confirmedOnly: true));
@@ -284,9 +288,16 @@ public sealed class LegacyFranchiseMigrationTests
     {
         await db.CreateFranchiseAsync(new Franchise
         {
-            Id = Id(8), Name = "Northern Cycle", Description = "Original", CoverUrl = "archive.png",
-            MediaType = "book", CustomTitle = "Reading order", PrimaryCoverMediaId = Id(2),
-            CustomCoverUrl = "custom.png", UserRatingOverride = 8.5, UpdatedAt = DateTime.UnixEpoch,
+            Id = Id(8),
+            Name = "Northern Cycle",
+            Description = "Original",
+            CoverUrl = "archive.png",
+            MediaType = "book",
+            CustomTitle = "Reading order",
+            PrimaryCoverMediaId = Id(2),
+            CustomCoverUrl = "custom.png",
+            UserRatingOverride = 8.5,
+            UpdatedAt = DateTime.UnixEpoch,
             IsUserConfirmed = true,
         });
         await db.CreateFranchiseAsync(new Franchise { Id = Id(9), Name = "Cross-media collection" });

@@ -24,8 +24,11 @@ public class CalendarDeadlineTests(CustomWebApplicationFactory factory) : IClass
         var first = new Movie { Title = "Original", FranchiseId = franchise.Id, FranchiseOrder = 3 };
         var sequel = new Movie
         {
-            Title = "Sequel", FranchiseId = franchise.Id, FranchiseOrder = 20,
-            Status = MediaStatus.Planned, ReleaseDate = DateTime.UtcNow.AddDays(3),
+            Title = "Sequel",
+            FranchiseId = franchise.Id,
+            FranchiseOrder = 20,
+            Status = MediaStatus.Planned,
+            ReleaseDate = DateTime.UtcNow.AddDays(3),
         };
         await db.SeedMediaAsync(first, sequel);
         const string url = "/api/media/calendar/backlog-deadlines";

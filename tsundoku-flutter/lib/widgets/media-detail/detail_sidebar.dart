@@ -398,8 +398,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     Translations t,
     Widget Function(bool isOpen) trigger,
   ) {
-    if (_autoRefreshSettingsBusy) return trigger(false);
-
+    // Keep the focus node mounted while the write guard rejects repeats.
     return TsundokuPopoverMenu<int?>(
       id: 'detail-auto-refresh-history-${widget.media.id}',
       options: [

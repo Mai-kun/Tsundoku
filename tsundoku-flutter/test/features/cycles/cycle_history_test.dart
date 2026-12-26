@@ -119,6 +119,13 @@ void main() {
     final container = await _open(tester, adapter);
     final c = container.read(tProvider).cycles;
     await _press(tester, find.widgetWithText(FilledButton, c.read));
+    final cancel = tester.getRect(find.widgetWithText(
+      TextButton,
+      container.read(tProvider).common.cancel,
+    ));
+    final confirm = tester.getRect(find.widgetWithText(FilledButton, c.read));
+    expect(cancel.center.dy, closeTo(confirm.center.dy, 1));
+    expect(cancel.right, lessThan(confirm.left));
     await _press(tester, find.widgetWithText(FilledButton, c.read));
     expect(find.text(c.correct(number: 11)), findsOneWidget);
     expect(find.text(c.correct(number: 10)), findsNothing);

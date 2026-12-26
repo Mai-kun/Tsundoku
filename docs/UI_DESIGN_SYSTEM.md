@@ -63,12 +63,25 @@ return Padding(
 );
 ```
 
+## Control hierarchy and content density
+
+- Let artwork, titles and values lead. Reserve a filled action for the main next step. Use transparent icon buttons for history, language, Activity Center and power. Use the quiet line for the edge of a labeled dropdown or secondary action. Keep functional input contrast where the boundary itself identifies the field. Disabled icons lose emphasis and hover feedback. Preserve the target and a distinct keyboard ring.
+- Use the selected surface with strong text and a check or indicator for persistent choices. Hover must leave that state recognizable. Keep navigation on its sidebar roles. Destructive operations retain their confirmation or hold behavior inside menus too.
+- A library row shares one poster ratio and scaled two-line title slot. Truncate longer titles with a full-name tooltip. Reserve metadata and progress space by row variant. Keep the score, progress and labels mounted when revealing the stepper at the artwork edge. Use a neutral translucent status disk with a meaningful glyph, a full target and an explicit focus state. A detail cover reveals its action on hover or keyboard focus. Touch users need an always available control.
+- Let synopsis, characteristics and deadline rows take their natural height. Align related leading edges. Avoid forcing short content to fill a neighboring panel. In a long backlog, preview imminent items and provide the total and an accessible toggle for the full list.
+- Use `SelectionTileGroup` and `SelectionTile` for small sets of described choices. The tallest item determines its row. Reflow as available width shrinks or text grows. A trailing exclusive indicator or a leading checkbox communicates the selection model. Keep a single focusable target per option. Use segmented controls for short peer labels.
+- Reorderable rows keep handle, rank, title and movement controls on shared keylines. Provide keyboard and touch moves at the same boundaries as drag. Keep priority inside its category and show availability separately. Group provider identity and supported categories with its enabled state. Put authentication, connection tests, proxy and configuration next to each other. Reflow actions as a group when width is limited. Localize descriptions while retaining provider names.
+
 ## Color and motion
 
 Resolve the paired family and brightness, then surface and accent. Use `roles.text` on normal surfaces, `sideText` and `sideInk` in navigation, `onAccent` on primary fills, `link` for text, `input` for necessary edges and `ring` for focus. Use separate error, success, warning and information tones. Use c0–c4 with labels and patterns. A local detail action may opt into `detailAction`. A cover never recolors the app. Preserve saved list colors, provider identity and justified on-art scrims. Never assume white works on a custom accent. See [settings ownership](SETTINGS_OWNERSHIP.md).
+
+Resolve palette, system, custom and artwork seeds in OKLab. Limit lightness and chroma for each role and brightness, map to display gamut, then fit contrast against real backings. Preserve the input preference. Primary fills, links, focus rings, ordinary icons, progress and selection edges have separate limits. Use a quieter wash for navigation, selection and hover. Verify text over composited state layers and status glyphs over both extremes of artwork. Keep success, warning and error independent of accent hue.
+
+For a known total, a determinate ring may animate the change in value. Start at the current value and stop at the new one. Use the numeric label once, retain direct controls and seeking, and put pace and estimates below the current value. Unknown totals have no completion fraction. Avoid idle tickers and suppress motion on inactive routes, with disabled tickers and when reduced motion is requested.
 
 Use `theme.motion(Workspace.quick)` for a 120 ms state transition and `Workspace.settle` for 180 ms entry with `Workspace.curve`. Swap whole color pairs immediately. Respect reduced motion, avoid idle animation, and keep image work out of scrolling builds. Dispose controllers and keep stable children outside animation builders. No decorative blur, heavy stacked shadows, gradients behind ordinary copy, emoji headings or generic dashboard cards.
 
 ## Review
 
-Compare adjacent screens in light and dark, one independently tinted sidebar, custom black and white accents and Deep Black. Check English and Russian at 320, 390, 768, 1023, 1024 and 1440. Verify focus, actual target bounds, selected and disabled feedback, errors and overlays. Run shared theme and UI tests and architecture guards. Preserve exact historical golden exceptions. Document necessary deviations beside the component and obtain approval for intentional baseline changes.
+Compare adjacent screens in light and dark, one independently tinted sidebar, custom black and white accents and Deep Black. Check English and Russian at 320, 390, 768, 1023, 1024 and 1440. Verify focus, actual target bounds, selected and disabled feedback, errors and overlays. Run shared theme and UI tests and architecture guards. Keep the golden exception inventory empty. Document necessary deviations beside the component and obtain approval for intentional baseline changes.

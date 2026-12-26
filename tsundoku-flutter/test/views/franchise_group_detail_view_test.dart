@@ -546,7 +546,7 @@ void main() {
   );
 
   testWidgets(
-    'aligns the franchise detail hero, pins the sidebar, and uses wide action rows',
+    'top-aligns content-sized franchise panels and pins wide sidebar actions',
     (tester) async {
       await _pumpGroup(
         tester,
@@ -577,9 +577,10 @@ void main() {
         const ValueKey('franchise-hero-characteristics'),
       );
       expect(tester.getTopLeft(characteristics).dy, tester.getTopLeft(hero).dy);
+      // The short synopsis must end without padding it to the facts column.
       expect(
-        tester.getBottomLeft(characteristics).dy,
         tester.getBottomLeft(hero).dy,
+        lessThan(tester.getBottomLeft(characteristics).dy),
       );
       expect(
         tester.getTopLeft(characteristics).dx,

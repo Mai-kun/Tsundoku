@@ -1271,6 +1271,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     String? source, {
     bool forceRefresh = false,
   }) async {
+    if (source != null && ref.read(offlineModeProvider).isOffline) return;
     final sequence = ++_relatedSequence;
     if (isCurrentServerData) setState(() => _relatedLoading = source != null);
     _relatedError = null;
@@ -1376,6 +1377,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         return;
       }
 
+      if (ref.read(offlineModeProvider).isOffline) return;
       if (source.toLowerCase().contains('rawg')) {
         final gameRelated = await ref
             .read(apiClientProvider)
@@ -2273,7 +2275,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   /// When the Related tab is empty and idle, try the saved provider, the item's provider, then the first provider for its media type.
   Future<void> _maybeAutoLoadRelated() async {
-    if (_activeSubTab != SubTab.related) return;
+    if (!isCurrentServerData ||
+        _activeSubTab != SubTab.related ||
+        ref.read(offlineModeProvider).isOffline) {
+      return;
+    }
     final media = _media;
     if (media == null || _autoRelatedAttemptedId == media.id) return;
     if (_readStoredRelated(media, _t) != null) return;
@@ -2294,36 +2300,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       return;
     }
 
-    String defaultSource = '';
-    for (final s in list) {
-      final rs = currentMedia.relatedSource?.toLowerCase();
-      if (rs != null &&
-          rs.isNotEmpty &&
-          (s.id.toLowerCase() == rs || s.label.toLowerCase() == rs)) {
-        defaultSource = s.id;
-        break;
-      }
-    }
-    if (defaultSource.isEmpty) {
-      for (final s in list) {
-        final es = currentMedia.externalSource?.toLowerCase();
-        if (es != null &&
-            es.isNotEmpty &&
-            (s.id.toLowerCase() == es || s.label.toLowerCase() == es)) {
-          defaultSource = s.id;
-          break;
-        }
-      }
-    }
-    if (defaultSource.isEmpty && list.isNotEmpty) {
-      defaultSource = list.first.id;
-    }
-    if (defaultSource.isNotEmpty) {
-      if (isCurrentServerData) {
-        setState(() => _lastRelatedSource = defaultSource);
-      }
-      await _loadRelated(currentMedia, defaultSource);
-    }
+    if (list.isEmpty || ref.read(offlineModeProvider).isOffline) return;
+    final source = preferredRelationSource(
+      list,
+      currentMedia.relatedSource,
+      currentMedia.externalSource,
+    );
+    _lastRelatedSource = source.id;
+    await _loadRelated(currentMedia, source.id);
   }
 
   TvSeason _seasonWithEpisode(TvSeason s, int episode) => TvSeason(
@@ -4563,6 +4547,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
               unawaited(st._loadSources());
             },
             requested: requested,
+            empty: rows.isEmpty,
             loading: st._recommendationsLoading,
             failed: st._recommendationsFailed,
             onLoad: (source) => unawaited(
@@ -4574,10 +4559,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             ),
           ),
           onOpen: (rec) => st._openRecommendation(media, rec),
-          showEmpty:
-              requested &&
-              !st._recommendationsLoading &&
-              !st._recommendationsFailed,
           items: [
             for (final r in rows)
               RecommendationItem(

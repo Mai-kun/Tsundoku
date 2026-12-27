@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/features/prefetch-details/media_detail_prefetch.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/offline_mode.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
@@ -296,6 +297,94 @@ void main() {
       await tester.pumpAndSettle();
       expect(cache.peek('m1')?.externalId, '55');
       expect(find.text('Recommendation'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'related respects offline mode and keeps cached cards through retry',
+    (tester) async {
+      final requests = <RequestOptions>[];
+      final failed = Completer<ResponseBody>();
+      final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+      dio.httpClientAdapter = StubAdapter((request) {
+        if (request.uri.path == '/api/external/relations') {
+          requests.add(request);
+          if (requests.length == 2) return failed.future;
+          return jsonBody([
+            {
+              'relationType': 'SEQUEL',
+              'media': {
+                'title': 'Sequel ${requests.length}',
+                'type': 'manga',
+                'externalSource': request.queryParameters['source'],
+                'externalId': '41',
+              },
+            },
+          ]);
+        }
+        return switch (request.uri.path) {
+          '/api/settings/sources' => jsonBody([
+              {...recSource, 'id': 'kitsu', 'name': 'Kitsu'},
+              recSource,
+            ]),
+          '/api/media/m1' => jsonBody(mediaPayload(linked)),
+          _ => jsonBody([]),
+        };
+      });
+      final container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      );
+      addTearDown(container.dispose);
+      void offline(bool value) {
+        container.read(offlineModeProvider.notifier).refresh(
+          OfflineModeResponse(offlineMode: value, hasDatabases: false),
+        );
+      }
+
+      offline(true);
+      await pumpView(
+        tester,
+        existingContainer: container,
+        initialSubTab: SubTab.related,
+      );
+      await tester.pumpAndSettle();
+      final t = container.read(tProvider);
+      final labels = t.mediaDetailUi.relations;
+      expect(requests, isEmpty);
+      expect(find.text(labels.loadRelated), findsNothing);
+      offline(false);
+      await tester.pumpAndSettle();
+      await tapCard(tester, labels.loadRelated);
+      await tester.pumpAndSettle();
+      expect(requests.single.queryParameters['source'], 'anilist');
+      expect(requests.single.queryParameters['refresh'], true);
+      expect(find.text('Sequel 1'), findsOneWidget);
+      await tapCard(tester, labels.loadRelated);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(requests, hasLength(2));
+      expect(find.text(t.common.loading), findsOneWidget);
+      expect(find.text('Sequel 1'), findsOneWidget);
+      failed.complete(jsonBody({}, 503));
+      await tester.pumpAndSettle();
+      expect(find.text('Sequel 1'), findsOneWidget);
+      await tapCard(tester, labels.retry);
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(3));
+      expect(find.text('Sequel 3'), findsOneWidget);
+      expect(find.text('Sequel 1'), findsNothing);
+      await tapCard(tester, labels.sourceValue(name: 'AniList'));
+      await tester.pumpAndSettle();
+      await tapCard(tester, 'Kitsu');
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(4));
+      expect(requests.last.queryParameters['source'], 'kitsu');
+      expect(requests.last.queryParameters['refresh'], true);
+      expect(find.text('Sequel 4'), findsOneWidget);
+      offline(true);
+      await tester.pumpAndSettle();
+      expect(find.text(labels.loadRelated), findsNothing);
+      expect(find.text('Sequel 4'), findsOneWidget);
+      await flushTimers(tester);
     },
   );
 

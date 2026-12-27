@@ -24,11 +24,31 @@ class RelationSourceOption {
   const RelationSourceOption({required this.id, required this.label});
 }
 
-/// Only return providers enabled by the user.
+/// Use the same initial selection for automatic and explicit loads.
+RelationSourceOption preferredRelationSource(
+  List<RelationSourceOption> sources,
+  String? current,
+  String? primary,
+) {
+  for (final name in [current, primary]) {
+    if (name == null || name.isEmpty) continue;
+    final wanted = name.toLowerCase();
+    for (final source in sources) {
+      if (source.id.toLowerCase() == wanted ||
+          source.label.toLowerCase() == wanted) {
+        return source;
+      }
+    }
+  }
+  return sources.first;
+}
+
+/// Automatic loads are best effort. Interactive loads can offer a retry.
 Future<List<RelationSourceOption>> availableRelationSources(
   TsundokuApi api,
-  MediaItem item,
-) async {
+  MediaItem item, {
+  bool reportFailure = false,
+}) async {
   final typeWire = item.type.wire;
   final bucket = (item.isAnime ?? false) || typeWire == 'anime' || isAnime(item)
       ? 'anime'
@@ -40,6 +60,7 @@ Future<List<RelationSourceOption>> availableRelationSources(
   try {
     sources = await api.getSources();
   } catch (_) {
+    if (reportFailure) rethrow;
     return [];
   }
 

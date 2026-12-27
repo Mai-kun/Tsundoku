@@ -19,6 +19,7 @@ LOOPBACK = build_opener(ProxyHandler({}))
 
 
 def copy_server(binary, target):
+    package_root = binary.parent.resolve(strict=True)
     target.mkdir()
     executable = target / binary.name
     shutil.copy2(binary, executable)
@@ -30,7 +31,7 @@ def copy_server(binary, target):
         for item in folder.iterdir():
             if item.is_file() and (item.suffix == ".dll" or ".so" in item.suffixes):
                 library = item.resolve()
-                assert library.is_relative_to(binary.parent), library
+                assert library.is_relative_to(package_root), library
                 shutil.copy2(library, destination / item.name)
     return executable
 

@@ -15,7 +15,8 @@ class PackageReadinessTests(unittest.TestCase):
             (package / "lib").mkdir(parents=True)
             for name in ("Tsundoku", "lib/libe_sqlite3.so", "lib/libcodec.so.1", "storage.db"):
                 (package / name).write_bytes(b"fixture")
-            fixture = Fixture(package / "Tsundoku", Path(directory) / "app")
+            # The runner's temporary path may use a different spelling than resolve().
+            fixture = Fixture(package / "lib" / ".." / "Tsundoku", Path(directory) / "app")
             for name in ("lib/libe_sqlite3.so", "lib/libcodec.so.1"):
                 self.assertEqual((fixture.root / name).read_bytes(), b"fixture")
             self.assertFalse((fixture.root / "storage.db").exists())

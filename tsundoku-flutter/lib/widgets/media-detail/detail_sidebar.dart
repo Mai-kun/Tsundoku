@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -837,6 +838,13 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
     final hasScore = score != null && score > 0;
 
     final side = th.target(context);
+    const columns = 5;
+    final menuWidth = math.max(
+      288.0,
+      columns * side +
+          (columns - 1) * Workspace.related +
+          2 * (Workspace.field + Workspace.hairline),
+    );
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _ratingPortal,
       overlayChildBuilder: (context, info) {
@@ -845,21 +853,28 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
           info.childPaintTransform,
           Offset.zero & info.childSize,
         );
-        final above = anchor.center.dy > size.height / 2;
-        final offset = above ? size.height - anchor.top : anchor.bottom;
+        final safe = MediaQuery.paddingOf(context);
+        final keyboard = MediaQuery.viewInsetsOf(context);
+        final top = safe.top + Workspace.related;
+        final bottom = safe.bottom + keyboard.bottom + Workspace.related;
+        final above = anchor.top - top > size.height - anchor.bottom - bottom;
+        final rightMargin = safe.right + Workspace.related;
         final right = (size.width - anchor.right).clamp(
-          0.0,
-          (size.width - 288).clamp(0.0, size.width),
+          rightMargin,
+          math.max(
+            rightMargin,
+            size.width - safe.left - Workspace.related - menuWidth,
+          ),
         );
-        final inset = offset.clamp(0.0, size.height);
         final inactive = !widget.ratingOpen || !_canRate;
         return Align(
           alignment: above ? Alignment.bottomRight : Alignment.topRight,
           child: Padding(
             padding: EdgeInsets.only(
               right: right,
-              top: above ? Workspace.related : inset,
-              bottom: above ? inset : Workspace.related,
+              left: safe.left + Workspace.related,
+              top: above ? top : math.max(top, anchor.bottom),
+              bottom: above ? math.max(bottom, size.height - anchor.top) : bottom,
             ),
             child: ExcludeSemantics(
               excluding: inactive,
@@ -891,7 +906,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
                             alignment: above
                                 ? Alignment.bottomRight
                                 : Alignment.topRight,
-                            child: _RatingPopover(state: this, th: th),
+                            child: SizedBox(
+                              width: menuWidth,
+                              child: _RatingPopover(state: this, th: th),
+                            ),
                           ),
                         ),
                       ),
@@ -1561,10 +1579,8 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
     final savedSummary = st._savedSummary;
     final draftSummary = st._draftSummary;
     return Container(
-      width: 288,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .55,
-      ),
+      // The portal already limits the panel to the usable side of the anchor.
+      // Let the scroll view handle short windows without capping taller ones.
       padding: const EdgeInsets.all(Workspace.field),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Workspace.panelRadius),
@@ -1606,14 +1622,17 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                 ),
               ),
             ),
-            Wrap(
-              spacing: Workspace.related,
-              runSpacing: Workspace.related,
-              children: [
-                for (var index = 0; index < 10; index++)
-                  _ScoreButton(state: st, th: th, value: index + 1),
-              ],
-            ),
+            for (final first in [1, 6]) ...[
+              if (first == 6) const SizedBox(height: Workspace.related),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runSpacing: Workspace.related,
+                children: [
+                  for (var n = first; n < first + 5; n++)
+                    _ScoreButton(state: st, th: th, value: n),
+                ],
+              ),
+            ],
             Padding(
               padding: const EdgeInsets.only(top: Workspace.related),
               child: Container(

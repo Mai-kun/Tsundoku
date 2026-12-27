@@ -360,24 +360,23 @@ void main() {
     expect(find.text('Оценить'), findsNothing);
   });
 
+  void expectBalancedScores(WidgetTester tester) {
+    Rect cell(int n) =>
+        tester.getRect(find.byKey(ValueKey('personal-rating-$n')));
+    expect(cell(6).top, greaterThan(cell(1).bottom));
+    for (var n = 1; n <= 5; n++) {
+      expect(cell(n).top, cell(1).top);
+      expect(cell(n + 5).top, cell(6).top);
+      expect(cell(n).center.dx, cell(n + 5).center.dx);
+      if (n > 1) expect(cell(n).left, greaterThan(cell(n - 1).right));
+    }
+  }
+
   testWidgets('рейтинг: сетка 1..10 → onSetScore(7) + hide', (tester) async {
     await pumpSidebar(tester, media: media({}), ratingOpen: true);
 
     expect(find.text('Оценить'), findsOneWidget); // rateButton
-    debugPrint('SEVEN rect: ${tester.getRect(find.text('7'))}');
-    final dbg = tester.hitTestOnBinding(tester.getCenter(find.text('7')));
-    final obj = find.text('7').evaluate().single.renderObject;
-    debugPrint('SAMEPARA: ${identical(dbg.path.first.target, obj)}');
-    try {
-      debugPrint('HITTEXT: ${(dbg.path.first.target as dynamic).text}');
-    } catch (_) {
-      debugPrint('HITTEXT: <no text>');
-    }
-    for (final e in dbg.path.take(30)) {
-      debugPrint('HIT: ${e.target.runtimeType}');
-    }
-    final popRect = tester.getRect(find.textContaining('Оценить'));
-    debugPrint('RATE-TRIGGER rect: $popRect');
+    expectBalancedScores(tester);
     await tester.tap(find.text('7'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -400,6 +399,13 @@ void main() {
     // Оси manga: сюжет/визуал/персонажи/звук/динамика.
     expect(find.text('Сюжет'), findsOneWidget);
     expect(find.text('Рисовка'), findsOneWidget);
+    final popup = tester.getRect(find.byKey(const ValueKey('rating-surface')));
+    expect(popup.top, greaterThanOrEqualTo(0));
+    expect(popup.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
+    final lastSlider = find.byType(Slider).last;
+    await tester.ensureVisible(lastSlider);
+    await tester.pumpAndSettle();
+    expect(lastSlider.hitTestable(), findsOneWidget);
     // Слайдеры по умолчанию 5, но draft пуст → средняя не показана.
     expect(find.textContaining('★'), findsNothing);
   });
@@ -806,6 +812,7 @@ void main() {
       sidebarWidth: 320,
       ratingOpen: true,
     );
+    expectBalancedScores(tester);
     final seven = find.ancestor(
       of: find.text('7'),
       matching: find.byType(TsundokuButton),

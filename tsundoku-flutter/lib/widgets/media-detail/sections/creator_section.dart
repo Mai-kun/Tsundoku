@@ -353,17 +353,17 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     builder: (context, constraints) {
                       final scale =
                           MediaQuery.textScalerOf(context).scale(14) / 14;
-                      final minWidth = (largeStaff ? 180 : 140) * scale;
-                      final columns =
-                          MediaQuery.sizeOf(context).width >= 640 &&
-                              constraints.maxWidth >=
-                                  minWidth * 2 + Workspace.field
-                          ? 2
-                          : 1;
-                      final width =
-                          (constraints.maxWidth -
-                              Workspace.field * (columns - 1)) /
-                          columns;
+                      // A compact list stays a list even on wide screens.
+                      // Reserve room for a portrait and two short text lines.
+                      final grid =
+                          largeStaff &&
+                          widget.staff.length > 1 &&
+                          MediaQuery.sizeOf(context).width >= 360 &&
+                          constraints.maxWidth >=
+                              2 * 128 * scale + Workspace.field;
+                      final width = grid
+                          ? (constraints.maxWidth - Workspace.field) / 2
+                          : constraints.maxWidth;
                       return Wrap(
                         spacing: Workspace.field,
                         runSpacing: Workspace.related,
@@ -374,6 +374,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                               child: _StaffCard(
                                 person: person,
                                 large: largeStaff,
+                                portrait: grid && width < 180 * scale,
                                 th: th,
                               ),
                             ),
@@ -436,11 +437,13 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
 class _StaffCard extends StatelessWidget {
   final StaffMember person;
   final bool large;
+  final bool portrait;
   final TsundokuTheme th;
 
   const _StaffCard({
     required this.person,
     required this.large,
+    required this.portrait,
     required this.th,
   });
 
@@ -468,7 +471,41 @@ class _StaffCard extends StatelessWidget {
     final hasImage = !isPlaceholderImageUrl(person.imageUrl);
     final double width = large ? 64 : 40;
     final double height = large ? 80 : 40;
-    return Row(
+    final description = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          person.name,
+          maxLines: large ? 2 : 1, // line-clamp-2 / truncate
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: large ? 14 : 12, // text-sm / text-xs
+            height: large ? 1.375 : null, // leading-snug
+            fontWeight: FontWeight.w700, // font-bold
+            color: TsundokuTheme.of(context).textPrimary,
+          ),
+        ),
+        if (person.role != null && person.role!.isNotEmpty)
+          Padding(
+            padding: large
+                ? const EdgeInsets.only(top: 4) // mt-1
+                : EdgeInsets.zero,
+            child: Text(
+              person.role!,
+              maxLines: large ? 2 : 1, // line-clamp-2 / truncate
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: large ? 12 : 11, // text-xs / text-[11px]
+                color: th.textMuted, // text-muted
+              ),
+            ),
+          ),
+      ],
+    );
+    return Flex(
+      direction: portrait ? Axis.vertical : Axis.horizontal,
+      mainAxisSize: MainAxisSize.min,
+      spacing: large && !portrait ? Workspace.field : Workspace.related,
       crossAxisAlignment: large
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.center,
@@ -495,40 +532,7 @@ class _StaffCard extends StatelessWidget {
           )
         else
           _placeholder(width, height),
-        SizedBox(width: large ? 12 : 10), // gap-3 / gap-2.5
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                person.name,
-                maxLines: large ? 2 : 1, // line-clamp-2 / truncate
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: large ? 14 : 12, // text-sm / text-xs
-                  height: large ? 1.375 : null, // leading-snug
-                  fontWeight: FontWeight.w700, // font-bold
-                  color: TsundokuTheme.of(context).textPrimary,
-                ),
-              ),
-              if (person.role != null && person.role!.isNotEmpty)
-                Padding(
-                  padding: large
-                      ? const EdgeInsets.only(top: 4) // mt-1
-                      : EdgeInsets.zero,
-                  child: Text(
-                    person.role!,
-                    maxLines: large ? 2 : 1, // line-clamp-2 / truncate
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: large ? 12 : 11, // text-xs / text-[11px]
-                      color: th.textMuted, // text-muted
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        if (portrait) description else Expanded(child: description),
       ],
     );
   }

@@ -267,7 +267,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
     final settings = ref.watch(uiSettingsProvider);
     final display = _display;
     if (display == null) return const SizedBox.shrink();
@@ -276,6 +275,20 @@ class _CastSectionState extends ConsumerState<CastSection> {
         (settings.castSizeByCategory[_categoryKey] ?? PeopleCardSize.large) ==
         PeopleCardSize.large;
 
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _buildSection(context, constraints.maxWidth, display, large, t),
+    );
+  }
+
+  Widget _buildSection(
+    BuildContext context,
+    double width,
+    _CastDisplay display,
+    bool large,
+    Translations t,
+  ) {
+    final th = TsundokuTheme.of(context);
     final mainPool = _mainPool(display);
     final supportingPool = _supportingEntries(display);
     final portraitLimit = _isManga
@@ -283,11 +296,19 @@ class _CastSectionState extends ConsumerState<CastSection> {
         : (mainPool.length ~/ _portraitCols) * _portraitCols;
     final mainPortraits = mainPool.take(portraitLimit);
     final openSlots = portraitLimit - mainPortraits.length;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final portraitWidth =
+        (width - (_portraitCols + 1) * Workspace.inset) / _portraitCols;
+    final grid = large && portraitWidth >= 96 * scale;
     final portraitEntries = [
       ...mainPortraits,
       ...supportingPool.take(openSlots),
     ];
-    final overflowEntries = mainPool.skip(portraitLimit).toList();
+    // Keep promoted characters visible when secondary cast is collapsed.
+    final overflowEntries = [
+      if (!grid) ...portraitEntries,
+      ...mainPool.skip(portraitLimit),
+    ];
     final supporting = supportingPool.skip(openSlots).toList();
     final hasSupporting = supporting.isNotEmpty;
     final hasVoiceActors =
@@ -327,34 +348,29 @@ class _CastSectionState extends ConsumerState<CastSection> {
             ],
           ),
           const SizedBox(height: 12), // space-y-3
-          if (portraitEntries.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                // grid grid-cols-3 with wider horizontal spacing
-                final cardWidth = (constraints.maxWidth - 40) / _portraitCols;
-                return Wrap(
-                  spacing: 20,
-                  runSpacing: 16,
-                  children: [
-                    for (final entry in portraitEntries)
-                      SizedBox(
-                        width: cardWidth,
-                        child: _PortraitCard(
-                          entry: entry,
-                          large: large,
-                          th: th,
-                          revealed: _revealedVoice == entry.key,
-                          onReveal: (revealed) => setState(
-                            () => _revealedVoice = revealed ? entry.key : null,
-                          ),
-                        ),
+          if (grid && portraitEntries.isNotEmpty)
+            Wrap(
+              spacing: Workspace.inset,
+              runSpacing: Workspace.inset,
+              children: [
+                for (final entry in portraitEntries)
+                  SizedBox(
+                    width: portraitWidth,
+                    child: _PortraitCard(
+                      entry: entry,
+                      large: large,
+                      th: th,
+                      revealed: _revealedVoice == entry.key,
+                      onReveal: (revealed) => setState(
+                        () => _revealedVoice = revealed ? entry.key : null,
                       ),
-                  ],
-                );
-              },
+                    ),
+                  ),
+              ],
             ),
           if (overflowEntries.isNotEmpty || supporting.isNotEmpty) ...[
-            const SizedBox(height: 12), // space-y-3
+            if (grid && portraitEntries.isNotEmpty)
+              const SizedBox(height: Workspace.field),
             if (hasVoiceActors)
               Column(
                 children: [
@@ -409,15 +425,12 @@ class _CastSectionState extends ConsumerState<CastSection> {
             else
               LayoutBuilder(
                 builder: (context, constraints) {
-                  // Use the viewport width and available column capacity when choosing the
-                  // grid layout.
                   final hasVoice = [
                     ...overflowEntries,
                     ...supporting,
                   ].any((entry) => entry.sub != null);
-                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
                   final isTwoCol =
-                      MediaQuery.sizeOf(context).width >= 640 &&
+                      grid &&
                       constraints.maxWidth >= (hasVoice ? 640 : 360) * scale;
                   return AnimatedSize(
                     duration: TsundokuTheme.of(context)

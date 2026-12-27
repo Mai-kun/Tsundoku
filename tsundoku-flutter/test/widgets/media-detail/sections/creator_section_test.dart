@@ -52,6 +52,7 @@ void main() {
     required String creatorName,
     CreatorRole role = CreatorRole.author,
     String? mediaType = 'book',
+    double? width,
     List<StaffMember> staff = const [],
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -62,23 +63,29 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
+    final section = SingleChildScrollView(
+      child: CreatorSection(
+        creatorName: creatorName,
+        role: role,
+        mediaType: mediaType,
+        currentMediaId: 'm1',
+        staff: staff,
+        category: 'book',
+        onOpenMedia: (_) {},
+        onSearch: (_) {},
+      ),
+    );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
           home: Material(
-            child: SingleChildScrollView(
-              child: CreatorSection(
-                creatorName: creatorName,
-                role: role,
-                mediaType: mediaType,
-                currentMediaId: 'm1',
-                staff: staff,
-                category: 'book',
-                onOpenMedia: (_) {},
-                onSearch: (_) {},
-              ),
-            ),
+            child: width == null
+                ? section
+                : Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(width: width, child: section),
+                  ),
           ),
         ),
       ),
@@ -235,6 +242,31 @@ void main() {
     expect(find.text('Неизвестный автор'), findsOneWidget); // имя без аперкейса
   });
 
+  testWidgets('desktop sidebar fits two portraits above contributor names', (
+    tester,
+  ) async {
+    await pumpCreator(
+      tester,
+      creatorName: '',
+      width: 320,
+      staff: [
+        for (var i = 0; i < 3; i++)
+          StaffMember(name: 'Artist $i', role: 'Artist', imageUrl: null),
+      ],
+    );
+    final photos = find.byIcon(LucideIcons.user);
+    final first = tester.getRect(photos.first);
+    expect(tester.getRect(photos.at(1)).top, first.top);
+    expect(tester.getRect(find.text('Artist 0')).top, greaterThan(first.bottom));
+    await tester.tap(find.byIcon(LucideIcons.list));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(photos.at(1)).top,
+      greaterThan(tester.getRect(photos.first).bottom),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('staff keep row spacing and alignment with missing photos', (
     tester,
   ) async {
@@ -256,6 +288,20 @@ void main() {
     expect(center(0).dy, center(1).dy);
     expect(center(2).dx, center(0).dx);
     expect(center(2).dy - center(0).dy, greaterThan(80));
+
+    tester.view.physicalSize = const Size(360, 900);
+    await tester.pumpAndSettle();
+    expect(center(1).dy, center(0).dy);
+    await tester.tap(find.byIcon(LucideIcons.list));
+    await tester.pumpAndSettle();
+    for (var i = 1; i < 5; i++) {
+      expect(center(i).dx, center(0).dx);
+      expect(center(i).dy, greaterThan(center(i - 1).dy));
+    }
+    await tester.tap(find.byIcon(LucideIcons.layoutGrid));
+    await tester.pumpAndSettle();
+    expect(center(1).dy, center(0).dy);
+
     tester.view.physicalSize = const Size(320, 900);
     await tester.pumpAndSettle();
     expect(center(1).dx, center(0).dx);

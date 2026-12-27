@@ -19,11 +19,13 @@ class ProgressLayout extends StatelessWidget {
     this.ring,
     required this.summary,
     required this.details,
+    this.footer,
   });
 
   final CompletionRing? ring;
   final Widget summary;
   final Widget details;
+  final ({Widget summary, Widget details})? footer;
 
   @override
   Widget build(BuildContext context) => TsundokuPanel(
@@ -33,10 +35,10 @@ class ProgressLayout extends StatelessWidget {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         // Reserve room for the count and a full row of adjustment buttons.
         final summaryWidth = 176 * scale;
-        final remaining = width - summaryWidth - Workspace.group;
+        final remaining = width - summaryWidth - Workspace.inset;
         final stacked = remaining < 240 * scale;
         return Wrap(
-          spacing: Workspace.group,
+          spacing: Workspace.inset,
           runSpacing: Workspace.field,
           children: [
             SizedBox(
@@ -59,6 +61,16 @@ class ProgressLayout extends StatelessWidget {
                 ),
               ),
             ),
+            if (footer case final row?) ...[
+              SizedBox(
+                width: stacked ? width : summaryWidth,
+                child: row.summary,
+              ),
+              SizedBox(
+                width: stacked ? width : remaining,
+                child: row.details,
+              ),
+            ],
           ],
         );
       },

@@ -45,13 +45,17 @@ class _CardConnections extends ServerConnectionsController {
 }
 
 class _CardPlatform extends Fake implements PlatformService {
+  var failCopy = false;
   final copied = <String>[];
   final opened = <String>[];
   final images = <Uint8List>[];
   final files = <String, Uint8List>{};
 
   @override
-  Future<void> copyText(String text) async => copied.add(text);
+  Future<void> copyText(String text) async {
+    if (failCopy) throw StateError('Clipboard unavailable');
+    copied.add(text);
+  }
 
   @override
   Future<void> copyImagePng(Uint8List pngBytes) async => images.add(pngBytes);
@@ -462,6 +466,44 @@ void main() {
     expect(openCount, 0);
     expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
   });
+
+  for (final id in ['copy-title', 'copy-cover-url']) {
+    testWidgets('card reports failed $id and permits retry', (tester) async {
+      final service = _CardPlatform()..failCopy = true;
+      final previous = platformService;
+      addTearDown(() => platformService = previous);
+      platformService = service;
+      const coverUrl = '/media-assets/m1/thumb.webp';
+      await pumpCard(
+        tester,
+        showMenu: true,
+        item: bookItem().copyWithFields(coverUrl: coverUrl),
+      );
+      Future<void> copy() async {
+        await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+        await tester.pumpAndSettle();
+        final menu = container.read(contextMenuStoreProvider);
+        final action = menu.items.singleWhere((item) => item.id == id);
+        final command = find.text(action.label!);
+        await tester.ensureVisible(command);
+        await tester.tap(command);
+        await tester.pumpAndSettle();
+        expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+      }
+
+      await copy();
+      expect(service.copied, isEmpty);
+      expect(container.read(toastStoreProvider).single.type, ToastType.error);
+      service.failCopy = false;
+      await copy();
+      final expected = id == 'copy-title'
+          ? bookItem().title
+          : 'http://127.0.0.1:5150$coverUrl';
+      expect(service.copied.single, expected);
+      expect(openCount, 0);
+      expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+    });
+  }
 
   testWidgets('right-click edit passes the chosen media without opening it', (
     tester,

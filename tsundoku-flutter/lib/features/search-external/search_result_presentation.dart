@@ -22,22 +22,31 @@ class SearchResultSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
+    final duration = theme.motion(Workspace.quick);
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
-        animationDuration: theme.motion(Workspace.quick),
-        color: selected ? theme.roles.selected : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Workspace.radius),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: selected ? 1.0 : 0.0),
+        duration: duration,
+        curve: Workspace.curve,
+        builder: (context, amount, content) => Material(
+          color: theme.roles.selected.withValues(alpha: amount),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Workspace.radius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: content,
         ),
-        clipBehavior: Clip.antiAlias,
         child: ExcludeFocus(
           child: InkWell(
             canRequestFocus: false,
             onTap: onTap,
             onHover: onHover,
-            hoverColor: selected ? Colors.transparent : theme.roles.subtle,
+            // InkHighlight retains its initial alpha while its color changes.
+            // Keep the tint stable as pointer selection moves between rows.
+            hoverColor: theme.roles.focusOverlay,
+            hoverDuration: duration,
             child: child,
           ),
         ),
@@ -166,7 +175,10 @@ class _InspectorContent extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 4,
                         children: [
-                          const Icon(LucideIcons.star, size: 11),
+                          const Icon(
+                            LucideIcons.star,
+                            size: Workspace.iconSmall,
+                          ),
                           Text(rating),
                         ],
                       ),

@@ -210,17 +210,29 @@ void main() {
           'isAnime': id == 'anime',
           'title': 'Media $id',
           'status': 1,
+          'currentPage': 20,
+          'totalPages': 200,
           'createdAt': '2024-01-01T00:00:00Z',
         }),
     ];
     await pumpSlivers(
       tester,
-      MediaGrid(items: rows, onOpen: (item) => opened.add(item.id)),
+      MediaGrid(
+        items: rows,
+        timeBudget: 60,
+        onOpen: (item) => opened.add(item.id),
+      ),
     );
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(800, 890));
     for (final row in rows) {
       final card = find.byKey(ValueKey(row.id));
+      final props = tester.widget<MediaCard>(card).props;
+      expect(props.showProgress, isFalse);
+      expect(props.onProgress, isNull);
+      final hint = props.timeHint!.label;
+      expect(find.text(hint), findsNothing);
+      expect(find.byTooltip(hint), findsNothing);
       final poster = find.descendant(
         of: card,
         matching: find.byType(MediaPoster),
@@ -248,6 +260,7 @@ void main() {
       await tester.pump(Workspace.quick ~/ 2);
       expect(find.byType(CardProgressControls), findsNothing);
       expect(find.byType(CardProgressReadout), findsNothing);
+      expect(find.text(hint), findsNothing);
       await tester.tapAt(point);
       await tester.pump();
       expect(opened.last, row.id);

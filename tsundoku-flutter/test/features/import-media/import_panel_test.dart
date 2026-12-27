@@ -64,6 +64,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   int? mangalibUserId;
   String? mangalibMaskedKey;
   DioException Function(RequestOptions)? importError;
+  bool rejectCommit = false;
   List<Map<String, dynamic>>? previewItemsOverride;
   Map<String, dynamic>? fileReport;
   Map<String, dynamic>? commitResponseOverride;
@@ -255,6 +256,12 @@ class _CapturingAdapter implements HttpClientAdapter {
       );
     }
     if (path.contains('/api/media/import/commit')) {
+      if (rejectCommit) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.receiveTimeout,
+        );
+      }
       if (commitResponseOverride != null) {
         return ResponseBody.fromString(
           jsonEncode(commitResponseOverride),
@@ -1496,6 +1503,59 @@ void main() {
       expect(deletedItem['status'], 0);
     },
   );
+
+  testWidgets('preview sort, cancel, failed commit and explicit retry', (
+    tester,
+  ) async {
+    final t = app_i18n.translationsFor(app_i18n.Locale.ru).importModal;
+    final p = t.preview;
+    final adapter = _CapturingAdapter()..rejectCommit = true;
+    var completed = 0;
+    await _pumpSubject(
+      tester,
+      adapter: adapter,
+      onImportCompleted: () => completed++,
+    );
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(TsundokuTextField),
+        matching: find.byType(TextField),
+      ).first,
+      'fixture',
+    );
+    Future<void> tap(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(t.start);
+    await tap(p.sortDefault);
+    await tap(p.sortTitle);
+    expect(
+      tester.getTopLeft(find.text('Already Added Title')).dy,
+      lessThan(tester.getTopLeft(find.text('Berserk')).dy),
+    );
+    await tap(p.cancel);
+    expect(adapter.lastCommitRequest, isNull);
+    expect(completed, 0);
+    await tap(t.start);
+    await tap('Steins;Gate');
+    final commit = p.importCountButton(count: 1);
+    await tap(commit);
+    expect(completed, 0);
+    expect(find.textContaining('Сервер не успел завершить операцию'), findsOneWidget);
+    expect(find.textContaining('DioException'), findsNothing);
+    final rejected = adapter.lastCommitBody as Map;
+    expect((rejected['items'] as List).single['title'], 'Berserk');
+    adapter.rejectCommit = false;
+    await tap(commit);
+    expect(completed, 1);
+    expect((adapter.lastCommitBody as Map)['items'], rejected['items']);
+    expect(find.text('Импорт завершён'), findsOneWidget);
+  });
 
   testWidgets('large preview commits only checked rows across search changes', (
     tester,

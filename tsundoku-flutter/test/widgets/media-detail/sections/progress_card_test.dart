@@ -132,6 +132,12 @@ void main() {
     expect(find.text('6 ч · 15 эп.'), findsOneWidget);
     expect(find.text('120 мин'), findsOneWidget);
     expect(find.text('8 ч'), findsOneWidget);
+    final pace = tester.getRect(find.textContaining('Темп'));
+    final ring = tester.getRect(find.byType(CircularProgressIndicator));
+    expect(pace.center.dx, closeTo(ring.center.dx, 1));
+    expect(pace.top, greaterThan(tester.getRect(find.text('/ 20 эп.')).bottom));
+    final firstChip = tester.getRect(find.byType(ChoiceChip).first);
+    expect(firstChip.left, closeTo(bar.left, 1));
     expect(
       tester.getRect(find.textContaining('закончите')).top,
       greaterThan(tester.getRect(find.text('6 ч · 15 эп.')).bottom),

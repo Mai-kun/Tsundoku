@@ -528,43 +528,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                   ),
               ],
             ),
-            if (finishEstimate != null) ...[
-              const SizedBox(height: Workspace.inset),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: Workspace.field,
-                runSpacing: Workspace.related,
-                children: [
-                  Text(
-                    '${t.progress.paceLabel} · ${t.progress.pacePerDay(unit: widget.unitShort)}',
-                    style: type.labelMedium,
-                  ),
-                  Wrap(
-                    spacing: Workspace.related,
-                    runSpacing: Workspace.related,
-                    children: [
-                      for (final p in widget.paceOptions)
-                        ChoiceChip(
-                          label: Text(p.toString()),
-                          selected: _pace == p,
-                          onSelected: (_) {
-                            setState(() => _pace = p);
-                            final kind = widget.paceKind;
-                            if (kind != null) {
-                              unawaited(
-                                ref
-                                    .read(uiSettingsProvider.notifier)
-                                    .setPace(kind, p),
-                              );
-                            }
-                          },
-                        ),
-                    ],
-                  ),
-                  Text(finishEstimate, style: caption),
-                ],
-              ),
-            ],
           ] else if (widget.total > 0)
             Text(
               t.progress.remainingOf(
@@ -575,6 +538,46 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             ),
         ],
       ),
+      footer: finishEstimate == null
+          ? null
+          : (
+              summary: Column(
+                spacing: Workspace.tight,
+                children: [
+                  Text(
+                    '${t.progress.paceLabel} · ${t.progress.pacePerDay(unit: widget.unitShort)}',
+                    style: type.labelMedium,
+                  ),
+                  Text(
+                    finishEstimate,
+                    textAlign: TextAlign.center,
+                    style: caption,
+                  ),
+                ],
+              ),
+              details: Wrap(
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                children: [
+                  for (final p in widget.paceOptions)
+                    ChoiceChip(
+                      label: Text(p.toString()),
+                      selected: _pace == p,
+                      onSelected: (_) {
+                        setState(() => _pace = p);
+                        final kind = widget.paceKind;
+                        if (kind != null) {
+                          unawaited(
+                            ref
+                                .read(uiSettingsProvider.notifier)
+                                .setPace(kind, p),
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
     );
   }
 }

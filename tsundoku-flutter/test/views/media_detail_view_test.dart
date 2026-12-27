@@ -140,6 +140,7 @@ void main() {
     VoidCallback? onUpdate,
     SubTab initialSubTab = SubTab.overview,
     void Function(MediaItem)? onOpenRelated,
+    ValueChanged<MediaItem>? onEdit,
     bool hasShellBack = false,
     ValueChanged<String>? onOpenFranchise,
     Size size = const Size(1440, 900),
@@ -171,7 +172,7 @@ void main() {
               onBack: () {},
               onUpdate: onUpdate ?? () {},
               onDelete: (_) async {},
-              onEdit: (_) {},
+              onEdit: onEdit ?? (_) {},
               initialSubTab: initialSubTab,
               onOpenRelated: onOpenRelated ?? (_) {},
               hasShellBack: hasShellBack,
@@ -189,6 +190,67 @@ void main() {
     }
     return container;
   }
+
+  testWidgets('edit and list actions address the displayed title', (
+    tester,
+  ) async {
+    final edits = <String>[];
+    final writes = <RequestOptions>[];
+    final container = await pumpView(
+      tester,
+      onEdit: (item) => edits.add(item.id),
+      handler: (request) {
+        if (request.method != 'GET') {
+          writes.add(request);
+          return jsonBody({});
+        }
+        return switch (request.uri.path) {
+          '/api/media/m1' => jsonBody(mediaPayload({})),
+          '/api/lists' => jsonBody([
+            {
+              'id': 'l1',
+              'name': 'QA shelf',
+              'itemsCount': 2,
+              'updatedAt': '2024-01-01T00:00:00Z',
+              'isSmart': false,
+            },
+          ]),
+          _ => jsonBody([]),
+        };
+      },
+    );
+    final t = container.read(tProvider);
+    Future<void> tap(Finder element) async {
+      await tester.ensureVisible(element);
+      await tester.pumpAndSettle();
+      await tester.tap(element);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(
+      find.descendant(
+        of: find.byType(DetailSidebar),
+        matching: find.text(t.detailModal.edit),
+      ),
+    );
+    expect(edits, ['m1']);
+    await tap(find.byKey(const ValueKey('detail-actions-more')));
+    await tap(find.text(t.views.listAddTo));
+    expect(writes, isEmpty);
+    await tap(find.text('QA shelf'));
+    expect(writes.single.method, 'POST');
+    expect(writes.single.uri.path, '/api/lists/l1/items');
+    expect(writes.single.data, containsPair('mediaId', 'm1'));
+    expect(
+      tester
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, 'QA shelf'),
+          )
+          .value,
+      isTrue,
+    );
+    await flushTimers(tester);
+  });
 
   testWidgets('detail actions open repeat history for this work', (
     tester,

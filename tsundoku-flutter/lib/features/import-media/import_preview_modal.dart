@@ -816,6 +816,10 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       baseUrl: baseUrl,
       imageHeaders: imageHeaders,
     );
+    final groups = ColoredBox(
+      color: th.roles.subtle,
+      child: _buildSidePanel(t),
+    );
     final layout = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -842,21 +846,18 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           onSiteChanged: (val) => setState(() => _selectedSite = val),
           onNewFilterChanged: (val) => setState(() => _newFilter = val),
         ),
-        Divider(height: 1, thickness: 1, color: th.borderSubtle),
         if (wide)
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(width: 340, child: _buildSidePanel(t)),
-                VerticalDivider(width: 1, color: th.borderSubtle),
+                SizedBox(width: 320, child: groups),
                 Expanded(child: items),
               ],
             ),
           )
         else ...[
-          SizedBox(height: modalHeight * .42, child: _buildSidePanel(t)),
-          Divider(height: 1, color: th.borderSubtle),
+          SizedBox(height: modalHeight * .42, child: groups),
           items,
         ],
         Divider(height: 1, thickness: 1, color: th.borderSubtle),
@@ -883,11 +884,15 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         closable: !_committing,
         onClose: widget.onClose,
         contentPadding: EdgeInsets.zero,
-        child: Container(
-          constraints: BoxConstraints(maxWidth: 1180, maxHeight: modalHeight),
-          height: modalHeight,
-
-          child: wide ? layout : SingleChildScrollView(child: layout),
+        child: Material(
+          color: th.bgSurface,
+          borderRadius: BorderRadius.circular(Workspace.panelRadius),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: 1180,
+            height: modalHeight,
+            child: wide ? layout : SingleChildScrollView(child: layout),
+          ),
         ),
       ),
     );
@@ -986,14 +991,12 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                         entry.groupName == g &&
                         entry.item.isCustomFolder == true,
                   ))
-                CheckboxListTile(
-                  dense: true,
-                  title: Text(
-                    t.importModal.customFoldersCreateListFor(folder: g),
-                  ),
-                  value: !_foldersWithoutList.contains(g),
-                  onChanged: (value) {
-                    if (value == null) return;
+                SelectionTile(
+                  title: t.importModal.customFoldersCreateListFor(folder: g),
+                  multiple: true,
+                  selected: !_foldersWithoutList.contains(g),
+                  onTap: () {
+                    final value = _foldersWithoutList.contains(g);
                     setState(() {
                       if (value) {
                         _foldersWithoutList.remove(g);
@@ -1038,7 +1041,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: Workspace.inset,
-                vertical: 40,
+                vertical: Workspace.related,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1072,7 +1075,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                   horizontal: Workspace.related,
                   vertical: Workspace.related,
                 ),
-                itemExtent: hasComparisonBoxes || !wide ? null : 84.0,
+                itemExtent: hasComparisonBoxes || !wide ? null : 76.0,
                 scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                 addAutomaticKeepAlives: false,
                 itemCount: visible.length,
@@ -1115,9 +1118,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
             horizontal: 16,
             vertical: Workspace.related,
           ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: th.borderSubtle)),
-          ),
+          color: th.roles.card,
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Preserve the natural width in the Wrap. As in CheckboxListTile,
@@ -1160,7 +1161,10 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                   visible: visible.length,
                   selected: visibleSelectedCount,
                 ),
-                style: TextStyle(fontSize: 13, color: th.textMuted),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: th.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               );
 
               final chips = <Widget>[
@@ -1285,7 +1289,10 @@ class _Header extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.title, style: Theme.of(context).textTheme.titleLarge),
+                Semantics(
+                  header: true,
+                  child: Text(p.title, style: Theme.of(context).textTheme.titleLarge),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   p.importInstructions,
@@ -1347,7 +1354,9 @@ class _StatLabel extends StatelessWidget {
         children: [
           TextSpan(
             text: '$label ',
-            style: TextStyle(fontSize: 14, color: th.textMuted),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: th.textMuted,
+            ),
           ),
           TextSpan(
             text: '$value',
@@ -1523,7 +1532,7 @@ class _GroupCard extends StatelessWidget {
         selected: active,
         onTap: onTapCard,
         outlined: false,
-        background: Colors.transparent,
+        background: th.roles.card,
         child: Padding(
           padding: const EdgeInsets.all(Workspace.related),
           child: Column(
@@ -1690,6 +1699,15 @@ class _ItemRow extends StatelessWidget {
         matchedTitle.isNotEmpty &&
         matchedTitle.toLowerCase() != item.title.trim().toLowerCase();
 
+    final source = item.sourceSiteName?.trim();
+    final sourceName = source == null || source.isEmpty
+        ? item.sourceProvider
+        : source;
+    final status = target.labelFor(
+      PreviewMediaKind.fromItemType(item.type),
+      translations,
+    );
+    final type = Theme.of(context).textTheme;
     final coverPlaceholder = Container(
       width: 44,
       height: 60,
@@ -1719,16 +1737,18 @@ class _ItemRow extends StatelessWidget {
           )
         : coverPlaceholder;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return InkWell(
       onTap: onToggle,
+      canRequestFocus: false, // The labeled checkbox is the keyboard target.
+      excludeFromSemantics: true,
+      borderRadius: BorderRadius.circular(Workspace.radius),
       child: Stack(
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
               Workspace.related,
               Workspace.related,
-              isProbable ? Workspace.section : Workspace.related,
+              Workspace.group,
               Workspace.related,
             ),
             child: Column(
@@ -1736,23 +1756,27 @@ class _ItemRow extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Checkbox(value: checked, onChanged: (_) => onToggle()),
+                    Checkbox(
+                      value: checked,
+                      semanticLabel: item.title,
+                      onChanged: (_) => onToggle(),
+                    ),
                     const SizedBox(width: Workspace.related),
                     coverWidget,
                     const SizedBox(width: Workspace.related),
                     Expanded(
+                      flex: 4,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w600,
-                              color: th.textPrimary,
+                          Tooltip(
+                            message: item.title,
+                            child: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.titleSmall,
                             ),
                           ),
                           if (subtitle.isNotEmpty)
@@ -1760,10 +1784,12 @@ class _ItemRow extends StatelessWidget {
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: th.textMuted,
-                              ),
+                              style: type.bodySmall?.copyWith(color: th.textMuted),
+                            ),
+                          if (!wide)
+                            Text(
+                              [if (sourceName.isNotEmpty) sourceName, status].join(' · '),
+                              style: type.labelMedium?.copyWith(color: target.color(th)),
                             ),
                           if (isExact)
                             Text(
@@ -1793,26 +1819,27 @@ class _ItemRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (item.sourceSiteName != null &&
-                        item.sourceSiteName!.trim().isNotEmpty) ...[
-                      const SizedBox(width: Workspace.related),
-                      Flexible(
-                        child: Text(
-                          item.sourceSiteName!,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
                     if (wide) ...[
                       const SizedBox(width: Workspace.related),
-                      Text(
-                        target.labelFor(
-                          PreviewMediaKind.fromItemType(item.type),
-                          translations,
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          sourceName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.bodySmall?.copyWith(color: th.textMuted),
                         ),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: target.color(th)),
+                      ),
+                      const SizedBox(width: Workspace.related),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          status,
+                          maxLines: 2,
+                          textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.labelMedium?.copyWith(color: target.color(th)),
+                        ),
                       ),
                     ],
                   ],
@@ -2175,9 +2202,8 @@ class _CustomSelect<T> extends StatelessWidget {
         constraints: BoxConstraints(minHeight: th.target(context)),
         padding: const EdgeInsets.symmetric(horizontal: Workspace.related),
         decoration: BoxDecoration(
-          color: th.bgSurface,
+          color: ctx.isOpen ? th.roles.selected : th.roles.subtle,
           borderRadius: BorderRadius.circular(Workspace.radius),
-          border: Border.all(color: ctx.isOpen ? th.accent : th.borderSubtle),
         ),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
@@ -2343,11 +2369,8 @@ class _QuickClarifyActionsButton extends ConsumerWidget {
         constraints: BoxConstraints(minHeight: th.target(context)),
         padding: const EdgeInsets.symmetric(horizontal: Workspace.related),
         decoration: BoxDecoration(
-          color: th.bgHover,
+          color: ctx.isOpen ? th.roles.selected : th.roles.subtle,
           borderRadius: BorderRadius.circular(Workspace.radius),
-          border: Border.all(
-            color: ctx.isOpen ? th.warningText : th.borderSubtle,
-          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

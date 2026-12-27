@@ -1497,6 +1497,63 @@ void main() {
     },
   );
 
+  testWidgets('large preview commits only checked rows across search changes', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter()
+      ..previewItemsOverride = [
+        for (var index = 0; index < 600; index++)
+          {
+            'title': 'Fixture #$index',
+            'type': 'manga',
+            'status': index.isEven ? 1 : 2,
+            'previewId': 'entry-$index',
+            'sourceProvider': 'mangalib',
+            'sourceSiteName': 'MangaLib',
+            'sourceListName': index.isEven ? 'Читаю' : 'Прочитано',
+            'isExistingInLibrary': false,
+          },
+      ];
+    await _pumpSubject(tester, adapter: adapter);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(TsundokuTextField),
+        matching: find.byType(TextField),
+      ).first,
+      'testuser',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture #599'), findsNothing);
+    await tester.tap(find.text('Ничего'));
+    await tester.pumpAndSettle();
+    final disabled = find.widgetWithText(FilledButton, 'Импортировать (0)');
+    expect(tester.widget<FilledButton>(disabled).onPressed, isNull);
+    final search = find.descendant(
+      of: find.byType(ImportPreviewModal),
+      matching: find.byType(TextField),
+    );
+    for (final index in [599, 100]) {
+      final title = 'Fixture #$index';
+      await tester.enterText(search, title);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Импортировать (2)'));
+    await tester.pumpAndSettle();
+    final committed = (adapter.lastCommitBody as Map)['items'] as List;
+    expect(
+      committed.map((item) => item['title']),
+      unorderedEquals(['Fixture #599', 'Fixture #100']),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ImportPreviewModal adapts cleanly to narrow (<760px) viewport', (
     tester,
   ) async {

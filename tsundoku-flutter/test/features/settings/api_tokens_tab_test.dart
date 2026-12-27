@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/api_tokens_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
@@ -19,6 +20,7 @@ import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 
 class _FakePlatformService implements PlatformService {
   String? copiedText;
+  String? openedUrl;
 
   @override
   Future<void> copyText(String text) async {
@@ -46,7 +48,9 @@ class _FakePlatformService implements PlatformService {
     List<String>? allowedExtensions,
   }) async => null;
   @override
-  Future<void> openExternalUrl(String url) async {}
+  Future<void> openExternalUrl(String url) async {
+    openedUrl = url;
+  }
   @override
   Future<void> closeWindow() async {}
   @override
@@ -260,6 +264,24 @@ void main() {
 
   tearDown(() {
     platformService = prevPlatform;
+  });
+
+  testWidgets('empty token list keeps documentation and creation accessible', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter()..tokensList.clear();
+    await tester.binding.setSurfaceSize(const Size(1100, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(LucideIcons.externalLink));
+    await tester.pumpAndSettle();
+    expect(fakePlatform.openedUrl, endsWith('/api/docs'));
+    expect(find.text('Home Assistant'), findsNothing);
+    await tester.tap(find.text('Сгенерировать новый токен'));
+    await tester.pumpAndSettle();
+    expect(find.text('Новый токен доступа'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
   });
 
   testWidgets('a slow token list does not block the authorization policy', (

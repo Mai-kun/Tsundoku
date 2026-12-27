@@ -44,9 +44,8 @@ class SettingsCard extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: Material(
-        color: danger ? theme.dangerSoft : theme.bgSurface,
+        color: danger ? theme.dangerSoft : theme.roles.card,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: danger ? theme.danger : theme.borderSubtle),
           borderRadius: BorderRadius.circular(Workspace.panelRadius),
         ),
         child: Padding(padding: EdgeInsets.all(theme.padding), child: child),

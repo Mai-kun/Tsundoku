@@ -1555,7 +1555,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Widget _buildSectionHeader({required String title}) {
-    return Text(title, style: Theme.of(context).textTheme.titleSmall);
+    return TsundokuSectionHeader(title);
   }
 
   void _selectImportProvider(ImportProvider provider, Translations t) {
@@ -1592,6 +1592,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         _buildSectionHeader(title: t.importModal.source),
         const SizedBox(height: Workspace.related),
         SelectionTileGroup(
+          equalHeights: true,
           children: [
             for (final provider in ImportProvider.visibleProviders)
               _providerTile(provider, t, theme),
@@ -1958,6 +1959,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             ),
             const SizedBox(height: Workspace.related),
             SelectionTileGroup(
+              equalHeights: true,
               children: [
                 for (final site in _socialLibSites)
                   SelectionTile(
@@ -2217,6 +2219,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           Text(t.importsFlow.fileFormat),
           const SizedBox(height: 8),
           SelectionTileGroup(
+            equalHeights: true,
             children: [
               for (final format in ImportProvider.fileFormats)
                 SelectionTile(
@@ -2445,10 +2448,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          t.importModal.optionsTitle,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        TsundokuSectionHeader(t.importModal.optionsTitle),
         const SizedBox(height: 12),
         _buildCheckboxRow(
           label: t.importModal.skipDuplicates,
@@ -2597,12 +2597,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     required bool value,
     required ValueChanged<bool?> onChanged,
   }) {
-    return CheckboxListTile(
-      value: value,
-      onChanged: onChanged,
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Workspace.tight),
+      child: SelectionTile(
+        title: label,
+        multiple: true,
+        selected: value,
+        onTap: _busy ? null : () => onChanged(!value),
+      ),
     );
   }
 }

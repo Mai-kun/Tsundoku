@@ -243,8 +243,15 @@ void main() {
       expectEffective();
       Focus.of(tester.element(find.text(a.picker))).requestFocus();
       await tester.pump();
+      final region = find.byKey(const ValueKey('appearance-picker-region'));
+      final collapsed = tester.getSize(region).height;
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final intermediate = tester.getSize(region).height;
       await tester.pumpAndSettle();
+      expect(intermediate, greaterThan(collapsed));
+      expect(intermediate, lessThan(tester.getSize(region).height));
       expect(tester.getSemantics(row), isSemantics(isExpanded: true));
       expect(find.text(a.inactiveColor), findsOneWidget);
       expect(find.text('#00FF00'), findsOneWidget);

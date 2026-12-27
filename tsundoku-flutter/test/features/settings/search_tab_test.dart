@@ -20,6 +20,9 @@ class _CapturingAdapter implements HttpClientAdapter {
   final bool includeOfflineInPriority;
   final List<Map<String, dynamic>> offlineDatabases;
 
+  List<dynamic> categoryOrder = ['anime', 'manga', 'movie', 'tvshow', 'game', 'book'];
+  final savedPriorities = <String, dynamic>{};
+
   _CapturingAdapter({
     this.firstEnabled = true,
     this.firstName = 'Shikimori',
@@ -44,6 +47,7 @@ class _CapturingAdapter implements HttpClientAdapter {
         final body = options.data is List
             ? options.data as List
             : jsonDecode(options.data.toString()) as List;
+        categoryOrder = List.of(body);
         return ResponseBody.fromString(
           jsonEncode(body),
           200,
@@ -53,7 +57,7 @@ class _CapturingAdapter implements HttpClientAdapter {
         );
       }
       return ResponseBody.fromString(
-        jsonEncode(['anime', 'manga', 'movie', 'tvshow', 'game', 'book']),
+        jsonEncode(categoryOrder),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
@@ -94,6 +98,8 @@ class _CapturingAdapter implements HttpClientAdapter {
     }
 
     if (path == '/api/settings/unified' && options.method == 'PATCH') {
+      final priorities = (options.data as Map)['sourcesAndSearch']?['sourcePriorities'];
+      if (priorities is Map) savedPriorities.addAll(priorities.cast());
       return ResponseBody.fromString(
         jsonEncode(options.data),
         200,
@@ -109,6 +115,7 @@ class _CapturingAdapter implements HttpClientAdapter {
               ? ['shikimori', 'offline', 'anilist', 'mal']
               : ['shikimori', 'anilist', 'mal'],
           'manga': ['mangalib', 'anilist'],
+          ...savedPriorities,
         }),
         200,
         headers: {
@@ -492,6 +499,12 @@ void main() {
     expect((request.data as Map)['sourcesAndSearch']['sourcePriorities'], {
       'anime': ['anilist', 'shikimori', 'mal'],
     });
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    expect(inRow(first, 'Отключен'), findsOneWidget);
+    expect(inRow(next, 'Основной'), findsOneWidget);
+    expect(tester.getTopLeft(first).dy, greaterThan(tester.getTopLeft(next).dy));
   });
 
   testWidgets('narrow priority groups reflow without hiding availability', (
@@ -569,6 +582,12 @@ void main() {
     final data = req.data as List;
     expect(data.first, 'manga');
     expect(data[1], 'anime');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    final anime = find.byKey(const ValueKey('cat-anime'));
+    final manga = find.byKey(const ValueKey('cat-manga'));
+    expect(tester.getTopLeft(manga).dy, lessThan(tester.getTopLeft(anime).dy));
   });
 
   testWidgets('SearchTab adds preset promoted subcategory and deletes it', (

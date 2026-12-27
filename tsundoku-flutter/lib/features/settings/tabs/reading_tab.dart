@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/api/api.dart' show apiClientProvider, errorMessage;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
@@ -150,14 +151,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            t.settingsModal.reading.title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: theme.textPrimary,
-            ),
-          ),
+          TsundokuSectionHeader(t.settingsModal.reading.title),
           const SizedBox(height: 4),
           Text(
             t.settingsModal.reading.description,

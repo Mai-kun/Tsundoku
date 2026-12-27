@@ -23,6 +23,7 @@ import 'package:tsundoku_flutter/views/settings_view.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   final paths = <String>[];
+  bool includeProvider = false;
   Completer<ResponseBody>? offlineDatabases;
 
   @override
@@ -36,7 +37,22 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path.contains('/api/settings/sources')) {
       return ResponseBody.fromString(
-        '[]',
+        jsonEncode([
+          if (includeProvider)
+            {
+              'id': 'anilist',
+              'name': 'AniList',
+              'description': 'Test provider',
+              'mediaTypes': ['anime'],
+              'requiresApiKey': false,
+              'optionalApiKey': false,
+              'isConfigured': true,
+              'hasKey': false,
+              'isEnabled': true,
+              'isScraper': false,
+              'isProxied': false,
+            },
+        ]),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
@@ -153,6 +169,28 @@ Widget _buildTestSubject({
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('missing proxy opens its settings without changing routing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 620);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final adapter = _CapturingAdapter()..includeProvider = true;
+    final proxy = translationsFor(Locale.ru).settingsModal.sources.proxy;
+    await tester.pumpWidget(_buildTestSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    final shortcut = find.text(proxy.perSourceToggle);
+    await tester.ensureVisible(shortcut);
+    await tester.tap(shortcut);
+    await tester.pumpAndSettle();
+    expect(
+      tester.state<SettingsViewState>(find.byType(SettingsView)).activeTab,
+      SettingsTab.network,
+    );
+    expect(find.text(proxy.urlLabel).hitTestable(), findsOneWidget);
+    expect(adapter.paths.where((p) => p.contains('/proxy/sources/')), isEmpty);
   });
 
   testWidgets('renders default initial tab (sources) in desktop mode', (

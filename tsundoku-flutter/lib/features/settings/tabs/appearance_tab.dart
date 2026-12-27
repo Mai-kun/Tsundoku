@@ -37,10 +37,10 @@ class AppearanceTab extends ConsumerWidget {
         children: [
           if (embedded) ...[
             const AppearanceControls(),
-            const Divider(height: Workspace.section),
+            const SizedBox(height: Workspace.section),
           ] else ...[
             // Title & Description
-            Text(t.settingsModal.appearance.title, style: text.titleMedium),
+            TsundokuSectionHeader(t.settingsModal.appearance.title),
             const SizedBox(height: Workspace.tight),
             Text(
               t.settingsModal.appearance.description,
@@ -157,7 +157,7 @@ class AppearanceTab extends ConsumerWidget {
             ],
           ),
           if (!embedded) ...[
-            const Divider(height: Workspace.section),
+            const SizedBox(height: Workspace.section),
             const AppearanceControls(embedded: false),
           ],
         ],

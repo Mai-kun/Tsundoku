@@ -20,6 +20,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/models.dart';
+import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/button.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/selection_tile.dart';
@@ -434,14 +435,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Title & Description
-                Text(
-                  t.settingsModal.storage.title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textPrimary,
-                  ),
-                ),
+                TsundokuSectionHeader(t.settingsModal.storage.title),
                 const SizedBox(height: 4),
                 Text(
                   t.settingsModal.storage.description,
@@ -735,14 +729,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    t.settingsModal.storage.searchCacheTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textPrimary,
-                    ),
-                  ),
+                  TsundokuSectionHeader(t.settingsModal.storage.searchCacheTitle),
                   const SizedBox(height: 4),
                   Text(
                     t.settingsModal.storage.searchCacheDescription,
@@ -830,14 +817,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          labels.franchiseRescanTitle,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: theme.textPrimary,
-          ),
-        ),
+        TsundokuSectionHeader(labels.franchiseRescanTitle),
         const SizedBox(height: 4),
         Text(labels.franchiseRescanDescription, style: muted),
         const SizedBox(height: 12),

@@ -3,12 +3,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/tsundoku_tokens.dart';
 
-/// Small option sets only. Let each row adopt its tallest label without
-/// reserving space for the longest description in the entire group.
+/// Responsive grid for small option sets. Import sources align across the
+/// entire grid, while other groups only align neighboring cells in each row.
 class SelectionTileGroup extends StatelessWidget {
-  const SelectionTileGroup({super.key, required this.children});
+  const SelectionTileGroup({
+    super.key,
+    required this.children,
+    this.equalHeights = false,
+  });
 
   final List<Widget> children;
+  final bool equalHeights;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -19,30 +24,34 @@ class SelectionTileGroup extends StatelessWidget {
       final minimum = MediaQuery.textScalerOf(context).scale(14) * 15;
       final fit = ((constraints.maxWidth + gap) / (minimum + gap)).floor();
       final columns = fit.clamp(1, children.length).clamp(1, 3).toInt();
-      return Column(
+
+      Widget row(int start) => Row(
+        spacing: gap,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = start; i < start + columns; i++)
+            Expanded(
+              child: i < children.length ? children[i] : const SizedBox.shrink(),
+            ),
+        ],
+      );
+
+      final grid = Column(
         spacing: gap,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (int start = 0; start < children.length; start += columns)
-            if (columns == 1)
+            if (equalHeights)
+              Expanded(child: row(start))
+            else if (columns == 1)
               children[start]
             else
-              IntrinsicHeight(
-                child: Row(
-                  spacing: gap,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (int index = start; index < start + columns; index++)
-                      Expanded(
-                        child: index < children.length
-                            ? children[index]
-                            : const SizedBox.shrink(),
-                      ),
-                  ],
-                ),
-              ),
+              IntrinsicHeight(child: row(start)),
         ],
       );
+      // Equal flex children give the column the intrinsic height of its
+      // tallest row multiplied by the number of rows, including text scaling.
+      return equalHeights ? IntrinsicHeight(child: grid) : grid;
     },
   );
 }

@@ -15,6 +15,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
 import '../../../shared/types/enums.dart';
+import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/badge.dart';
 import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
@@ -580,9 +581,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         children: [
           if (widget.section != SearchTabSection.sidebar) ...[
             const SearchAliasesSection(),
-            const SizedBox(height: 24),
+            const SizedBox(height: Workspace.section),
             _buildCategoryOrderSection(t, theme),
-            const Divider(height: 32),
+            const SizedBox(height: Workspace.section),
             _buildSourcePrioritySection(t, theme),
           ],
           if (widget.section == SearchTabSection.all)
@@ -616,14 +617,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          t.settingsModal.search.orderTitle,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: theme.textPrimary,
-          ),
-        ),
+        TsundokuSectionHeader(t.settingsModal.search.orderTitle),
         const SizedBox(height: 2),
         Text(
           t.settingsModal.search.orderHint,
@@ -682,14 +676,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            t.settingsModal.search.navCategories.title,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: theme.textPrimary,
-            ),
-          ),
+          TsundokuSectionHeader(t.settingsModal.search.navCategories.title),
           const SizedBox(height: 2),
           Text(
             t.settingsModal.search.navCategories.hint,
@@ -1095,14 +1082,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          t.settingsModal.search.sourcePriorityTitle,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: theme.textPrimary,
-          ),
-        ),
+        TsundokuSectionHeader(t.settingsModal.search.sourcePriorityTitle),
         const SizedBox(height: 2),
         Text(
           t.settingsModal.search.sourcePriorityHint,
@@ -1196,7 +1176,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 ),
               ],
             ),
-            Divider(height: Workspace.inset, color: theme.borderSubtle),
+            const SizedBox(height: Workspace.related),
           ],
           ReorderableListView.builder(
             shrinkWrap: true,
@@ -1305,8 +1285,6 @@ class _RankedRow extends StatelessWidget {
     );
     return Column(
       children: [
-        if (index != 0)
-          Divider(height: Workspace.hairline, color: theme.borderSubtle),
         LayoutBuilder(
           builder: (context, constraints) {
             // Move actions below the name when the scaled label
@@ -1337,7 +1315,9 @@ class _RankedRow extends StatelessWidget {
                   ? SystemMouseCursors.basic
                   : SystemMouseCursors.grab,
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: theme.rowHeight),
+                constraints: BoxConstraints(
+                  minHeight: theme.rowHeight + Workspace.tight,
+                ),
                 child: Row(
                   children: [
                     if (touch) draggable(grip) else grip,
@@ -1351,29 +1331,46 @@ class _RankedRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: Workspace.tight,
+                    if (priority == null)
+                      Expanded(child: label)
+                    else if (constraints.maxWidth >=
+                        3 * target + scale.scale(408)) ...[
+                      Expanded(flex: 3, child: label),
+                      Expanded(
+                        flex: 2,
+                        child: Text(priority!, style: caption),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          availability ?? '',
+                          style: caption,
+                          textAlign: TextAlign.end,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            label,
-                            if (priority case final rank?)
+                      ),
+                    ] else
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: Workspace.tight,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              label,
                               Wrap(
                                 alignment: WrapAlignment.spaceBetween,
                                 spacing: Workspace.related,
                                 children: [
-                                  Text(rank, style: caption),
+                                  Text(priority!, style: caption),
                                   if (availability case final state?)
                                     Text(state, style: caption),
                                 ],
                               ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -15,6 +15,7 @@ import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/button.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/ui_settings.dart';
@@ -469,14 +470,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     final configuration = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          t.settingsModal.backup.transferTitle,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: theme.textPrimary,
-          ),
-        ),
+        TsundokuSectionHeader(t.settingsModal.backup.transferTitle),
         const SizedBox(height: 4),
         Text(
           t.settingsModal.backup.transferDescription,
@@ -546,14 +540,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.settingsModal.backup.exportTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textPrimary,
-                ),
-              ),
+              TsundokuSectionHeader(t.settingsModal.backup.exportTitle),
               const SizedBox(height: 4),
               Text(
                 t.settingsModal.backup.exportDescription,
@@ -603,14 +590,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.settingsModal.backup.exportDataTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textPrimary,
-                ),
-              ),
+              TsundokuSectionHeader(t.settingsModal.backup.exportDataTitle),
               const SizedBox(height: 4),
               Text(
                 t.settingsModal.backup.exportDataDescription,
@@ -686,14 +666,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     final restore = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          t.settingsModal.backup.restoreTitle,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: theme.textPrimary,
-          ),
-        ),
+        TsundokuSectionHeader(t.settingsModal.backup.restoreTitle),
         const SizedBox(height: 4),
         Text(
           t.settingsModal.backup.restoreDescription,
@@ -740,14 +713,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
           final heading = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.settingsModal.backup.resetTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textPrimary,
-                ),
-              ),
+              TsundokuSectionHeader(t.settingsModal.backup.resetTitle),
               const SizedBox(height: 4),
               Text(
                 t.settingsModal.backup.resetDescription,
@@ -804,29 +770,10 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       embedded: widget.embedded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.section,
         children: widget.embedded
-            ? [
-                export,
-                const SizedBox(height: 16),
-                restore,
-                const Divider(height: 32),
-                table,
-                const Divider(height: 32),
-                configuration,
-                const SizedBox(height: Workspace.group),
-                reset,
-              ]
-            : [
-                configuration,
-                const Divider(height: 36),
-                export,
-                const Divider(height: 36),
-                table,
-                const Divider(height: 36),
-                restore,
-                const Divider(height: 36),
-                reset,
-              ],
+            ? [export, restore, table, configuration, reset]
+            : [configuration, export, table, restore, reset],
       ),
     );
   }

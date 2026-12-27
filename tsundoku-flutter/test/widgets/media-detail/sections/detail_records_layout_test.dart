@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -25,6 +27,7 @@ void main() {
   Future<ProviderContainer> pumpRecords(
     WidgetTester tester, {
     double width = 600,
+    ValueChanged<String>? onWrite,
     TargetPlatform platform = TargetPlatform.windows,
   }) async {
     final container = ProviderContainer();
@@ -41,10 +44,18 @@ void main() {
                 child: SizedBox(
                   width: width,
                   child: DetailRecordsLayout(
-                    quotes: QuotesSection(media: media),
+                    quotes: QuotesSection(
+                      media: media,
+                      onSaveQuotesJson: onWrite == null
+                          ? null
+                          : (value) async => onWrite(value),
+                    ),
                     notes: NotesSection(
                       notes: 'Saved note',
-                      onSave: (_) async => true,
+                      onSave: (value) async {
+                        onWrite?.call(value);
+                        return true;
+                      },
                     ),
                   ),
                 ),
@@ -133,6 +144,58 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       'Draft note',
     );
+  });
+
+  testWidgets('cancel discards only the targeted record draft', (
+    tester,
+  ) async {
+    final writes = <String>[];
+    await pumpRecords(tester, onWrite: writes.add);
+    Finder fields(Finder panel) =>
+        find.descendant(of: panel, matching: find.byType(TextField));
+    Finder cancel(Finder panel) =>
+        find.descendant(of: panel, matching: find.byTooltip('Отмена'));
+
+    await tester.tap(find.text('Saved note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fields(notes), 'New note');
+    await tester.tap(find.byTooltip('Добавить цитату'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fields(quotes).first, 'New quote');
+    await tester.tap(cancel(quotes));
+    await tester.pumpAndSettle();
+    expect(fields(quotes), findsNothing);
+    expect(tester.widget<TextField>(fields(notes)).controller!.text, 'New note');
+    await tester.tap(cancel(notes));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved note'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Добавить цитату'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields(quotes).first).controller!.text, '');
+    expect(writes, isEmpty);
+  });
+
+  testWidgets('splitter accessibility actions resize in both directions', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    final container = await pumpRecords(tester);
+    final control = find.bySemanticsLabel('Изменить ширину цитат и заметок');
+    Future<void> adjust(ui.SemanticsAction action) async {
+      final node = tester.getSemantics(control);
+      node.owner!.performAction(node.id, action);
+      await tester.pumpAndSettle();
+    }
+
+    final initial = tester.getSize(quotes).width;
+    await adjust(ui.SemanticsAction.increase);
+    expect(tester.getSize(quotes).width, closeTo(initial + 24, .01));
+    expect(container.read(uiSettingsProvider).quotesNotesRatio, greaterThan(.5));
+    await adjust(ui.SemanticsAction.decrease);
+    expect(tester.getSize(quotes).width, closeTo(initial, .01));
+    expect(container.read(uiSettingsProvider).quotesNotesRatio, closeTo(.5, .001));
   });
 
   testWidgets('touch record actions retain a minimum target at narrow width', (

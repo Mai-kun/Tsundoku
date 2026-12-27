@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
@@ -21,6 +22,26 @@ import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
+
+class _CardConnections extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState();
+
+  void useLocalProfile() {
+    state = const ServerConnectionsState(
+      profiles: [
+        ServerProfile(
+          id: 'local',
+          name: 'Local',
+          url: 'http://127.0.0.1:5150',
+          isLocalAuto: true,
+        ),
+      ],
+      activeProfileId: 'local',
+      isInitialized: true,
+    );
+  }
+}
 
 class _CardPlatform extends Fake implements PlatformService {
   final copied = <String>[];
@@ -90,6 +111,7 @@ MediaItem bookItem({bool blurred = false}) => MediaItem.fromJson({
 void main() {
   late ProviderContainer container;
   late StubAdapter adapter;
+  late _CardConnections connections;
   late bool legacyBlurEndpoint;
   bool? sourceBlur;
   var openCount = 0;
@@ -109,6 +131,7 @@ void main() {
     Widget? hover,
     ValueChanged<MediaItem>? onEdit,
     MediaItem? item,
+    ValueChanged<String>? onGroupCreated,
   }) async {
     final card = Center(
       child: SizedBox(
@@ -124,6 +147,7 @@ void main() {
             },
             onStatusChange: (i, s) => statusCalls.add(s),
             onEdit: onEdit,
+            onGroupCreated: onGroupCreated,
             onDelete: (i) async {
               deleteCount += 1;
               if (deleteError != null) throw deleteError!;
@@ -151,6 +175,8 @@ void main() {
     legacyBlurEndpoint = false;
     sourceBlur = true;
     adapter = StubAdapter((options) {
+      if (options.path == '/api/media') return jsonBody([bookItem().toJson()]);
+      if (options.path == '/api/media/m1') return jsonBody(bookItem().toJson());
       if (options.path == '/media-assets/m1/original.webp') {
         return ResponseBody.fromBytes(cover, 200);
       }
@@ -162,16 +188,17 @@ void main() {
           'coverBlurOverride': blurred,
         });
       }
-      if (options.method == 'PUT' && options.path == '/api/media/m1') {
-        return jsonBody(bookItem().toJson());
-      }
       return jsonBody(<String, Object?>{});
     });
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
+    connections = _CardConnections();
     container = ProviderContainer(
-      overrides: [apiClientProvider.overrideWithValue(api)],
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        serverConnectionsProvider.overrideWith(() => connections),
+      ],
     );
     addTearDown(container.dispose);
     openCount = 0;
@@ -331,6 +358,55 @@ void main() {
       expect(statusItem.children, hasLength(4));
     },
   );
+
+  testWidgets('local reveal actions request only relative synthetic paths', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    container.read(serverConnectionsProvider);
+    connections.useLocalProfile();
+    await pumpCard(
+      tester,
+      showMenu: true,
+      item: bookItem().copyWithFields(coverUrl: '/media-assets/m1/thumb.webp'),
+    );
+    for (final id in ['reveal-poster', 'open-title-folder']) {
+      await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      final menu = container.read(contextMenuStoreProvider);
+      final command = find.text(menu.items.singleWhere((i) => i.id == id).label!);
+      await tester.ensureVisible(command);
+      await tester.tap(command);
+      await tester.pumpAndSettle();
+    }
+    final posts = adapter.seen.where((request) => request.method == 'POST');
+    expect(posts.map((r) => r.path), everyElement('/api/system/reveal-in-explorer'));
+    expect(posts.map((r) => r.data), [
+      {'path': 'media/m1/thumb.webp'},
+      {'path': 'media/m1'},
+    ]);
+  });
+
+  testWidgets('cancel grouping from a card without mutating its membership', (
+    tester,
+  ) async {
+    final created = <String>[];
+    await pumpCard(tester, showMenu: true, onGroupCreated: created.add);
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    final menu = container.read(contextMenuStoreProvider);
+    final group = menu.items.singleWhere((item) => item.id == 'group-titles');
+    await tester.tap(find.text(group.label!));
+    await tester.pumpAndSettle();
+    expect(adapter.seen.any((request) => request.path == '/api/media'), isTrue);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(created, isEmpty);
+    expect(find.text('Отмена'), findsNothing);
+    expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+  });
 
   testWidgets('card menu sends original artwork and links to a fake platform', (
     tester,

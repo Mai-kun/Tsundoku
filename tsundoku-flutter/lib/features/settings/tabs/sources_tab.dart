@@ -834,15 +834,17 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_showsNetwork) ...[
+            // The provider shortcut must stay in view when the offline
+            // database inventory arrives. Never scroll again on a late reply.
+            KeyedSubtree(
+              key: widget.proxyKey,
+              child: _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
+            ),
+            const SizedBox(height: Workspace.section),
             _buildOfflineDatabasesBlock(
               t,
               theme,
               ref.watch(offlineModeProvider),
-            ),
-            const SizedBox(height: Workspace.section),
-            KeyedSubtree(
-              key: widget.proxyKey,
-              child: _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
             ),
           ],
           if (widget.section == SourcesTabSection.all)

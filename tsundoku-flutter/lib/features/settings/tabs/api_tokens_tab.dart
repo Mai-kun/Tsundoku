@@ -1003,7 +1003,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildAuthPolicySection(t, theme),
-          const SizedBox(height: 16),
+          const SizedBox(height: Workspace.section),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1041,7 +1041,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       ),
                     ),
                   ),
-                  if (_tokens.isNotEmpty)
+                  if (_tokens.isNotEmpty || _hasLoadedTokens)
                     ElevatedButton.icon(
                       onPressed: () => _showTokenFormDialog(t),
                       icon: const Icon(
@@ -1060,7 +1060,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               ),
             ],
           ),
-          const SizedBox(height: Workspace.group),
+          const SizedBox(height: Workspace.field),
 
           if (_tokenLoadError case final error?)
             Row(
@@ -1077,64 +1077,28 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               ),
             )
           else if (_tokens.isEmpty && _hasLoadedTokens) ...[
-            // Empty State
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(Workspace.section),
-              decoration: BoxDecoration(
-                color: theme.bgHover,
-                borderRadius: BorderRadius.circular(Workspace.panelRadius),
-                border: Border.all(color: theme.borderSubtle),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: theme.roles.subtle,
-                      borderRadius: BorderRadius.circular(
-                        Workspace.panelRadius,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
+            Material(
+              borderRadius: BorderRadius.circular(Workspace.radius),
+              color: theme.roles.subtle,
+              child: Padding(
+                padding: const EdgeInsets.all(Workspace.field),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: Workspace.related,
+                  children: [
+                    Icon(
                       LucideIcons.keyRound,
-                      size: 22,
-                      color: theme.accentSoft,
-                    ),
-                  ),
-                  const SizedBox(height: Workspace.field),
-                  Text(
-                    t.settingsModal.apiTokens.emptyState,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: Workspace.related),
-                  Text(
-                    t.settingsModal.apiTokens.description,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: Workspace.inset),
-                  ElevatedButton.icon(
-                    onPressed: () => _showTokenFormDialog(t),
-                    icon: const Icon(
-                      LucideIcons.plus,
                       size: Workspace.iconSmall,
+                      color: theme.textMuted,
                     ),
-                    label: Text(
-                      t.settingsModal.apiTokens.createButton,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        t.settingsModal.apiTokens.emptyState,
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ] else if (_tokens.isNotEmpty) ...[

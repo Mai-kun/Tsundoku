@@ -135,33 +135,25 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
           const Placeholder404(),
 
         if (widget.syncing)
-          Positioned.fill(
-            child: ColoredBox(
-              color: th.bgCanvas.withValues(alpha: .94),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!th.reducedMotion &&
-                        !MediaQuery.disableAnimationsOf(context))
-                      const SizedBox.square(
-                        dimension: Workspace.icon,
-                        child: CircularProgressIndicator(
-                          strokeWidth: Workspace.focusWidth,
-                        ),
-                      ),
-                    const SizedBox(height: Workspace.related),
-                    Flexible(
-                      child: Text(
-                        ref.watch(tProvider).activity.syncing,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 2,
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: th.textPrimary),
-                      ),
-                    ),
-                  ],
+          // A batch can include the entire visible grid. Reserve the top
+          // row for status, score and blur, and keep the artwork readable.
+          Positioned(
+            top: th.target(context) + Workspace.related,
+            right: Workspace.tight,
+            child: Tooltip(
+              message: ref.watch(tProvider).activity.syncing,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: th.bgCard,
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(Workspace.tight),
+                  child: Icon(
+                    LucideIcons.refreshCw,
+                    color: th.textPrimary,
+                    size: Workspace.iconSmall,
+                  ),
                 ),
               ),
             ),

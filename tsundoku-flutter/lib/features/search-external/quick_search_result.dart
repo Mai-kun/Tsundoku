@@ -58,7 +58,9 @@ class QuickSearchResult extends StatelessWidget {
     final byline = matched == null
         ? item.author ?? item.director ?? item.studio
         : t.searchModal.quickSearchMatched(title: matched);
-    final muted = TextStyle(fontSize: 12, color: theme.textMuted);
+    final muted = Theme.of(context).textTheme.bodySmall!.copyWith(
+      color: theme.textMuted,
+    );
     final statusTone = switch (item.status) {
       MediaStatus.planned => BadgeTone.neutral,
       MediaStatus.inProgress => BadgeTone.accent,
@@ -68,14 +70,12 @@ class QuickSearchResult extends StatelessWidget {
     };
 
     final status = TsundokuBadge(
-      size: BadgeSize.xs,
       tone: statusTone,
       child: Text(_status(t)),
     );
     final score = rating == null || rating <= 0
         ? null
         : TsundokuBadge(
-            size: BadgeSize.xs,
             tone: BadgeTone.warning,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -111,20 +111,11 @@ class QuickSearchResult extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: Workspace.tight,
                       children: [
-                        Row(
-                          spacing: Workspace.tight,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                            ),
-                            if (item.releaseYear case final year? when year > 0)
-                              Text('$year', style: muted),
-                          ],
+                        Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                         if (group != null)
                           Text(
@@ -153,11 +144,14 @@ class QuickSearchResult extends StatelessWidget {
                     ),
                   ),
                   if (!narrow) ...[
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 102),
-                      child: status,
+                    SizedBox(
+                      width: 112,
+                      child: Align(alignment: Alignment.centerRight, child: status),
                     ),
-                    ?score,
+                    SizedBox(
+                      width: Workspace.spacious,
+                      child: Align(alignment: Alignment.centerRight, child: score),
+                    ),
                   ],
                   if (!narrow)
                     SizedBox(
@@ -226,6 +220,8 @@ class QuickSearchResult extends StatelessWidget {
       builder: (context, constraints) => Row(
         spacing: Workspace.tight,
         children: [
+          if (item.releaseYear case final year? when year > 0)
+            Text('$year', style: style),
           Flexible(
             flex: 3,
             child: Text(
@@ -237,7 +233,7 @@ class QuickSearchResult extends StatelessWidget {
           ),
           if (constraints.maxWidth >= 260)
             for (final genre in genres.take(
-              constraints.maxWidth >= 420 ? 2 : 1,
+              constraints.maxWidth >= 360 ? 2 : 1,
             ))
               Flexible(
                 child: TsundokuBadge(

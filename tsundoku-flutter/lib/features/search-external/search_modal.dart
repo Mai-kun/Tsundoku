@@ -117,7 +117,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   bool _preferExternal = false;
   bool _automaticSuppressed = false;
   int _highlighted = 0;
-  Object? _hoveredPreview;
+  Object? _activePreview;
   TextEditingValue _lastFieldValue = TextEditingValue.empty;
   Timer? _commandTimer;
   Map<String, List<ExternalMedia>> _resultsByCategory = {};
@@ -785,7 +785,17 @@ class SearchModalState extends ConsumerState<SearchModal>
 
   void _resetSelection() {
     _highlighted = 0;
-    _hoveredPreview = null;
+    _activePreview = null;
+  }
+
+  // Rows for earlier categories can arrive after a user has chosen a result.
+  // Resolve the target again by identity for both painting and activation.
+  int _actionIndex(List<_SearchRow> rows, List<int> actions) {
+    if (_activePreview case final id?) {
+      final index = actions.indexWhere((row) => rows[row].preview?.id == id);
+      if (index >= 0) return index;
+    }
+    return _highlighted.clamp(0, actions.length - 1);
   }
 
   void _changeFilter(VoidCallback update) {
@@ -1076,15 +1086,11 @@ class SearchModalState extends ConsumerState<SearchModal>
           _loadingByCategory[cat] = false;
           _searching = _loadingByCategory.containsValue(true);
           if (added.isNotEmpty) {
-            _resetSelection();
             _results = ordered
                 .expand((c) => _resultsByCategory[c] ?? <ExternalMedia>[])
                 .toList();
           }
         });
-        if (added.isNotEmpty && _resultsScroll.hasClients) {
-          _resultsScroll.jumpTo(0);
-        }
         _hydrateMangaResults(api, added, sequence, token);
       }),
     );
@@ -1338,16 +1344,8 @@ class SearchModalState extends ConsumerState<SearchModal>
     ];
     final selected = actions.isEmpty
         ? -1
-        : actions[_highlighted.clamp(0, actions.length - 1)];
-    final visiblePreview =
-        rows
-            .where(
-              (row) =>
-                  row.preview?.id == _hoveredPreview && _hoveredPreview != null,
-            )
-            .firstOrNull
-            ?.preview ??
-        (selected < 0 ? null : rows[selected].preview);
+        : actions[_actionIndex(rows, actions)];
+    final visiblePreview = selected < 0 ? null : rows[selected].preview;
 
     return Stack(
       children: [
@@ -1365,6 +1363,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                 _handleNavigation(event, rows, actions, draft != null),
             child: Column(
               key: const ValueKey('omni-search-modal'),
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
@@ -1406,8 +1405,11 @@ class SearchModalState extends ConsumerState<SearchModal>
                   ),
                 ),
                 const Divider(height: 1),
-                Expanded(
-                  child: draft != null
+                Flexible(
+                  child: _resultPane(
+                    rows,
+                    commands: draft != null,
+                    child: draft != null
                       ? Column(
                           key: const ValueKey('omni-search-commands'),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1453,6 +1455,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                           rows,
                           visiblePreview,
                         ),
+                  ),
                 ),
                 const Divider(height: 1),
                 Padding(
@@ -1685,13 +1688,41 @@ class SearchModalState extends ConsumerState<SearchModal>
     );
   }
 
+  static const _inspectorWidthThreshold = 820.0;
+
+  // Use the same row extents as the sliver and keyboard controller. Reserve
+  // inspector space for the result set so changing targets never resizes it.
+  Widget _resultPane(
+    List<_SearchRow> rows, {
+    required bool commands,
+    required Widget child,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final external = !commands && _externalActive;
+      if (external &&
+          (_searching || _failedCategories.isNotEmpty || _addError != null)) {
+        return child;
+      }
+      final inspector = constraints.maxWidth >= _inspectorWidthThreshold &&
+          rows.any((row) => row.preview != null);
+      final minimum = inspector
+          ? SearchResultInspector.coverSize.height + 5 * Workspace.section * _scale
+          : 3 * Workspace.touch * _scale;
+      final content = rows.fold<double>(0, (sum, row) => sum + row.height);
+      final toolbar = external || commands && widget.onSearchCommandSettings != null
+          ? Workspace.spacious * _scale
+          : 0.0;
+      return SizedBox(height: math.max(minimum, content) + toolbar, child: child);
+    },
+  );
+
   Widget _withInspector(
     Widget results,
     List<_SearchRow> rows,
     SearchResultPreviewData? preview,
   ) => LayoutBuilder(
     builder: (context, constraints) {
-      if (constraints.maxWidth < 820 ||
+      if (constraints.maxWidth < _inspectorWidthThreshold ||
           !rows.any((row) => row.preview != null)) {
         return results;
       }
@@ -2008,11 +2039,8 @@ class SearchModalState extends ConsumerState<SearchModal>
         if (id == null) return item;
         return MouseRegion(
           onHover: (_) {
-            if (_hoveredPreview != id) setState(() => _hoveredPreview = id);
-          },
-          onExit: (_) {
-            if (isCurrentServerData && _hoveredPreview == id) {
-              setState(() => _hoveredPreview = null);
+            if (isCurrentServerData && _activePreview != id) {
+              setState(() => _activePreview = id);
             }
           },
           child: item,
@@ -2048,7 +2076,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       return KeyEventResult.ignored;
     }
     if (actions.isEmpty) return KeyEventResult.ignored;
-    final index = _highlighted.clamp(0, actions.length - 1);
+    final index = _actionIndex(rows, actions);
     if (enter || commands && key == LogicalKeyboardKey.tab) {
       if (event is KeyDownEvent) rows[actions[index]].activate?.call();
       return KeyEventResult.handled;
@@ -2062,7 +2090,7 @@ class SearchModalState extends ConsumerState<SearchModal>
         actions.length;
     setState(() {
       _highlighted = next;
-      _hoveredPreview = null;
+      _activePreview = rows[actions[next]].preview?.id;
     });
     if (_resultsScroll.hasClients) {
       final row = actions[next];
@@ -2637,7 +2665,13 @@ class SearchModalState extends ConsumerState<SearchModal>
                       children: [caption, facts, ?description],
                     ),
                   ),
-                  actions,
+                  SizedBox(
+                    width: 2 * Workspace.touch + Workspace.related,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: actions,
+                    ),
+                  ),
                 ],
               ),
       ),

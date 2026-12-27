@@ -83,7 +83,7 @@ class Header extends ConsumerWidget {
               );
           // Allow space on both sides for the title and trailing buttons.
           final searchWidth = (width - 448 - 46 - (isOffline ? 128 : 0))
-              .clamp(0.0, 352.0)
+              .clamp(0.0, 432.0)
               .toDouble();
           final centered = !scaled && searchWidth >= 224;
           final trailing = Row(

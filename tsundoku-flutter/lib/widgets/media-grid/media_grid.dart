@@ -37,19 +37,16 @@ class MediaGrid extends ConsumerWidget {
   final Widget? emptyContent;
   final TimeBudgetMinutes? timeBudget;
   final CardTimeHint? Function(MediaItem item)? getTimeHint;
-  final bool showProgress;
   final bool loading;
   final bool isInitialLoading;
   final Object? error;
   final VoidCallback? onRetry;
   final void Function(MediaItem item)? onOpen;
-  final Future<void> Function(String id, int currentProgress)? onProgress;
   final VoidCallback? onProgressCommitted;
   final void Function(MediaItem item, MediaStatus newStatus)? onStatusChange;
   final Future<void> Function(MediaItem item)? onDelete;
   final void Function(MediaItem item)? onEdit;
   final ValueChanged<String>? onGroupCreated;
-  final FutureOr<void> Function(MediaItem item, int newWatched)? onEpisodeStep;
   final Future<void> Function(MediaItem item)? onRemoveFromList;
   final Set<String> selectedIds;
   final ValueChanged<String>? onToggleSelection;
@@ -64,19 +61,16 @@ class MediaGrid extends ConsumerWidget {
     this.emptyContent,
     this.timeBudget,
     this.getTimeHint,
-    this.showProgress = true,
     this.loading = false,
     this.isInitialLoading = false,
     this.error,
     this.onRetry,
     this.onOpen,
-    this.onProgress,
     this.onProgressCommitted,
     this.onStatusChange,
     this.onDelete,
     this.onEdit,
     this.onGroupCreated,
-    this.onEpisodeStep,
     this.onRemoveFromList,
     this.selectedIds = const {},
     this.onToggleSelection,
@@ -120,17 +114,16 @@ class MediaGrid extends ConsumerWidget {
       props: MediaCardProps(
         item: item,
         timeHint: timeHint,
-        showProgress: showProgress,
+        // Progress belongs on the detail page, including for grouped titles.
+        showProgress: false,
         deferHover: true,
         selecting: toggle != null,
         onOpen: onOpen,
-        onProgress: onProgress,
         onProgressCommitted: onProgressCommitted,
         onStatusChange: onStatusChange,
         onDelete: onDelete,
         onEdit: onEdit,
         onGroupCreated: onGroupCreated,
-        onEpisodeStep: onEpisodeStep,
       ),
     );
 
@@ -180,7 +173,7 @@ class MediaGrid extends ConsumerWidget {
     final slivers = <Widget>[];
     final th = TsundokuTheme.of(context);
     final gap = th.padding;
-    final caption = cardCaptionHeight(context, progress: showProgress);
+    final caption = cardCaptionHeight(context, progress: false);
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final heading = math.max(
       math.max(th.target(context), th.rowHeight),
@@ -375,7 +368,7 @@ class MediaGrid extends ConsumerWidget {
 }
 
 /// In selection mode the entire card is one checkbox. Keep card menus,
-/// progress controls and detail links out of focus traversal as well.
+/// status controls and detail links out of focus traversal as well.
 class _SelectableCard extends StatefulWidget {
   const _SelectableCard({
     super.key,
@@ -418,7 +411,7 @@ class _SelectableCardState extends State<_SelectableCard> {
           ExcludeSemantics(
             child: ExcludeFocus(child: IgnorePointer(child: widget.child)),
           ),
-          // Keep the focus stroke on the artwork. Captions and progress
+          // Keep the focus stroke on the artwork. Captions and metadata
           // reach both edges of the tile and remain part of the tap target.
           if (enabled && _focused)
             Positioned.fill(

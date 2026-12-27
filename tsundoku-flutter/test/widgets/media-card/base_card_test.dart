@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -20,6 +22,51 @@ import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
+
+class _CardConnections extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState();
+
+  void useLocalProfile() {
+    state = const ServerConnectionsState(
+      profiles: [
+        ServerProfile(
+          id: 'local',
+          name: 'Local',
+          url: 'http://127.0.0.1:5150',
+          isLocalAuto: true,
+        ),
+      ],
+      activeProfileId: 'local',
+      isInitialized: true,
+    );
+  }
+}
+
+class _CardPlatform extends Fake implements PlatformService {
+  final copied = <String>[];
+  final opened = <String>[];
+  final images = <Uint8List>[];
+  final files = <String, Uint8List>{};
+
+  @override
+  Future<void> copyText(String text) async => copied.add(text);
+
+  @override
+  Future<void> copyImagePng(Uint8List pngBytes) async => images.add(pngBytes);
+
+  @override
+  Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> saveFile({
+    required String suggestedName,
+    required Uint8List bytes,
+    bool atomic = false,
+  }) async {
+    files[suggestedName] = bytes;
+  }
+}
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -64,6 +111,7 @@ MediaItem bookItem({bool blurred = false}) => MediaItem.fromJson({
 void main() {
   late ProviderContainer container;
   late StubAdapter adapter;
+  late _CardConnections connections;
   late bool legacyBlurEndpoint;
   bool? sourceBlur;
   var openCount = 0;
@@ -71,12 +119,19 @@ void main() {
   final statusCalls = <MediaStatus>[];
   var deleteCount = 0;
   Object? deleteError;
+  final cover = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+    '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  );
 
   Future<void> pumpCard(
     WidgetTester tester, {
     bool showMenu = false,
     bool blurred = false,
     Widget? hover,
+    ValueChanged<MediaItem>? onEdit,
+    MediaItem? item,
+    ValueChanged<String>? onGroupCreated,
   }) async {
     final card = Center(
       child: SizedBox(
@@ -84,13 +139,15 @@ void main() {
         height: 450,
         child: BaseCard(
           props: MediaCardProps(
-            item: bookItem(blurred: blurred),
+            item: item ?? bookItem(blurred: blurred),
             showProgress: true,
             onOpen: (i) {
               openCount += 1;
               openedItem = i;
             },
             onStatusChange: (i, s) => statusCalls.add(s),
+            onEdit: onEdit,
+            onGroupCreated: onGroupCreated,
             onDelete: (i) async {
               deleteCount += 1;
               if (deleteError != null) throw deleteError!;
@@ -118,6 +175,11 @@ void main() {
     legacyBlurEndpoint = false;
     sourceBlur = true;
     adapter = StubAdapter((options) {
+      if (options.path == '/api/media') return jsonBody([bookItem().toJson()]);
+      if (options.path == '/api/media/m1') return jsonBody(bookItem().toJson());
+      if (options.path == '/media-assets/m1/original.webp') {
+        return ResponseBody.fromBytes(cover, 200);
+      }
       if (options.path == '/api/media/m1/cover-blur') {
         if (legacyBlurEndpoint) return ResponseBody.fromString('', 404);
         final blurred = (options.data as Map)['isCoverBlurred'];
@@ -126,16 +188,17 @@ void main() {
           'coverBlurOverride': blurred,
         });
       }
-      if (options.method == 'PUT' && options.path == '/api/media/m1') {
-        return jsonBody(bookItem().toJson());
-      }
       return jsonBody(<String, Object?>{});
     });
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
+    connections = _CardConnections();
     container = ProviderContainer(
-      overrides: [apiClientProvider.overrideWithValue(api)],
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        serverConnectionsProvider.overrideWith(() => connections),
+      ],
     );
     addTearDown(container.dispose);
     openCount = 0;
@@ -296,6 +359,123 @@ void main() {
     },
   );
 
+  testWidgets('local reveal actions request only relative synthetic paths', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    container.read(serverConnectionsProvider);
+    connections.useLocalProfile();
+    await pumpCard(
+      tester,
+      showMenu: true,
+      item: bookItem().copyWithFields(coverUrl: '/media-assets/m1/thumb.webp'),
+    );
+    for (final id in ['reveal-poster', 'open-title-folder']) {
+      await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      final menu = container.read(contextMenuStoreProvider);
+      final command = find.text(menu.items.singleWhere((i) => i.id == id).label!);
+      await tester.ensureVisible(command);
+      await tester.tap(command);
+      await tester.pumpAndSettle();
+    }
+    final posts = adapter.seen.where((request) => request.method == 'POST');
+    expect(posts.map((r) => r.path), everyElement('/api/system/reveal-in-explorer'));
+    expect(posts.map((r) => r.data), [
+      {'path': 'media/m1/thumb.webp'},
+      {'path': 'media/m1'},
+    ]);
+  });
+
+  testWidgets('cancel grouping from a card without mutating its membership', (
+    tester,
+  ) async {
+    final created = <String>[];
+    await pumpCard(tester, showMenu: true, onGroupCreated: created.add);
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    final menu = container.read(contextMenuStoreProvider);
+    final group = menu.items.singleWhere((item) => item.id == 'group-titles');
+    await tester.tap(find.text(group.label!));
+    await tester.pumpAndSettle();
+    expect(adapter.seen.any((request) => request.path == '/api/media'), isTrue);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(created, isEmpty);
+    expect(find.text('Отмена'), findsNothing);
+    expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('card menu sends original artwork and links to a fake platform', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = _CardPlatform();
+    final previous = platformService;
+    addTearDown(() => platformService = previous);
+    platformService = service;
+    const url = '/media-assets/m1/thumb.webp';
+    await pumpCard(
+      tester,
+      showMenu: true,
+      item: bookItem().copyWithFields(
+        coverUrl: url,
+        externalId: '37',
+        externalSource: 'anilist',
+      ),
+    );
+    for (final id in [
+      'copy-title',
+      'copy-cover-url',
+      'copy-image',
+      'save-poster',
+      'open-on-source',
+      'add-to-list',
+    ]) {
+      await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      final menu = container.read(contextMenuStoreProvider);
+      final action = menu.items.singleWhere((item) => item.id == id);
+      final command = find.text(action.label!);
+      await tester.ensureVisible(command);
+      await tester.tap(command);
+      await tester.pumpAndSettle();
+      expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+    }
+    expect(service.copied, ['Норагами', 'http://127.0.0.1:5150$url']);
+    expect(service.opened, ['https://anilist.co/manga/37']);
+    expect(service.files['cover.webp'], orderedEquals(cover));
+    expect(service.images.single, orderedEquals(cover));
+    expect(container.read(activeListPickerMediaIdProvider), 'm1');
+    expect(openCount, 0);
+    expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('right-click edit passes the chosen media without opening it', (
+    tester,
+  ) async {
+    final edited = <String>[];
+    await pumpCard(
+      tester,
+      showMenu: true,
+      onEdit: (item) => edited.add(item.id),
+    );
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    final menu = container.read(contextMenuStoreProvider);
+    final edit = menu.items.singleWhere((item) => item.id == 'edit');
+    await tester.tap(find.text(edit.label!));
+    await tester.pumpAndSettle();
+    expect(edited, ['m1']);
+    expect(openCount, 0);
+    expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+    expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+  });
+
   testWidgets('статус-пункт подменю → onStatusChange(item, completed)', (
     tester,
   ) async {
@@ -305,30 +485,35 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          home: Center(
-            child: BaseCard(
-              props: MediaCardProps(
-                item: item,
-                onProgressCommitted: () => commits++,
-                onStatusChange: (i, s) => statusCalls.add(s),
+          home: Stack(
+            children: [
+              Center(
+                child: BaseCard(
+                  props: MediaCardProps(
+                    item: item,
+                    onProgressCommitted: () => commits++,
+                    onStatusChange: (i, s) => statusCalls.add(s),
+                  ),
+                  children: const SizedBox(),
+                ),
               ),
-              hover: null,
-              children: const SizedBox(),
-            ),
+              const ContextMenu(),
+            ],
           ),
         ),
       ),
     );
     await tester.pump();
     await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
-    await tester.pump();
-
+    await tester.pumpAndSettle();
     final state = container.read(contextMenuStoreProvider);
     final statusItem = state.items.firstWhere((i) => i.id == 'status');
     final completed = statusItem.children!.firstWhere(
       (c) => c.id == 'status-completed',
     );
-    completed.action!();
+    await tester.tap(find.text(statusItem.label!));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(completed.label!));
     // The optimistic callback is synchronous. Dio schedules the adapter and
     // the success callback on subsequent turns of the fake event loop.
     await tester.pumpAndSettle();
@@ -564,14 +749,18 @@ void main() {
     'ошибка удаления через контекст-меню → alert-оверлей с errorMessage',
     (tester) async {
       deleteError = Exception('boom');
-      await pumpCard(tester);
+      await pumpCard(tester, showMenu: true);
 
       await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
-      await tester.pump();
-      final state = container.read(contextMenuStoreProvider);
-      final deleteItem = state.items.firstWhere((i) => i.id == 'delete');
-      await Future<void>.sync(() => deleteItem.action!());
       await tester.pumpAndSettle();
+      final hold = await tester.startGesture(
+        tester.getCenter(find.text('Удалить')),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      await hold.up();
+      await tester.pumpAndSettle();
+      expect(deleteCount, 1);
+      expect(openCount, 0);
 
       // Alert-оверлей: без текста Exception — errors.unexpected.
       final texts = tester.widgetList<Text>(find.byType(Text)).toList();

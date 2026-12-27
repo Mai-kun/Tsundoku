@@ -129,6 +129,9 @@ class SearchModalState extends ConsumerState<SearchModal>
   Object? _addError;
   Object? _addingKey;
   final _pendingAdds = <Object, String>{};
+  // Provider-less IDs can collide. Give each such row its own identity,
+  // shared only with enriched copies of that row.
+  final _rowKeys = Expando<Object>();
 
   ExternalMedia? _previewItem;
   List<String> _categoryOrder = [
@@ -326,7 +329,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     final source = result.externalSource?.trim().toLowerCase();
     final id = result.externalId.trim();
     if (source == null || source.isEmpty || id.isEmpty || result.type.isEmpty) {
-      return ObjectKey(result);
+      return _rowKeys[result] ??= Object();
     }
     return (result.type, source, id, result.releaseYear);
   }
@@ -1139,6 +1142,7 @@ class SearchModalState extends ConsumerState<SearchModal>
           rating: item.rating ?? details.rating,
           ratingVotes: item.ratingVotes ?? details.ratingVotes,
         );
+        if (_rowKeys[item] case final key?) _rowKeys[enriched] = key;
         ExternalMedia merge(ExternalMedia current) =>
             identical(current, item) ? enriched : current;
         setState(() {

@@ -5,16 +5,20 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart';
+import '../../shared/api/offline_mode.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
-import '../../shared/ui/button.dart';
 import '../../shared/ui/popover_menu.dart';
+import 'relation_section.dart';
 import 'relation_sources.dart';
 
 class RelationLoadButton extends ConsumerStatefulWidget {
   final MediaItem media;
   final bool loading;
+  final bool empty;
+  final Object? error;
+  final VoidCallback? onRetry;
 
   final String kind;
 
@@ -27,6 +31,9 @@ class RelationLoadButton extends ConsumerStatefulWidget {
     super.key,
     required this.media,
     required this.loading,
+    this.empty = false,
+    this.error,
+    this.onRetry,
     required this.kind,
     required this.currentSource,
     required this.onLoad,
@@ -37,148 +44,134 @@ class RelationLoadButton extends ConsumerStatefulWidget {
 }
 
 class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
-  List<RelationSourceOption> _sources = <RelationSourceOption>[];
-  String _selected = '';
-  bool _resolved = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _resolveSources());
-  }
+  Future<List<RelationSourceOption>>? _sources;
+  String? _selected;
 
   @override
   void didUpdateWidget(covariant RelationLoadButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final key = '${widget.media.type.wire}:${widget.media.isAnime ?? false}';
-    final oldKey =
-        '${oldWidget.media.type.wire}:${oldWidget.media.isAnime ?? false}';
-    if (key != oldKey) _resolved = false;
-    if (!_resolved) _resolveSources();
-  }
-
-  Future<void> _resolveSources() async {
-    if (_resolved) return;
-    _resolved = true;
-    try {
-      final list = await availableRelationSources(
-        ref.read(apiClientProvider),
-        widget.media,
-      );
-      if (!mounted) return;
-      setState(() {
-        _sources = list;
-        _selected =
-            list
-                .where((source) => _matches(source, widget.currentSource))
-                .map((source) => source.id)
-                .firstOrNull ??
-            list.firstOrNull?.id ??
-            '';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _sources = <RelationSourceOption>[]);
+    if (widget.media.id != oldWidget.media.id ||
+        widget.media.type != oldWidget.media.type ||
+        widget.media.isAnime != oldWidget.media.isAnime) {
+      _sources = null;
+      _selected = null;
     }
-  }
-
-  bool _matches(RelationSourceOption source, String? wanted) {
-    if (wanted == null || wanted.isEmpty) return false;
-    final needle = wanted.toLowerCase();
-    return source.id.toLowerCase() == needle ||
-        source.label.toLowerCase() == needle;
-  }
-
-  String _selectedLabel(Translations t) {
-    return _sources
-            .where((source) => source.id == _selected)
-            .map((source) => source.label)
-            .firstOrNull ??
-        widget.currentSource ??
-        t.mediaDetailUi.relations.chooseSource;
   }
 
   @override
   Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
     final t = ref.watch(tProvider);
+    final labels = t.mediaDetailUi.relations;
+    if (ref.watch(offlineModeProvider).isOffline) {
+      return RelationActions(message: labels.offline);
+    }
+    return FutureBuilder<List<RelationSourceOption>>(
+      // The API starts a network activity notification synchronously.
+      future: _sources ??= Future<List<RelationSourceOption>>.microtask(() {
+        if (!mounted) return const <RelationSourceOption>[];
+        return availableRelationSources(
+          ref.read(apiClientProvider),
+          widget.media,
+          reportFailure: true,
+        );
+      }),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return RelationActions(message: t.common.loading);
+        }
+        if (snapshot.hasError) {
+          return RelationActions(
+            label: t.common.retry,
+            onPressed: () => setState(() => _sources = null),
+            message: t.recoFlow.sourcesFailed,
+            error: true,
+          );
+        }
+        final sources = snapshot.requireData;
+        if (sources.isEmpty) return RelationActions(message: labels.unavailable);
+        return _controls(context, t, sources);
+      },
+    );
+  }
+
+  Widget _controls(
+    BuildContext context,
+    Translations t,
+    List<RelationSourceOption> sources,
+  ) {
+    final th = TsundokuTheme.of(context);
     final relations = t.mediaDetailUi.relations;
+    final selected = preferredRelationSource(
+      sources,
+      _selected ?? widget.currentSource,
+      widget.media.externalSource,
+    );
+    final failed = widget.error != null && !widget.loading;
     final label = widget.kind == 'related'
         ? relations.loadRelated
         : relations.loadRecommendations;
-
-    return Wrap(
-      spacing: Workspace.related,
-      runSpacing: Workspace.related,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        ExcludeFocus(
-          excluding: widget.loading,
-          child: AbsorbPointer(
-            absorbing: widget.loading,
-            child: TsundokuPopoverMenu<String>(
+    return RelationActions(
+      selector: sources.length == 1
+          ? Text(
+              relations.sourceValue(name: selected.label),
+              style: Theme.of(context).textTheme.labelLarge,
+            )
+          : TsundokuPopoverMenu<String>(
               id: 'relation-source',
+              enabled: !widget.loading,
               options: [
-                for (final source in _sources)
+                for (final source in sources)
                   PopoverOption(value: source.id, label: source.label),
               ],
-              selected: _selected,
+              selected: selected.id,
               onSelect: (value) {
-                // Update the selected label immediately while the new provider is loading.
-                if (!widget.loading && value != _selected) {
-                  setState(() => _selected = value);
-                  widget.onLoad(value, force: true);
-                }
+                if (value == selected.id) return;
+                setState(() => _selected = value);
+                widget.onLoad(value, force: true);
               },
               label: relations.relatedSource,
               placement: PopoverPlacement.bottomEnd,
-              trigger: (context, ctx) => IgnorePointer(
-                child: Container(
-                  constraints: BoxConstraints(minHeight: th.target(context)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Workspace.field,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(Workspace.radius),
-                    color: ctx.isOpen ? th.roles.selected : th.bgCard,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.link2,
-                        size: Workspace.iconSmall,
-                        color: th.accentSoft,
+              trigger: (context, ctx) => Container(
+                constraints: BoxConstraints(minHeight: th.target(context)),
+                padding: const EdgeInsets.symmetric(horizontal: Workspace.field),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                  color: ctx.isOpen ? th.roles.selected : th.bgCard,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: Workspace.related,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        relations.sourceValue(name: selected.label),
+                        style: Theme.of(context).textTheme.labelLarge,
                       ),
-                      const SizedBox(width: Workspace.related),
-                      Flexible(
-                        child: Text(
-                          relations.sourceValue(name: _selectedLabel(t)),
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                      ),
-                      const SizedBox(width: Workspace.related),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: Workspace.iconSmall,
-                        color: th.textMuted,
-                      ),
-                    ],
-                  ),
+                    ),
+                    Icon(
+                      LucideIcons.chevronDown,
+                      size: Workspace.iconSmall,
+                      color: th.textMuted,
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ),
-        TsundokuButton(
-          size: ButtonSize.sm,
-          loading: widget.loading,
-          onPressed: widget.loading || _selected.isEmpty
-              ? null
-              : () => widget.onLoad(_selected, force: true),
-          child: Text(widget.loading ? t.common.loading : label),
-        ),
-      ],
+      label: widget.loading
+          ? t.common.loading
+          : failed
+          ? relations.retry
+          : label,
+      loading: widget.loading,
+      onPressed: failed
+          ? widget.onRetry
+          : () => widget.onLoad(selected.id, force: true),
+      error: failed,
+      message: failed
+          ? errorMessage(widget.error!, ref.read(i18nProvider))
+          : !widget.loading && widget.empty
+          ? relations.empty
+          : null,
     );
   }
 }

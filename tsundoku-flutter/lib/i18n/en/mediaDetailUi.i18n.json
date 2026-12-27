@@ -63,7 +63,9 @@
     "relatedSource": "Related source",
     "sourceValue": "Source: {name: String}",
     "retry": "Try again",
-    "loadHint": "Click the button below to load related titles."
+    "empty": "No related titles found.",
+    "offline": "Go online to load related titles.",
+    "unavailable": "No enabled source provides related titles for this work."
   },
   "relink": {
     "hint": "Find the same title in another provider and attach it to this record.",

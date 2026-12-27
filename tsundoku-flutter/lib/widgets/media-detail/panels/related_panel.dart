@@ -5,18 +5,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../entities/media/ui/media_status_badge.dart';
-import '../../../shared/api/api.dart' show errorMessage;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
-import '../../../shared/ui/button.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../detail_formatters.dart';
 import '../detail_types.dart';
 import '../relation_grid.dart';
 import '../relation_load_button.dart';
+import '../relation_section.dart';
 
-class RelatedPanel extends ConsumerStatefulWidget {
+class RelatedPanel extends ConsumerWidget {
   final MediaItem media;
   final List<RelatedEntry> related;
   final bool loading;
@@ -48,12 +47,7 @@ class RelatedPanel extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<RelatedPanel> createState() => _RelatedPanelState();
-}
-
-class _RelatedPanelState extends ConsumerState<RelatedPanel> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
 
@@ -75,149 +69,103 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
       ),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.detail.relatedTitle,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          t.detail.relatedSubtitle,
-          style: TextStyle(
-            fontSize: 12, // text-xs
-            color: th.textMuted, // text-muted
-          ),
-        ),
-        if (widget.related.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 12), // mt-3
-            child: RelationLoadButton(
-              media: widget.media,
-              loading: widget.loading,
-              kind: 'related',
-              currentSource: widget.media is MediaDetail
-                  ? (widget.media as MediaDetail).relatedSource
-                  : null,
-              onLoad: (source, {force = false}) =>
-                  widget.onLoadFrom(source, force: force),
-            ),
-          ),
-        if (widget.related.isNotEmpty)
-          Wrap(
-            spacing: Workspace.related,
-            runSpacing: Workspace.related,
-            children: [
-              for (final view in views)
-                IconButton.filledTonal(
-                  tooltip: view.title,
-                  isSelected: widget.viewMode == view.mode,
-                  icon: Icon(view.icon),
-                  onPressed: () => widget.onSelectViewMode(view.mode),
-                ),
-            ],
-          ),
-        const SizedBox(height: Workspace.field),
-        if (widget.loading)
-          _loadingGrid(th)
-        else if (widget.error != null)
-          _errorBlock(t, th)
-        else if (widget.related.isEmpty)
-          _emptyBlock(t, th)
-        else if (widget.viewMode == RelatedViewMode.grouped)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final group in widget.groups)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 32), // space-y-8
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.only(bottom: 10), // pb-2.5
-                        margin: const EdgeInsets.only(bottom: 12), // space-y-3
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: th.borderSubtle),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                group.title,
-                                style: TextStyle(
-                                  fontSize: 18, // sm:text-lg
-                                  fontWeight: FontWeight.w700, // font-bold
-                                  letterSpacing: -0.25, // tracking-tight
-                                  color: th.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: Workspace.related),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 2,
-                              ), // px-2.5 py-0.5
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                color: th.bgHover,
-                              ),
-                              child: Text(
-                                '${group.items.length}',
-                                style: TextStyle(
-                                  fontSize: 12, // text-xs
-                                  fontWeight: FontWeight.w700, // font-bold
-                                  color: th.textMuted, // text-muted
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _cardGrid(context, group.items, th),
-                    ],
+    return RelationSection(
+      title: t.detail.relatedTitle,
+      viewModes: related.isEmpty
+          ? null
+          : Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              children: [
+                for (final view in views)
+                  IconButton.filledTonal(
+                    tooltip: view.title,
+                    isSelected: viewMode == view.mode,
+                    icon: Icon(view.icon),
+                    onPressed: () => onSelectViewMode(view.mode),
                   ),
-                ),
-            ],
-          )
-        else if (widget.viewMode == RelatedViewMode.timeline)
-          Column(
-            children: [
-              for (final item in widget.timeline)
-                _TimelineRow(
-                  item: item,
-                  th: th,
-                  t: t,
-                  onOpen: () {
-                    if (item.isCurrent || item.rawItem == null) return;
-                    widget.onOpen(item.rawItem!);
-                  },
-                ),
-            ],
-          )
-        else
-          _cardGrid(context, widget.related, th),
-      ],
+              ],
+            ),
+      controls: RelationLoadButton(
+        key: ValueKey(media.id),
+        media: media,
+        loading: loading,
+        kind: 'related',
+        empty: related.isEmpty,
+        error: error,
+        onRetry: onRetry,
+        currentSource: media is MediaDetail
+            ? (media as MediaDetail).relatedSource
+            : null,
+        onLoad: onLoadFrom,
+      ),
+      results: related.isEmpty ? null : _results(context, t, th),
     );
+  }
+
+  Widget _results(BuildContext context, Translations t, TsundokuTheme th) {
+    if (viewMode == RelatedViewMode.grouped && groups.isNotEmpty) {
+      return Column(
+        spacing: Workspace.inset,
+        children: [
+          for (final group in groups)
+            Column(
+              spacing: Workspace.related,
+              children: [
+                Row(
+                  spacing: Workspace.related,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        group.title,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(
+                      '${group.items.length}',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: th.textMuted),
+                    ),
+                  ],
+                ),
+                _cardGrid(context, group.items, t, th),
+              ],
+            ),
+        ],
+      );
+    }
+    if (viewMode == RelatedViewMode.timeline && timeline.isNotEmpty) {
+      return Column(
+        children: [
+          for (final item in timeline)
+            _TimelineRow(
+              item: item,
+              th: th,
+              t: t,
+              onOpen: () {
+                if (item.isCurrent || item.rawItem == null) return;
+                onOpen(item.rawItem!);
+              },
+            ),
+        ],
+      );
+    }
+    return _cardGrid(context, related, t, th);
   }
 
   Widget _cardGrid(
     BuildContext context,
     List<RelatedEntry> entries,
+    Translations t,
     TsundokuTheme th,
   ) {
-    final t = ref.watch(tProvider);
     return RelationGrid(
       children: [
         for (final rel in entries)
           RelationCard(
             title: rel.title,
             cover: rel.coverUrl,
-            onOpen: () => widget.onOpen(rel),
+            onOpen: () => onOpen(rel),
             subtitle:
                 rel.relationType ??
                 formatMediaDisplayType(rel.type, rel.format, t),
@@ -237,7 +185,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                       MediaStatusBadge(
                         id: 'related-status-${rel.id}',
                         status: rel.localItem!.status,
-                        onSelect: (_) => widget.onOpen(rel),
+                        onSelect: (_) => onOpen(rel),
                       ),
                       if ((rel.localItem!.score ?? 0) > 0)
                         CircleAvatar(
@@ -252,107 +200,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                     ],
                   ),
           ),
-      ],
-    );
-  }
-
-  Widget _loadingGrid(TsundokuTheme th) {
-    return RelationGrid(
-      children: [
-        for (var idx = 0; idx < 5; idx++)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12), // rounded-xl
-                  color: th.bgSurface, // panel-line
-                ),
-                child: const AspectRatio(aspectRatio: 2 / 3),
-              ),
-              const SizedBox(height: 8), // space-y-2
-              FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: 0.75, // w-3/4
-                child: Container(
-                  height: 12, // h-3
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    color: th.bgSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _errorBlock(Translations t, TsundokuTheme th) {
-    final locale = ref.read(i18nProvider);
-    return Container(
-      padding: const EdgeInsets.all(Workspace.inset), // p-5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        color: th.bgSurface,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            liveRegion: true, // role="alert"
-            child: Text(
-              errorMessage(widget.error!, locale),
-              style: TextStyle(
-                fontSize: 14, // text-sm
-                color: th.danger,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12), // gap-3
-          TsundokuButton(
-            size: ButtonSize.sm,
-            onPressed: widget.onRetry,
-            child: Text(t.mediaDetailUi.relations.retry),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyBlock(Translations t, TsundokuTheme th) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.detail.relatedEmpty,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14, // text-sm
-            fontWeight: FontWeight.w500, // font-medium
-            color: th.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4), // space-y-1
-        Text(
-          t.mediaDetailUi.relations.loadHint,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12, // text-xs
-            color: th.textMuted, // text-muted
-          ),
-        ),
-        const SizedBox(height: 16), // gap-4
-        RelationLoadButton(
-          media: widget.media,
-          loading: widget.loading,
-          kind: 'related',
-          currentSource: widget.media is MediaDetail
-              ? (widget.media as MediaDetail).relatedSource
-              : null,
-          onLoad: (source, {force = false}) =>
-              widget.onLoadFrom(source, force: force),
-        ),
       ],
     );
   }

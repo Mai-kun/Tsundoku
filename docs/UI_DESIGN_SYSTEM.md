@@ -1,6 +1,6 @@
 # Modern Media Workspace
 
-The library is the product. Give covers a stable frame, set the title on a readable surface, and keep status and progress beside the work. Use alignment and typography before adding another surface. An editor needs a legible form, a collection needs efficient scanning, and a chart needs comparable marks. None needs a marketing hero.
+The library is the product. Give covers a stable frame, set the title on a readable surface, and keep status beside the work and progress editing on its detail page. Use alignment and typography before adding another surface. An editor needs a legible form, a collection needs efficient scanning, and a chart needs comparable marks. None needs a marketing hero.
 
 ## Shared decisions
 
@@ -67,7 +67,7 @@ return Padding(
 
 - Let artwork, titles and values lead. Reserve a filled action for the main next step. Use transparent icon buttons for history, language, Activity Center and power. Let secondary actions share a neutral surface. Use the quiet line for the edge of a field when its boundary would be unclear. Keep functional input contrast where the boundary itself identifies the field. Disabled icons lose emphasis and hover feedback. Preserve the target and a distinct keyboard ring.
 - Use the selected surface with strong text and a check or indicator for persistent choices. Hover must leave that state recognizable. Keep navigation on its sidebar roles. Destructive operations retain their confirmation or hold behavior inside menus too.
-- A library row shares one poster ratio and scaled two-line title slot. Truncate longer titles with a full-name tooltip. Reserve metadata and progress space by row variant. Keep the score, progress and labels mounted when revealing the stepper at the artwork edge. Use a neutral translucent status disk with a meaningful glyph, a full target and an explicit focus state. A detail cover reveals its action on hover or keyboard focus. Touch users need an always available control.
+- Use a stable 2:3 poster, two scaled title lines and a smaller creator or metadata line on every ordinary grid. Truncate longer titles with a full-name tooltip. Keep ratings and status visible through hover and selection. Leave progress editing and numerical progress to details. Reserve no grid space for steppers. Use a neutral translucent status disk with a meaningful glyph, a full target and an explicit focus state. A detail cover reveals its action on hover or keyboard focus. Touch users need an always available control.
 - Let synopsis, characteristics and deadline rows take their natural height. Align related leading edges. Avoid forcing short content to fill a neighboring panel. In a long backlog, preview imminent items and provide the total and an accessible toggle for the full list.
 - Use `SelectionTileGroup` and `SelectionTile` for small sets of described choices. The tallest item determines its row. Reflow as available width shrinks or text grows. A trailing exclusive indicator or a leading checkbox communicates the selection model. Keep a single focusable target per option. Use segmented controls for short peer labels.
 - Reorderable rows keep handle, rank, title and movement controls on shared keylines. Provide keyboard and touch moves at the same boundaries as drag. Keep priority inside its category and show availability separately. Group provider identity and supported categories with its enabled state. Put authentication, connection tests, proxy and configuration next to each other. Reflow actions as a group when width is limited. Localize descriptions while retaining provider names.
@@ -85,9 +85,9 @@ return Padding(
 
 ### Library, progress and personal history
 
-- On a desktop, trim space between sidebar entries before reducing their hit areas. Spend spare library toolbar width on filters and local search. Cap expanded global search at 352 logical pixels and keep it aligned to the adjacent actions. Keep touch spacing on phones.
+- On a desktop, trim space between sidebar entries before reducing their hit areas. Keep local search compact (up to 288 logical pixels), leaving room for filters and selection. Cap expanded global search at 432 logical pixels and keep it aligned to the adjacent actions. Keep touch spacing on phones.
 - In library selection mode, keep the poster and caption readable through hover, press and focus. Use one check target per eligible card and a lock for consolidated franchise cards. Scope checkboxes reflect all eligible filtered titles before the row limit. A mixed check selects the remaining matches. Clearing a scope leaves unrelated selections intact.
-- Share the two-line title allowance and numeric baseline across a grid row. Hold the caption in place during hover. Give an unknown total a localized current unit and omit the fraction. Avoid guessing a unit from the first member of a mixed group.
+- Share the two-line title allowance and secondary baseline across a grid row. Hold the caption in place during hover. Give an unknown total a localized current unit and omit the fraction. Avoid guessing a unit from the first member of a mixed group.
 - Use `ProgressLayout` to pair a completion summary with the controls, estimates or member distribution. Stack these regions when text scaling or window width leaves insufficient space for the controls. Keep the ring and seek target separate.
 - Present reading format as an inline, editable history value. Keep the disclosure visible, the focus ring clear and saved values intact when opening the menu.
 - Identify the current or most recent consumption by number and status. Separate earlier entries, localize the recorded calendar day and scope each edit to its entry. On removal, name the affected repeat and focus the safe action.
@@ -106,3 +106,12 @@ Use `theme.motion(Workspace.quick)` for a 120 ms state transition and `Workspace
 ## Review
 
 Compare adjacent screens in light and dark, one independently tinted sidebar, custom black and white accents and Deep Black. Check English and Russian at 320, 390, 768, 1023, 1024 and 1440. Verify focus, actual target bounds, selected and disabled feedback, errors and overlays. Run shared theme and UI tests and architecture guards. Keep the golden exception inventory empty. Document necessary deviations beside the component and obtain approval for intentional baseline changes.
+
+## Interaction checks for desktop refinements
+
+- Ordinary hover and selection use a surface change or a restrained tint. Keep focus rings and functional field boundaries. Never double a radio highlight with a row highlight. Use the existing motion tokens and honor reduced motion. Check an intermediate frame, dismissal and rapid reopening.
+- Settings use page title, section heading, label and supporting copy in that order. Keep groups closer inside than between sections. Equalize choice heights per responsive row while allowing text to wrap. A proxy routing toggle changes routing. A configuration link navigates.
+- Keep the active search preview on pointer exit. Late provider responses must preserve the chosen item. Exercise pointer travel into the inspector, then arrow navigation.
+- Verify rating changes by moving a mouse from the anchor across the gap, making a selection and checking the saved value after reopening. Verify clearing keeps the loaded detail fields. Check keyboard dismissal and focus return. Keep repeat state distinct from historical progress.
+- Use the existing resizable notes and quotations pair on roomy new desktops. Preserve explicit preferences and use a single readable column on narrow displays.
+- A screenshot documents a visual state. For controls, record the action and its expected state or request, including cancellation, persistence and failure recovery where applicable.

@@ -5,12 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/sources_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
@@ -18,6 +20,8 @@ class _CapturingAdapter implements HttpClientAdapter {
   final pending = <String, Completer<ResponseBody>>{};
   Completer<ResponseBody>? pendingSourceToggle;
   bool hasOfflineDatabases = true;
+  bool offlineSourceEnabled = false;
+  bool dumpDeleted = false;
   bool includeBrowserSession = false;
   String providerName = 'AniList';
   String? maskedKey = 'al_tok_****';
@@ -44,12 +48,17 @@ class _CapturingAdapter implements HttpClientAdapter {
       );
     }
 
+    if (path == '/api/settings/offline-databases/dumps/anime_raw.json' &&
+        options.method == 'DELETE') {
+      dumpDeleted = true;
+      return ResponseBody.fromString('', 204);
+    }
     if (path.contains('/api/settings/offline-databases')) {
       return ResponseBody.fromString(
         jsonEncode({
           'totalIndexedTitles': 12500,
           'offlineDirectoryPath': '/data/offline',
-          'pendingDumps': ['anime_raw.json'],
+          'pendingDumps': [if (!dumpDeleted) 'anime_raw.json'],
           'databases': [
             {
               'name': 'Manga Offline DB',
@@ -69,7 +78,7 @@ class _CapturingAdapter implements HttpClientAdapter {
               'fileSizeBytes': 8388608,
               'lastModified': '2026-11-20T12:00:00Z',
               'isActive': false,
-              'sourceDumpFileName': 'anime_raw.json',
+              'sourceDumpFileName': dumpDeleted ? null : 'anime_raw.json',
             },
           ],
         }),
@@ -232,7 +241,7 @@ class _CapturingAdapter implements HttpClientAdapter {
             'optionalApiKey': false,
             'isConfigured': true,
             'hasKey': false,
-            'isEnabled': false,
+            'isEnabled': offlineSourceEnabled,
             'isScraper': false,
             'isProxied': false,
           },
@@ -318,6 +327,7 @@ Widget _buildSubject({
   void Function(String sourceId, String? type)? onTestSearch,
   SourcesTabSection section = SourcesTabSection.all,
   bool localServer = false,
+  bool confirmations = false,
   double scale = 1,
   app.Locale? locale,
 }) {
@@ -338,13 +348,121 @@ Widget _buildSubject({
         child: child!,
       ),
       home: Scaffold(
-        body: SourcesTab(section: section, onTestSearch: onTestSearch),
+        body: confirmations
+            ? Stack(
+                children: [
+                  SourcesTab(section: section, onTestSearch: onTestSearch),
+                  const ConfirmModal(),
+                ],
+              )
+            : SourcesTab(section: section, onTestSearch: onTestSearch),
       ),
     ),
   );
 }
 
 void main() {
+  Future<void> tap(WidgetTester tester, Finder control) async {
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+  }
+
+  _CapturingAdapter failingRead(String path) {
+    final adapter = _CapturingAdapter();
+    adapter.pending['GET $path'] = Completer<ResponseBody>()
+      ..complete(
+        ResponseBody.fromString(
+          '{"detail":"fixture unavailable"}',
+          503,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+    return adapter;
+  }
+
+  testWidgets('retry provider list and disclose manual session entry', (
+    tester,
+  ) async {
+    final adapter = failingRead('/api/settings/sources')
+      ..includeBrowserSession = true;
+    final t = app.translationsFor(app.Locale.ru);
+    await tester.binding.setSurfaceSize(const Size(1440, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, section: SourcesTabSection.providers),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('SocialLib'), findsNothing);
+    adapter.pending.clear();
+    await tap(tester, find.text(t.common.retry));
+    expect(find.text('SocialLib'), findsOneWidget);
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('sociallib')),
+      matching: find.byType(TextField),
+    );
+    final toggle = find.text(t.settingsModal.sources.browserSession.manualInput);
+    expect(field, findsNothing);
+    await tap(tester, toggle);
+    expect(tester.widget<TextField>(field).obscureText, isTrue);
+    await tester.enterText(field, 'fixture-only');
+    await tap(tester, toggle);
+    expect(field, findsNothing);
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('retry offline inventory and confirm only raw dump deletion', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final adapter = failingRead('/api/settings/offline-databases')
+      ..offlineSourceEnabled = true;
+    final t = app.translationsFor(app.Locale.ru);
+    final offline = t.settingsModal.sources.offline;
+    final searches = <(String, String?)>[];
+    await tester.binding.setSurfaceSize(const Size(1440, 2100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _buildSubject(
+        adapter: adapter,
+        section: SourcesTabSection.network,
+        confirmations: true,
+        onTestSearch: (source, type) => searches.add((source, type)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('manga.db'), findsNothing);
+    adapter.pending.clear();
+    await tap(tester, find.text(t.common.retry));
+    expect(find.text('manga.db'), findsOneWidget);
+    await tap(tester, find.text('\u{1F50D} ${offline.testSearchBtn}'));
+    expect(searches, [('offline:manga.db', 'manga')]);
+    final delete = find.text(offline.deleteDumpBtn);
+    await tap(tester, delete);
+    await tap(tester, find.text(t.confirmDialog.cancel));
+    expect(adapter.dumpDeleted, isFalse);
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+    await tap(tester, delete);
+    await tap(tester, find.text(offline.confirmDeleteBtn));
+    final write = adapter.requests.where((r) => r.method != 'GET').single;
+    expect(write.method, 'DELETE');
+    expect(write.path, '/api/settings/offline-databases/dumps/anime_raw.json');
+    expect(delete, findsNothing);
+    expect(find.text('anime.db'), findsOneWidget);
+
+    final mode = find.byType(Switch).at(1);
+    await tap(tester, mode);
+    expect(find.text(offline.offlineModeActive), findsOneWidget);
+    expect(adapter.requests.last.path, '/api/settings/offline-mode');
+    expect(adapter.requests.last.data, containsPair('offlineMode', true));
+    await tap(tester, mode);
+    expect(find.text(offline.offlineModeActive), findsNothing);
+    expect(adapter.requests.last.data, containsPair('offlineMode', false));
+  });
+
   testWidgets(
     'wide provider settings pair controls with identity and key input',
     (tester) async {

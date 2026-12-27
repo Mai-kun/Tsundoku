@@ -1112,6 +1112,73 @@ void main() {
     });
   }
 
+  testWidgets('episode controls write only the requested seasons', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer(
+      status: MediaStatus.inProgress,
+      seasonLengths: [3, 2],
+    );
+    final first = server.gates[('s1', 1)] = Completer<bool>();
+    final container = await pumpView(tester, api: server.api);
+    final t = container.read(tProvider);
+    final tab = find.byType(EpisodesTab);
+    Finder label(String text) =>
+        find.descendant(of: tab, matching: find.text(text));
+    Finder action(String text) =>
+        find.descendant(of: tab, matching: find.byTooltip(text));
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.descendant(
+      of: find.byType(DetailTabs),
+      matching: find.text(t.detail.tabEpisodes),
+    ));
+    final markAll = label(t.episodes.markAll);
+    final toggle = action(t.detail.markWatched);
+    final undo = action(t.detail.unwatchAction);
+    expect(toggle, findsNWidgets(3));
+    await tap(toggle.first);
+    expect(server.writes, [('s1', 1)]);
+    await tap(markAll);
+    expect(server.writes, [('s1', 1)]);
+    first.complete(true);
+    await tester.pumpAndSettle();
+    expect(undo, findsOneWidget);
+    await tap(undo);
+    expect(server.episodes, [0, 0]);
+    expect(undo, findsNothing);
+
+    await tap(action(t.episodes.markUpTo).at(1));
+    expect(server.episodes, [2, 0]);
+    expect(undo, findsNWidgets(2));
+    await tap(label(t.episodes.markSeason));
+    expect(server.episodes, [3, 0]);
+    expect(undo, findsNWidgets(3));
+    await tap(label(t.episodes.unmarkSeason));
+    expect(server.episodes, [0, 0]);
+    await tap(action(t.detail.bannerNextEpisode));
+    expect(server.episodes, [1, 0]);
+    await tap(markAll);
+    expect(server.episodes, [3, 2]);
+    expect(label(t.progress.completedBadge), findsOneWidget);
+    final writes = server.writes.toList();
+    await tap(markAll);
+    await tap(label(t.episodes.resetAll));
+    await tap(label(t.episodes.cancelReset));
+    expect(label(t.episodes.confirmReset), findsNothing);
+    expect(server.writes, writes);
+    await tap(label(t.episodes.resetAll));
+    await tap(label(t.episodes.confirmReset));
+    expect(server.episodes, [0, 0]);
+    expect(toggle, findsNWidgets(3));
+    await flushTimers(tester);
+  });
+
   testWidgets('F05b absolute season selection differs from unwatching', (
     tester,
   ) async {

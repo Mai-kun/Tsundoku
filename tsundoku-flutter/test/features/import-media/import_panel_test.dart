@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app_i18n;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -75,11 +76,26 @@ class _ImportPicker implements PlatformService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _LocalServer extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState(
+    profiles: [
+      ServerProfile(
+        id: 'local',
+        name: 'Local',
+        url: 'http://localhost:5150',
+        isLocalAuto: true,
+      ),
+    ],
+  );
+}
+
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final List<Object?> bodies = [];
   bool mangalibConnected = false;
   int? mangalibUserId;
+  int? detectedProfile;
   String? mangalibMaskedKey;
   DioException Function(RequestOptions)? importError;
   bool rejectCommit = false;
@@ -177,7 +193,27 @@ class _CapturingAdapter implements HttpClientAdapter {
         },
       );
     }
+    if (path == '/api/media/import/dump/bookmarks.json') {
+      return ResponseBody.fromBytes(utf8.encode('{"shelves":2}'), 200);
+    }
+    if (path == '/api/settings/sources/mangalib/detect-token') {
+      if (detectedProfile != null) {
+        mangalibConnected = true;
+        mangalibUserId = detectedProfile;
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'success': detectedProfile != null, 'userId': detectedProfile}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     if (path.contains('/api/settings/sources/mangalib/key')) {
+      if (options.method == 'PUT') {
+        mangalibConnected = (options.data as Map)['apiKey'] != '';
+        mangalibUserId = mangalibConnected ? 111 : null;
+      }
       return ResponseBody.fromString(
         jsonEncode({
           'success': true,
@@ -354,6 +390,7 @@ Widget _buildSubject({
   ValueChanged<String>? onNavigateToList,
   ValueChanged<String>? onNavigateToMedia,
   bool showJobs = false,
+  bool localServer = false,
   VoidCallback? onClose,
   bool showCloseButton = false,
   _CapturingAdapter? adapter,
@@ -376,7 +413,10 @@ Widget _buildSubject({
     ),
   );
   return ProviderScope(
-    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    overrides: [
+      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      if (localServer) serverConnectionsProvider.overrideWith(_LocalServer.new),
+    ],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
@@ -394,6 +434,7 @@ Future<void> _pumpSubject(
   ValueChanged<String>? onNavigateToList,
   ValueChanged<String>? onNavigateToMedia,
   bool showJobs = false,
+  bool localServer = false,
   VoidCallback? onClose,
   bool showCloseButton = false,
   _CapturingAdapter? adapter,
@@ -408,6 +449,7 @@ Future<void> _pumpSubject(
       onNavigateToList: onNavigateToList,
       onNavigateToMedia: onNavigateToMedia,
       showJobs: showJobs,
+      localServer: localServer,
       onClose: onClose,
       showCloseButton: showCloseButton,
       adapter: adapter,
@@ -1065,6 +1107,123 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  Future<void> tapImportLabel(WidgetTester tester, String label) async {
+    final control = find.text(label);
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('MangaLib session entry refresh and disconnect use isolated API', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final adapter = _CapturingAdapter();
+    final platform = _ImportPicker();
+    final previous = platformService;
+    platformService = platform;
+    addTearDown(() => platformService = previous);
+    final labels = app_i18n.translationsFor(app_i18n.Locale.ru).importModal.mangalibAuth;
+    await _pumpSubject(tester, adapter: adapter, localServer: true);
+
+    await tapImportLabel(tester, 'MangaLib');
+    await tapImportLabel(tester, labels.openLoginPage);
+    expect(platform.opened, ['https://auth.lib.social/auth/login']);
+    await tapImportLabel(tester, labels.manualTokenTitle);
+    final token = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+    await tester.enterText(token, 'synthetic-session');
+    await tapImportLabel(tester, labels.manualTokenSave);
+    final keys = adapter.requests.where(
+      (r) => r.method == 'PUT' && r.path.endsWith('/mangalib/key'),
+    );
+    expect(keys.single.data, containsPair('apiKey', 'synthetic-session'));
+    expect(find.text(labels.sessionActive), findsOneWidget);
+    expect(token, findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(userIdKey), '111');
+
+    final detections = adapter.requests.where(
+      (r) => r.method == 'POST' && r.path.endsWith('/mangalib/detect-token'),
+    );
+    final initial = detections.length;
+    adapter.detectedProfile = 222;
+    await tapImportLabel(tester, labels.refreshSession);
+    expect(detections.length, initial + 1);
+    expect(prefs.getString(userIdKey), '222');
+    expect(find.textContaining('222'), findsWidgets);
+    await tapImportLabel(tester, labels.logout);
+    expect(keys, hasLength(2));
+    expect(keys.last.data, containsPair('apiKey', ''));
+    expect(prefs.getString(userIdKey), isNull);
+    expect(find.text(labels.sessionActive), findsNothing);
+    expect(find.text(labels.detectFromBrowser), findsOneWidget);
+    adapter.detectedProfile = 333;
+    await tapImportLabel(tester, labels.detectFromBrowser);
+    expect(detections.length, initial + 2);
+    expect(find.text(labels.sessionActive), findsOneWidget);
+    expect(prefs.getString(userIdKey), '333');
+  });
+
+  testWidgets('MangaLib folder choices survive commit and save the exact dump', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final adapter = _CapturingAdapter()
+      ..mangalibConnected = true
+      ..mangalibUserId = 987654
+      ..previewItemsOverride = [
+        for (final folder in ['Shelf A', 'Shelf B'])
+          {
+            'title': 'Work $folder',
+            'type': 'manga',
+            'status': 2,
+            'previewId': folder,
+            'sourceProvider': 'mangalib',
+            'sourceSiteName': 'MangaLib',
+            'sourceListName': folder,
+            'folderName': folder,
+            'isCustomFolder': true,
+          },
+      ]
+      ..commitResponseOverride = {
+        'totalFound': 2,
+        'importedCount': 2,
+        'skippedDuplicates': 0,
+        'dumpFileName': 'bookmarks.json',
+        'dumpUrl': '/api/media/import/dump/bookmarks.json',
+      };
+    final platform = _ImportPicker();
+    final previous = platformService;
+    platformService = platform;
+    addTearDown(() => platformService = previous);
+    final labels = app_i18n.translationsFor(app_i18n.Locale.ru).importModal;
+    await _pumpSubject(tester, adapter: adapter);
+
+    await tapImportLabel(tester, 'MangaLib');
+    await tapImportLabel(tester, labels.start);
+    expect((adapter.lastPreviewBody as Map)['saveDump'], isTrue);
+    await tapImportLabel(tester, labels.customFoldersCreateListFor(folder: 'Shelf A'));
+    expect(adapter.lastCommitRequest, isNull);
+    await tapImportLabel(tester, labels.preview.importCountButton(count: 2));
+    final body = adapter.lastCommitBody as Map;
+    expect((body['items'] as List).map((item) => item['folderName']), [
+      'Shelf A',
+      'Shelf B',
+    ]);
+    final configs = jsonDecode(body['customFolderConfigs'] as String) as Map;
+    expect(configs['Shelf A']['createList'], isFalse);
+    expect(configs['Shelf B']['createList'], isTrue);
+    expect(platform.saved, isEmpty);
+    await tapImportLabel(tester, labels.downloadBookmarksDump);
+    expect(platform.saved.single.name, 'bookmarks.json');
+    expect(utf8.decode(platform.saved.single.bytes), '{"shelves":2}');
+    expect(
+      adapter.requests.where((r) => r.path == '/api/media/import/dump/bookmarks.json'),
+      hasLength(1),
+    );
   });
 
   testWidgets(

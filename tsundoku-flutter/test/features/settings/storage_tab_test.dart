@@ -10,11 +10,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/storage_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
 import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
+
+class _Clipboard extends Fake implements PlatformService {
+  final copied = <String>[];
+
+  @override
+  Future<void> copyText(String text) async => copied.add(text);
+}
 
 class _CapturingAdapter implements HttpClientAdapter {
   _CapturingAdapter({this.isDevSandbox = false, this.initialMode = 'default'});
@@ -25,6 +34,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   Completer<void>? storageGate;
   Completer<int>? clearCacheGate;
   int storageStatus = 200;
+  String? failedRead;
   int cacheEntryCount = 42;
   String franchiseCountingMode = 'GroupAsOne';
 
@@ -36,6 +46,15 @@ class _CapturingAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final path = options.path;
+    if (path == failedRead && options.method == 'GET') {
+      return ResponseBody.fromString(
+        '{"detail":"fixture unavailable"}',
+        503,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
 
     if (path == '/api/settings') {
       if (options.method == 'PUT') {
@@ -198,6 +217,48 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+
+  for (final path in ['/api/settings', '/api/settings/search-cache']) {
+    testWidgets('manual retry of storage maintenance read for $path', (
+      tester,
+    ) async {
+      final adapter = _CapturingAdapter()..failedRead = path;
+      final container = ProviderContainer(
+        // Surface a terminal failure immediately to exercise manual retry.
+        retry: (_, _) => null,
+        overrides: [
+          apiClientProvider.overrideWithValue(
+            TsundokuApi(Dio()..httpClientAdapter = adapter),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.binding.setSurfaceSize(const Size(1440, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(container: container));
+      await tester.pumpAndSettle();
+      final t = container.read(app.tProvider);
+      final retry = find.text(t.common.retry);
+      expect(retry, findsOneWidget);
+      adapter.failedRead = null;
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(retry, findsNothing);
+      expect(adapter.requests.where((r) => r.path == path), hasLength(2));
+      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+      if (path == '/api/settings') {
+        final group = find.widgetWithText(
+          ChoiceChip,
+          t.settingsModal.storage.franchiseCountAsOne,
+        );
+        expect(tester.widget<ChoiceChip>(group).selected, isTrue);
+      } else {
+        expect(find.textContaining('42 '), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('franchise counting mode loads and saves from Storage', (
     tester,
@@ -429,6 +490,13 @@ void main() {
         find.text('Текущее расположение данных (сейчас):'),
         findsOneWidget,
       );
+      final previous = platformService;
+      final clipboard = _Clipboard();
+      platformService = clipboard;
+      addTearDown(() => platformService = previous);
+      await tester.tap(find.text('/home/user/.tsundoku/tracker.db'));
+      await tester.pumpAndSettle();
+      expect(clipboard.copied, ['/home/user/.tsundoku/tracker.db']);
       expect(find.text('/home/user/.tsundoku/tracker.db'), findsOneWidget);
       expect(find.text('/home/user/.tsundoku/data/media'), findsOneWidget);
       expect(find.text('/home/user/.tsundoku/data/logs'), findsOneWidget);
@@ -456,6 +524,15 @@ void main() {
         ),
         findsOneWidget,
       );
+      final destination = find.textContaining('/app/data/tracker.db');
+      await tester.ensureVisible(destination);
+      await tester.pumpAndSettle();
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+      expect(clipboard.copied, [
+        '/home/user/.tsundoku/tracker.db',
+        '/home/user/app/data/tracker.db',
+      ]);
       expect(find.text('→ /home/user/app/data/tracker.db'), findsOneWidget);
       expect(find.text('→ /home/user/app/data/media'), findsOneWidget);
       expect(find.text('→ /home/user/app/data/logs'), findsOneWidget);

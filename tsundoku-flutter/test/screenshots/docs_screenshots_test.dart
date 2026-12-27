@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/background_jobs_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/fill_missing_modal.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/tabs/episodes_tab.dart';
 
 part 'review_screenshots.dart';
 

@@ -101,7 +101,6 @@ Future<void> _captureReview(
     'calendar',
     'history',
     'stats',
-    'seasons',
   ]) {
     if (!selected.hasMatch(view)) continue;
     router.navigate(view);
@@ -109,11 +108,29 @@ Future<void> _captureReview(
   }
   for (final category in categories) {
     final name = 'detail-$category';
-    if (!selected.hasMatch(name)) continue;
+    final series = category == 'anime' || category == 'tvshow';
+    final captureEpisodes =
+        series &&
+        (selected.hasMatch('seasons') || selected.hasMatch('$name-episodes'));
+    if (!selected.hasMatch(name) && !captureEpisodes) continue;
     router.openDetailById(ids[category]);
     await settle(tester);
-    await page(name);
-    if (category == 'anime') {
+    if (selected.hasMatch(name)) await page(name);
+    // Seasons require a selected series. Navigate through the visible tab
+    // instead of opening the legacy view without a show ID.
+    if (captureEpisodes) {
+      final label = translationsFor(Locale.ru).detail.tabEpisodes;
+      final tab = find.textContaining(label).first;
+      await tester.ensureVisible(tab);
+      await tester.pump();
+      await tester.tap(tab);
+      await settle(tester);
+      final episodes = tester.widget<EpisodesTab>(find.byType(EpisodesTab));
+      expect(episodes.seasons, isNotEmpty);
+      expect(episodes.episodesBySeason.expand((s) => s.episodes), isNotEmpty);
+      await page('$name-episodes');
+    }
+    if (category == 'anime' && selected.hasMatch(name)) {
       final t = translationsFor(Locale.ru);
       for (final entry in {
         'gallery': t.detail.tabGallery,

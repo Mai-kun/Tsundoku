@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -20,6 +21,31 @@ import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
+
+class _CardPlatform extends Fake implements PlatformService {
+  final copied = <String>[];
+  final opened = <String>[];
+  final images = <Uint8List>[];
+  final files = <String, Uint8List>{};
+
+  @override
+  Future<void> copyText(String text) async => copied.add(text);
+
+  @override
+  Future<void> copyImagePng(Uint8List pngBytes) async => images.add(pngBytes);
+
+  @override
+  Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> saveFile({
+    required String suggestedName,
+    required Uint8List bytes,
+    bool atomic = false,
+  }) async {
+    files[suggestedName] = bytes;
+  }
+}
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -71,6 +97,10 @@ void main() {
   final statusCalls = <MediaStatus>[];
   var deleteCount = 0;
   Object? deleteError;
+  final cover = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+    '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  );
 
   Future<void> pumpCard(
     WidgetTester tester, {
@@ -78,6 +108,7 @@ void main() {
     bool blurred = false,
     Widget? hover,
     ValueChanged<MediaItem>? onEdit,
+    MediaItem? item,
   }) async {
     final card = Center(
       child: SizedBox(
@@ -85,7 +116,7 @@ void main() {
         height: 450,
         child: BaseCard(
           props: MediaCardProps(
-            item: bookItem(blurred: blurred),
+            item: item ?? bookItem(blurred: blurred),
             showProgress: true,
             onOpen: (i) {
               openCount += 1;
@@ -120,6 +151,9 @@ void main() {
     legacyBlurEndpoint = false;
     sourceBlur = true;
     adapter = StubAdapter((options) {
+      if (options.path == '/media-assets/m1/original.webp') {
+        return ResponseBody.fromBytes(cover, 200);
+      }
       if (options.path == '/api/media/m1/cover-blur') {
         if (legacyBlurEndpoint) return ResponseBody.fromString('', 404);
         final blurred = (options.data as Map)['isCoverBlurred'];
@@ -297,6 +331,53 @@ void main() {
       expect(statusItem.children, hasLength(4));
     },
   );
+
+  testWidgets('card menu sends original artwork and links to a fake platform', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = _CardPlatform();
+    final previous = platformService;
+    addTearDown(() => platformService = previous);
+    platformService = service;
+    const url = '/media-assets/m1/thumb.webp';
+    await pumpCard(
+      tester,
+      showMenu: true,
+      item: bookItem().copyWithFields(
+        coverUrl: url,
+        externalId: '37',
+        externalSource: 'anilist',
+      ),
+    );
+    for (final id in [
+      'copy-title',
+      'copy-cover-url',
+      'copy-image',
+      'save-poster',
+      'open-on-source',
+      'add-to-list',
+    ]) {
+      await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      final menu = container.read(contextMenuStoreProvider);
+      final action = menu.items.singleWhere((item) => item.id == id);
+      final command = find.text(action.label!);
+      await tester.ensureVisible(command);
+      await tester.tap(command);
+      await tester.pumpAndSettle();
+      expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+    }
+    expect(service.copied, ['Норагами', 'http://127.0.0.1:5150$url']);
+    expect(service.opened, ['https://anilist.co/manga/37']);
+    expect(service.files['cover.webp'], orderedEquals(cover));
+    expect(service.images.single, orderedEquals(cover));
+    expect(container.read(activeListPickerMediaIdProvider), 'm1');
+    expect(openCount, 0);
+    expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+  });
 
   testWidgets('right-click edit passes the chosen media without opening it', (
     tester,

@@ -424,7 +424,17 @@ Widget _buildSubject({
       theme: buildTsundokuTheme(),
       home: Scaffold(
         body: showJobs
-            ? Stack(children: [panel, const BackgroundJobsModal()])
+            ? Consumer(
+                builder: (context, ref, _) => Stack(
+                  children: [
+                    panel,
+                    if (ref.watch(
+                      jobsClientProvider.select((state) => state.isModalOpen),
+                    ))
+                      const BackgroundJobsModal(),
+                  ],
+                ),
+              )
             : panel,
       ),
     ),
@@ -1691,8 +1701,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.text('Anixart'));
-    await tester.pumpAndSettle();
+    expect(find.byType(BackgroundJobsModal), findsNothing);
+    await activate(find.text('Anixart'));
     await activate(find.text(labels.anixartFavoritesCheckbox));
     final dropZone = tester.widget<PlatformDropZone>(
       find.byType(PlatformDropZone),

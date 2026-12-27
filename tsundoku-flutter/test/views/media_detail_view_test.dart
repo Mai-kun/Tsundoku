@@ -18,6 +18,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart'
@@ -44,11 +45,19 @@ import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dar
 import 'package:tsundoku_flutter/widgets/media-detail/sections/progress_card.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quick_facts_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/trailer_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/episodes_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/related_tab.dart';
 
 import '../support/series_progress_server.dart';
+
+class _LinkPlatform extends Fake implements PlatformService {
+  final opened = <String>[];
+
+  @override
+  Future<void> openExternalUrl(String url) async => opened.add(url);
+}
 
 class _LoopbackOverrides extends HttpOverrides {}
 
@@ -1088,8 +1097,15 @@ void main() {
     );
     expect(overview(tester).media.cycleToken, 'attempt-two');
     expect(overview(tester).media.cycleOrdinal, 2);
-    pending.complete(jsonBody(media));
+    final anchor = find.byKey(const ValueKey('personal-rating'));
+    expect(tester.widget<TsundokuButton>(anchor).disabled, isTrue);
+    await tester.tap(anchor);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rating-surface')), findsNothing);
+    pending.complete(jsonBody({...media, 'notes':'Late note'}));
     await tester.pumpAndSettle();
+    expect(overview(tester).media.notes, 'Late note');
+    expect(tester.widget<TsundokuButton>(anchor).disabled, isFalse);
     await flushTimers(tester);
   });
 
@@ -2001,6 +2017,43 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('source and trailer links hand off exact URLs without editing the work', (
+    tester,
+  ) async {
+    final writes = <String>[];
+    await pumpView(tester, handler: (request) {
+      if (request.method != 'GET' && request.uri.path == '/api/media/m1') {
+        writes.add(request.method);
+      }
+      return jsonBody(mediaPayload({
+        'trailerVideoId': 'abcdefghijk',
+        'linkedSources': [
+          {'source':'anilist', 'externalId':'42', 'isPrimary':true},
+        ],
+      }));
+    });
+    final previous = platformService;
+    addTearDown(() => platformService = previous);
+    final platform = _LinkPlatform();
+    platformService = platform;
+    for (final (panel, icon) in [
+      (LinkedSourcesSection, LucideIcons.externalLink),
+      (TrailerSection, LucideIcons.arrowUpRight),
+    ]) {
+      final action = find.descendant(of: find.byType(panel), matching: find.byIcon(icon));
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+    expect(platform.opened, [
+      'https://anilist.co/manga/42',
+      'https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1',
+    ]);
+    expect(writes, isEmpty);
+    await flushTimers(tester);
+  });
+
   testWidgets('personal rating survives the desktop pointer crossing', (
     tester,
   ) async {
@@ -2122,6 +2175,10 @@ void main() {
           matching: find.text('10'),
         ))).requestFocus();
         await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(choice.hitTestable(), findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       } else {
         await tester.tap(choice);

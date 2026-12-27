@@ -2568,7 +2568,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   Future<void> _saveRating(UpdateMediaPayload payload, String title) async {
     final target = _media;
-    if (target == null || _ratingBusy) return;
+    // A card placeholder is not a full detail payload. Caching a rating
+    // against it would replace the in-flight response with partial data.
+    if (target == null || _hasInitialItemFallback || _ratingBusy) return;
     final optimistic = target.copyWithFields(
       score: payload.score,
       clearScore: payload.clearScore == true,
@@ -4129,6 +4131,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     scoreValue: _scoreValue,
     ratingOpen: _userRatingPopoverOpen,
     ratingBusy: _ratingBusy,
+    waitingForDetail: _hasInitialItemFallback,
     ratingError: _ratingError,
     onRatingOpen: _openRatingPopover,
     onRatingClose: _closeRatingPopover,

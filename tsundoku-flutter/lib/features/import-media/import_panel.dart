@@ -1555,7 +1555,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Widget _buildSectionHeader({required String title}) {
-    return Text(title, style: Theme.of(context).textTheme.titleSmall);
+    return TsundokuSectionHeader(title);
   }
 
   void _selectImportProvider(ImportProvider provider, Translations t) {
@@ -2448,10 +2448,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          t.importModal.optionsTitle,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        TsundokuSectionHeader(t.importModal.optionsTitle),
         const SizedBox(height: 12),
         _buildCheckboxRow(
           label: t.importModal.skipDuplicates,

@@ -116,14 +116,7 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Workspace.related,
         children: [
-          Text(
-            copy.title,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: theme.textPrimary,
-            ),
-          ),
+          TsundokuSectionHeader(copy.title),
           Text(copy.description(backslash: backslash), style: captionStyle),
           Text(copy.examples(backslash: backslash), style: captionStyle),
           Align(

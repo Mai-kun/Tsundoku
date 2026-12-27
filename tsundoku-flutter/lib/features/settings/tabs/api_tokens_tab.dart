@@ -895,14 +895,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
             Icon(LucideIcons.shield, size: 16, color: theme.accentSoft),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                i18n.policyTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textPrimary,
-                ),
-              ),
+              child: TsundokuSectionHeader(i18n.policyTitle),
             ),
             if (_isLoadingPolicy && _authRequirementMode == null)
               const SizedBox(
@@ -1014,14 +1007,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.settingsModal.apiTokens.title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textPrimary,
-                ),
-              ),
+              TsundokuSectionHeader(t.settingsModal.apiTokens.title),
               const SizedBox(height: 4),
               Text(
                 t.settingsModal.apiTokens.description,

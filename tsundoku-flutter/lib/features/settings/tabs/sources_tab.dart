@@ -839,7 +839,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               theme,
               ref.watch(offlineModeProvider),
             ),
-            const Divider(height: 32),
+            const SizedBox(height: Workspace.section),
             KeyedSubtree(
               key: widget.proxyKey,
               child: _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
@@ -894,14 +894,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          Text(
-                            t.settingsModal.sources.offline.title,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textPrimary,
-                            ),
-                          ),
+                          TsundokuSectionHeader(t.settingsModal.sources.offline.title),
                           if (totalTitles > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -1351,14 +1344,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      Text(
-                        t.settingsModal.sources.proxy.title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textPrimary,
-                        ),
-                      ),
+                      TsundokuSectionHeader(t.settingsModal.sources.proxy.title),
                       if (_proxySettings?.enabled == true && proxyReady)
                         TsundokuBadge(
                           tone: BadgeTone.success,
@@ -1536,14 +1522,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.settingsModal.sources.title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textPrimary,
-                ),
-              ),
+              TsundokuSectionHeader(t.settingsModal.sources.title),
               const SizedBox(height: 2),
               Text(
                 t.settingsModal.sources.description,

@@ -12,6 +12,7 @@ import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/badge.dart';
 import '../../../shared/ui/button.dart';
 import '../../../shared/ui/confirm_dialog.dart';
@@ -586,14 +587,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   details: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        t.serverConnect.serversAndConnections,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textPrimary,
-                        ),
-                      ),
+                      TsundokuSectionHeader(t.serverConnect.serversAndConnections),
                       const SizedBox(height: 4),
                       Text(
                         t.serverConnect.serversAndConnectionsDescription,
@@ -708,14 +702,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 2. Close Action Section (3 radio options, default 'ask')
-                Text(
-                  t.settingsModal.closeBehavior.title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textPrimary,
-                  ),
-                ),
+                TsundokuSectionHeader(t.settingsModal.closeBehavior.title),
                 const SizedBox(height: 4),
                 Text(
                   localServer
@@ -763,14 +750,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        t.settingsModal.confirmMemory.title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textPrimary,
-                        ),
-                      ),
+                      TsundokuSectionHeader(t.settingsModal.confirmMemory.title),
                       const SizedBox(height: 4),
                       Text(
                         t.settingsModal.confirmMemory.hint(

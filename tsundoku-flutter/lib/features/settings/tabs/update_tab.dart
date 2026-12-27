@@ -12,6 +12,7 @@ import '../../../shared/api/server_restart.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/app_version.dart';
@@ -406,7 +407,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Divider(color: theme.borderSubtle, height: 32),
+        const SizedBox(height: Workspace.section),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -424,14 +425,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       color: theme.accentSoft,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      u.changelogTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textPrimary,
-                      ),
-                    ),
+                    TsundokuSectionHeader(u.changelogTitle),
                   ],
                 ),
                 if (featured != null)
@@ -529,7 +523,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
           ],
         ),
         if (historyItems.isNotEmpty) ...[
-          Divider(color: theme.borderSubtle, height: 32),
+          const SizedBox(height: Workspace.section),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -541,14 +535,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                     color: theme.accentSoft,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    u.changelogHistoryTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
+                  TsundokuSectionHeader(u.changelogHistoryTitle),
                 ],
               ),
               const SizedBox(height: 12),
@@ -603,14 +590,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.settingsModal.tabs.update,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textPrimary,
-                ),
-              ),
+              TsundokuSectionHeader(t.settingsModal.tabs.update),
               const SizedBox(height: 16),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -202,7 +202,10 @@ class _CapturingAdapter implements HttpClientAdapter {
         mangalibUserId = detectedProfile;
       }
       return ResponseBody.fromString(
-        jsonEncode({'success': detectedProfile != null, 'userId': detectedProfile}),
+        jsonEncode({
+          'success': detectedProfile != null,
+          'userId': detectedProfile,
+        }),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
@@ -1117,114 +1120,126 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('MangaLib session entry refresh and disconnect use isolated API', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final adapter = _CapturingAdapter();
-    final platform = _ImportPicker();
-    final previous = platformService;
-    platformService = platform;
-    addTearDown(() => platformService = previous);
-    final labels = app_i18n.translationsFor(app_i18n.Locale.ru).importModal.mangalibAuth;
-    await _pumpSubject(tester, adapter: adapter, localServer: true);
+  testWidgets(
+    'MangaLib session entry refresh and disconnect use isolated API',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final adapter = _CapturingAdapter();
+      final platform = _ImportPicker();
+      final previous = platformService;
+      platformService = platform;
+      addTearDown(() => platformService = previous);
+      final labels = app_i18n
+          .translationsFor(app_i18n.Locale.ru)
+          .importModal
+          .mangalibAuth;
+      await _pumpSubject(tester, adapter: adapter, localServer: true);
 
-    await tapImportLabel(tester, 'MangaLib');
-    await tapImportLabel(tester, labels.openLoginPage);
-    expect(platform.opened, ['https://auth.lib.social/auth/login']);
-    await tapImportLabel(tester, labels.manualTokenTitle);
-    final token = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
-    await tester.enterText(token, 'synthetic-session');
-    await tapImportLabel(tester, labels.manualTokenSave);
-    final keys = adapter.requests.where(
-      (r) => r.method == 'PUT' && r.path.endsWith('/mangalib/key'),
-    );
-    expect(keys.single.data, containsPair('apiKey', 'synthetic-session'));
-    expect(find.text(labels.sessionActive), findsOneWidget);
-    expect(token, findsNothing);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(userIdKey), '111');
+      await tapImportLabel(tester, 'MangaLib');
+      await tapImportLabel(tester, labels.openLoginPage);
+      expect(platform.opened, ['https://auth.lib.social/auth/login']);
+      await tapImportLabel(tester, labels.manualTokenTitle);
+      final token = find.byWidgetPredicate(
+        (w) => w is TextField && w.obscureText,
+      );
+      await tester.enterText(token, 'synthetic-session');
+      await tapImportLabel(tester, labels.manualTokenSave);
+      final keys = adapter.requests.where(
+        (r) => r.method == 'PUT' && r.path.endsWith('/mangalib/key'),
+      );
+      expect(keys.single.data, containsPair('apiKey', 'synthetic-session'));
+      expect(find.text(labels.sessionActive), findsOneWidget);
+      expect(token, findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(userIdKey), '111');
 
-    final detections = adapter.requests.where(
-      (r) => r.method == 'POST' && r.path.endsWith('/mangalib/detect-token'),
-    );
-    final initial = detections.length;
-    adapter.detectedProfile = 222;
-    await tapImportLabel(tester, labels.refreshSession);
-    expect(detections.length, initial + 1);
-    expect(prefs.getString(userIdKey), '222');
-    expect(find.textContaining('222'), findsWidgets);
-    await tapImportLabel(tester, labels.logout);
-    expect(keys, hasLength(2));
-    expect(keys.last.data, containsPair('apiKey', ''));
-    expect(prefs.getString(userIdKey), isNull);
-    expect(find.text(labels.sessionActive), findsNothing);
-    expect(find.text(labels.detectFromBrowser), findsOneWidget);
-    adapter.detectedProfile = 333;
-    await tapImportLabel(tester, labels.detectFromBrowser);
-    expect(detections.length, initial + 2);
-    expect(find.text(labels.sessionActive), findsOneWidget);
-    expect(prefs.getString(userIdKey), '333');
-  });
+      final detections = adapter.requests.where(
+        (r) => r.method == 'POST' && r.path.endsWith('/mangalib/detect-token'),
+      );
+      final initial = detections.length;
+      adapter.detectedProfile = 222;
+      await tapImportLabel(tester, labels.refreshSession);
+      expect(detections.length, initial + 1);
+      expect(prefs.getString(userIdKey), '222');
+      expect(find.textContaining('222'), findsWidgets);
+      await tapImportLabel(tester, labels.logout);
+      expect(keys, hasLength(2));
+      expect(keys.last.data, containsPair('apiKey', ''));
+      expect(prefs.getString(userIdKey), isNull);
+      expect(find.text(labels.sessionActive), findsNothing);
+      expect(find.text(labels.detectFromBrowser), findsOneWidget);
+      adapter.detectedProfile = 333;
+      await tapImportLabel(tester, labels.detectFromBrowser);
+      expect(detections.length, initial + 2);
+      expect(find.text(labels.sessionActive), findsOneWidget);
+      expect(prefs.getString(userIdKey), '333');
+    },
+  );
 
-  testWidgets('MangaLib folder choices survive commit and save the exact dump', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final adapter = _CapturingAdapter()
-      ..mangalibConnected = true
-      ..mangalibUserId = 987654
-      ..previewItemsOverride = [
-        for (final folder in ['Shelf A', 'Shelf B'])
-          {
-            'title': 'Work $folder',
-            'type': 'manga',
-            'status': 2,
-            'previewId': folder,
-            'sourceProvider': 'mangalib',
-            'sourceSiteName': 'MangaLib',
-            'sourceListName': folder,
-            'folderName': folder,
-            'isCustomFolder': true,
-          },
-      ]
-      ..commitResponseOverride = {
-        'totalFound': 2,
-        'importedCount': 2,
-        'skippedDuplicates': 0,
-        'dumpFileName': 'bookmarks.json',
-        'dumpUrl': '/api/media/import/dump/bookmarks.json',
-      };
-    final platform = _ImportPicker();
-    final previous = platformService;
-    platformService = platform;
-    addTearDown(() => platformService = previous);
-    final labels = app_i18n.translationsFor(app_i18n.Locale.ru).importModal;
-    await _pumpSubject(tester, adapter: adapter);
+  testWidgets(
+    'MangaLib folder choices survive commit and save the exact dump',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final adapter = _CapturingAdapter()
+        ..mangalibConnected = true
+        ..mangalibUserId = 987654
+        ..previewItemsOverride = [
+          for (final folder in ['Shelf A', 'Shelf B'])
+            {
+              'title': 'Work $folder',
+              'type': 'manga',
+              'status': 2,
+              'previewId': folder,
+              'sourceProvider': 'mangalib',
+              'sourceSiteName': 'MangaLib',
+              'sourceListName': folder,
+              'folderName': folder,
+              'isCustomFolder': true,
+            },
+        ]
+        ..commitResponseOverride = {
+          'totalFound': 2,
+          'importedCount': 2,
+          'skippedDuplicates': 0,
+          'dumpFileName': 'bookmarks.json',
+          'dumpUrl': '/api/media/import/dump/bookmarks.json',
+        };
+      final platform = _ImportPicker();
+      final previous = platformService;
+      platformService = platform;
+      addTearDown(() => platformService = previous);
+      final labels = app_i18n.translationsFor(app_i18n.Locale.ru).importModal;
+      await _pumpSubject(tester, adapter: adapter);
 
-    await tapImportLabel(tester, 'MangaLib');
-    await tapImportLabel(tester, labels.start);
-    expect((adapter.lastPreviewBody as Map)['saveDump'], isTrue);
-    await tapImportLabel(tester, labels.customFoldersCreateListFor(folder: 'Shelf A'));
-    expect(adapter.lastCommitRequest, isNull);
-    await tapImportLabel(tester, labels.preview.importCountButton(count: 2));
-    final body = adapter.lastCommitBody as Map;
-    expect((body['items'] as List).map((item) => item['folderName']), [
-      'Shelf A',
-      'Shelf B',
-    ]);
-    final configs = jsonDecode(body['customFolderConfigs'] as String) as Map;
-    expect(configs['Shelf A']['createList'], isFalse);
-    expect(configs['Shelf B']['createList'], isTrue);
-    expect(platform.saved, isEmpty);
-    await tapImportLabel(tester, labels.downloadBookmarksDump);
-    expect(platform.saved.single.name, 'bookmarks.json');
-    expect(utf8.decode(platform.saved.single.bytes), '{"shelves":2}');
-    expect(
-      adapter.requests.where((r) => r.path == '/api/media/import/dump/bookmarks.json'),
-      hasLength(1),
-    );
-  });
+      await tapImportLabel(tester, 'MangaLib');
+      await tapImportLabel(tester, labels.start);
+      expect((adapter.lastPreviewBody as Map)['saveDump'], isTrue);
+      await tapImportLabel(
+        tester,
+        labels.customFoldersCreateListFor(folder: 'Shelf A'),
+      );
+      expect(adapter.lastCommitRequest, isNull);
+      await tapImportLabel(tester, labels.preview.importCountButton(count: 2));
+      final body = adapter.lastCommitBody as Map;
+      expect((body['items'] as List).map((item) => item['folderName']), [
+        'Shelf A',
+        'Shelf B',
+      ]);
+      final configs = jsonDecode(body['customFolderConfigs'] as String) as Map;
+      expect(configs['Shelf A']['createList'], isFalse);
+      expect(configs['Shelf B']['createList'], isTrue);
+      expect(platform.saved, isEmpty);
+      await tapImportLabel(tester, labels.downloadBookmarksDump);
+      expect(platform.saved.single.name, 'bookmarks.json');
+      expect(utf8.decode(platform.saved.single.bytes), '{"shelves":2}');
+      expect(
+        adapter.requests.where(
+          (r) => r.path == '/api/media/import/dump/bookmarks.json',
+        ),
+        hasLength(1),
+      );
+    },
+  );
 
   testWidgets(
     'MangaLib connected state always shows profile ID input prefilled with userId and previews SocialLib',

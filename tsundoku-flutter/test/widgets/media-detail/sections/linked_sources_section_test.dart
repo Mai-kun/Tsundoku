@@ -226,6 +226,10 @@ void main() {
 
     expect(find.text('anilist'), findsOneWidget);
     expect(find.text('mangadex'), findsOneWidget);
+    for (final icon in [LucideIcons.crown, LucideIcons.pencil]) {
+      final column = find.byIcon(icon);
+      expect(tester.getCenter(column.first).dx, tester.getCenter(column.last).dx);
+    }
     expect(find.text('3'), findsOneWidget); // счётчик полей
     expect(
       find.byIcon(LucideIcons.crown),

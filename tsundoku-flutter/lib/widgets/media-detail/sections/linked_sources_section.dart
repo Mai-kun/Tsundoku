@@ -568,13 +568,17 @@ class _LinkedSourceRow extends StatelessWidget {
     final fieldsLabel = t.detail.linkedSourcesFieldsCount(count: fieldCount);
     final label = Text(
       item.source,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.titleSmall,
     );
     final summary = Row(
       children: [
         Expanded(child: label),
         if (hasFields)
-          Semantics(
+          SizedBox(
+            width: 6 * MediaQuery.textScalerOf(context).scale(14),
+            child: Semantics(
             expanded: expanded,
             child: Tooltip(
               message: fieldsLabel,
@@ -593,7 +597,7 @@ class _LinkedSourceRow extends StatelessWidget {
                 label: Text('$fieldCount', semanticsLabel: fieldsLabel),
               ),
             ),
-          )
+          ))
         else
           Flexible(
             child: siteUrl != null
@@ -622,6 +626,7 @@ class _LinkedSourceRow extends StatelessWidget {
               onPressed: () => platformService.openExternalUrl(siteUrl),
             ),
           ),
+        if (siteUrl == null) SizedBox.square(dimension: th.target(context)),
         if (item.isPrimary)
           Tooltip(
             message: t.detail.linkedSourcesPrimarySource,
@@ -645,7 +650,9 @@ class _LinkedSourceRow extends StatelessWidget {
           icon: LucideIcons.pencil,
           onPressed: onRelink,
         ),
-        if (!item.isPrimary)
+        if (item.isPrimary)
+          SizedBox.square(dimension: th.target(context))
+        else
           SizedBox.square(
             dimension: th.target(context),
             child: IconButton(

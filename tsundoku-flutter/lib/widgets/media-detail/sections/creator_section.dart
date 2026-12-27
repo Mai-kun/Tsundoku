@@ -154,10 +154,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         width: 40, // size-10
                         height: 40,
                         decoration: BoxDecoration(
-                          border: Border.all(
-                            color: th.accent.withAlpha(77),
-                          ), // border-accent/30
-                          color: th.accent.withAlpha(38), // bg-accent/15
+                          color: th.roles.track,
                         ),
                         child: TsundokuImage(
                           src: widget.imageUrl,
@@ -172,10 +169,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     height: 40,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12), // rounded-xl
-                      border: Border.all(
-                        color: th.accent.withAlpha(77),
-                      ), // border-accent/30
-                      color: th.accent.withAlpha(38), // bg-accent/15
+                      color: th.roles.track,
                     ),
                     child: Icon(
                       _creatorIcon(t),
@@ -263,11 +257,12 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                 ),
               ],
             ),
-          const SizedBox(height: Workspace.inset),
+          if (widget.creatorName.isNotEmpty && (summary != null || _loading))
+            const SizedBox(height: Workspace.field),
           if (summary != null)
             Column(
               children: [
-                Row(
+                Wrap(
                   children: [
                     Text(
                       '${t.mediaDetailUi.creator.inLibrary} ',
@@ -335,11 +330,9 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               ),
             ),
           if (widget.staff.isNotEmpty) ...[
-            const SizedBox(height: Workspace.inset),
-            Container(
-              padding: const EdgeInsets.only(top: 12), // pt-3
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: th.borderSubtle)),
+            Padding(
+              padding: EdgeInsets.only(
+                top: widget.creatorName.isEmpty ? 0 : Workspace.inset,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,60 +354,28 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                   const SizedBox(height: Workspace.related),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      // Use viewport width for the responsive layout.
-                      final isSm =
-                          MediaQuery.sizeOf(context).width >= 640 &&
-                          constraints.maxWidth >= 260;
-                      if (!isSm) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (
-                              var idx = 0;
-                              idx < widget.staff.length;
-                              idx++
-                            ) ...[
-                              if (idx > Workspace.related)
-                                const SizedBox(height: Workspace.related),
-                              _StaffCard(
-                                person: widget.staff[idx],
+                      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                      final minWidth = (largeStaff ? 180 : 140) * scale;
+                      final columns = MediaQuery.sizeOf(context).width >= 640 &&
+                              constraints.maxWidth >= minWidth * 2 + Workspace.field
+                          ? 2
+                          : 1;
+                      final width = (constraints.maxWidth -
+                              Workspace.field * (columns - 1)) /
+                          columns;
+                      return Wrap(
+                        spacing: Workspace.field,
+                        runSpacing: Workspace.related,
+                        children: [
+                          for (final person in widget.staff)
+                            SizedBox(
+                              width: width,
+                              child: _StaffCard(
+                                person: person,
                                 large: largeStaff,
                                 th: th,
                               ),
-                            ],
-                          ],
-                        );
-                      }
-                      final rowCount = (widget.staff.length + 1) ~/ 2;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var row = 0; row < rowCount; row++) ...[
-                            if (row > Workspace.related)
-                              const SizedBox(height: Workspace.related),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: _StaffCard(
-                                    person: widget.staff[row * 2],
-                                    large: largeStaff,
-                                    th: th,
-                                  ),
-                                ),
-                                const SizedBox(width: Workspace.related),
-                                Expanded(
-                                  child: row * 2 + 1 < widget.staff.length
-                                      ? _StaffCard(
-                                          person: widget.staff[row * 2 + 1],
-                                          large: largeStaff,
-                                          th: th,
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
                             ),
-                          ],
                         ],
                       );
                     },
@@ -488,8 +449,7 @@ class _StaffCard extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(large ? 12 : 8),
-        color: th.bgHover,
-        border: Border.all(color: th.borderSubtle),
+        color: th.roles.track,
       ),
       child: Center(
         child: Icon(
@@ -521,14 +481,9 @@ class _StaffCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(
                 large ? 12 : 8,
               ), // rounded-xl / lg
-              child: Container(
+              child: SizedBox(
                 width: width, // w-16 / size-10
                 height: height, // h-20 / size-10
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: TsundokuTheme.of(context).borderSubtle,
-                  ), // ring-white/10
-                ),
                 child: TsundokuImage(
                   src: person.imageUrl,
                   fit: BoxFit.cover,

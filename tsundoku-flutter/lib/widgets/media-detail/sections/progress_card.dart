@@ -478,12 +478,12 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
           ],
 
           if (widget.total > 0 || _isEmpty)
-            const SizedBox(height: Workspace.tight),
+            SizedBox(height: isCompleted ? Workspace.tight : Workspace.related),
           if (_isEmpty)
             Text(widget.startHint, style: caption)
           else if (isCompleted)
             Wrap(
-              spacing: Workspace.group,
+              spacing: Workspace.inset,
               runSpacing: Workspace.related,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -529,7 +529,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
               ],
             ),
             if (finishEstimate != null) ...[
-              const SizedBox(height: Workspace.field),
+              const SizedBox(height: Workspace.inset),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: Workspace.field,

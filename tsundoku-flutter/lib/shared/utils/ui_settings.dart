@@ -364,7 +364,7 @@ class UiSettingsState {
     this.onCloseAction = OnCloseActionPref.ask,
     this.voiceOptionMemory = const VoiceOptionMemoryMap(),
     this.appIcon = 'default',
-    this.quotesNotesSideBySide = false,
+    this.quotesNotesSideBySide = true,
     this.quotesNotesRatio = 0.5,
     this._searchAliases,
     this.autoExternalSearch = true,
@@ -1481,7 +1481,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
           _readWire(appearance['appIcon'], const {'default', 'alt'}) ??
           device.appIcon,
       quotesNotesSideBySide:
-          quotesNotesSideBySide is bool && quotesNotesSideBySide,
+          quotesNotesSideBySide is bool ? quotesNotesSideBySide : true,
       quotesNotesRatio: quotesNotesRatio is num && quotesNotesRatio.isFinite
           ? quotesNotesRatio.toDouble().clamp(0.0, 1.0)
           : 0.5,
@@ -1802,7 +1802,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       'language': ref.read(app_i18n.i18nProvider).wire,
       'theme': state.theme,
       'appIcon': state.appIcon,
-      'quotesNotesSideBySide': false,
+      'quotesNotesSideBySide': state.quotesNotesSideBySide,
       'quotesNotesRatio': 0.5,
       'castSizeByCategory': state.castSizeByCategory.map(
         (k, v) => MapEntry(k, v.wire),

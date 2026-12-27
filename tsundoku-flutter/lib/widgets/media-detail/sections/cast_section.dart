@@ -412,9 +412,12 @@ class _CastSectionState extends ConsumerState<CastSection> {
                 builder: (context, constraints) {
                   // Use the viewport width and available column capacity when choosing the
                   // grid layout.
+                  final hasVoice = [...overflowEntries, ...supporting]
+                      .any((entry) => entry.sub != null);
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
                   final isTwoCol =
                       MediaQuery.sizeOf(context).width >= 640 &&
-                      constraints.maxWidth >= 260;
+                      constraints.maxWidth >= (hasVoice ? 640 : 360) * scale;
                   return AnimatedSize(
                     duration: TsundokuTheme.of(context)
                         .motion(Workspace.settle),
@@ -449,7 +452,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < entries.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
+            if (i > 0) const SizedBox(height: Workspace.related),
             _RowEntry(entry: entries[i], large: large, th: th),
           ],
         ],
@@ -795,12 +798,9 @@ class _RowEntry extends ConsumerWidget {
               ],
             ),
           ),
-          if (entry.sub != null)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+          if (entry.sub != null) ...[
                 const SizedBox(width: 12),
-                Column(
+                Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
@@ -816,6 +816,8 @@ class _RowEntry extends ConsumerWidget {
                     ),
                     Text(
                       t.mediaDetailUi.voice,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 10, // text-[10px]
                         fontWeight: FontWeight.w600, // font-semibold
@@ -824,7 +826,7 @@ class _RowEntry extends ConsumerWidget {
                       ),
                     ),
                   ],
-                ),
+                )),
                 const SizedBox(width: 12), // gap-3
                 if (hasVoicePhoto)
                   GestureDetector(
@@ -853,8 +855,7 @@ class _RowEntry extends ConsumerWidget {
                   )
                 else
                   _rowPlaceholder(photoW, photoH, th),
-              ],
-            ),
+          ],
         ],
       ),
     );

@@ -2008,13 +2008,15 @@ class UpdateMediaPayload {
     this.isCustomEdited,
   });
 
+  // The server binds clear flags to non-nullable booleans. Sending null
+  // rejects the entire edit, including unrelated changes such as a score.
   Map<String, dynamic> toJson() => <String, dynamic>{
     'title': title,
     'altTitles': altTitles,
     'score': score,
-    'clearScore': clearScore,
+    if (clearScore != null) 'clearScore': clearScore,
     'detailedScoreJson': detailedScoreJson,
-    'clearDetailedScore': clearDetailedScore,
+    if (clearDetailedScore != null) 'clearDetailedScore': clearDetailedScore,
     'status': status?.value,
     'notes': notes,
     'quotesJson': quotesJson,
@@ -2049,9 +2051,9 @@ class UpdateMediaPayload {
     if (network != null) 'network': network,
     if (isAnime != null) 'isAnime': isAnime,
     'userPlatform': userPlatform,
-    'clearUserPlatform': clearUserPlatform,
-    'clearWatchedOn': clearWatchedOn,
-    'clearDropReason': clearDropReason,
+    if (clearUserPlatform != null) 'clearUserPlatform': clearUserPlatform,
+    if (clearWatchedOn != null) 'clearWatchedOn': clearWatchedOn,
+    if (clearDropReason != null) 'clearDropReason': clearDropReason,
     'dropReason': dropReason,
     'dropNotes': dropNotes,
     'watchedOn': watchedOn,

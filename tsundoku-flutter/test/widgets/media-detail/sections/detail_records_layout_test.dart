@@ -61,6 +61,9 @@ void main() {
   ) async {
     final container = await pumpRecords(tester);
     final settings = container.read(uiSettingsProvider.notifier);
+    expect(tester.getTopLeft(quotes).dy, tester.getTopLeft(notes).dy);
+    settings.setQuotesNotesSideBySide(false);
+    await tester.pumpAndSettle();
     expect(tester.getTopLeft(quotes).dx, tester.getTopLeft(notes).dx);
     settings.setQuotesNotesSideBySide(true);
     await tester.pumpAndSettle();

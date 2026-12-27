@@ -235,6 +235,34 @@ void main() {
     expect(find.text('Неизвестный автор'), findsOneWidget); // имя без аперкейса
   });
 
+  testWidgets('staff keep row spacing and alignment with missing photos', (
+    tester,
+  ) async {
+    await pumpCreator(
+      tester,
+      creatorName: '',
+      staff: [
+        for (var i = 0; i < 5; i++)
+          StaffMember(
+            name: 'Contributor with a long family name $i',
+            role: 'Writer',
+            imageUrl: null,
+          ),
+      ],
+    );
+    final photos = find.byIcon(LucideIcons.user);
+    expect(photos, findsNWidgets(5));
+    Offset center(int index) => tester.getCenter(photos.at(index));
+    expect(center(0).dy, center(1).dy);
+    expect(center(2).dx, center(0).dx);
+    expect(center(2).dy - center(0).dy, greaterThan(80));
+    tester.view.physicalSize = const Size(320, 900);
+    await tester.pumpAndSettle();
+    expect(center(1).dx, center(0).dx);
+    expect(center(1).dy - center(0).dy, greaterThan(80));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('staff-карточки: имена + роли, PeopleSizeToggle staff', (
     tester,
   ) async {

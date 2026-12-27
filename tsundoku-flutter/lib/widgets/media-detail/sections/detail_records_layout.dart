@@ -193,14 +193,12 @@ class _DetailRecordsLayoutState extends ConsumerState<DetailRecordsLayout> {
             : requested;
         return TweenAnimationBuilder<double>(
           tween: Tween(end: target),
-          duration: Duration(
-            milliseconds: !split
-                ? 0
-                : _dragRatio == null
-                ? 160
-                : 85,
-          ),
-          curve: Curves.easeOutCubic,
+          duration: !split
+              ? Duration.zero
+              : TsundokuTheme.of(context).motion(
+                  _dragRatio == null ? Workspace.settle : Workspace.quick,
+                ),
+          curve: Workspace.curve,
           builder: (context, value, _) {
             final left = split ? value.clamp(0.0, width) : 0.0;
             final right = split ? width - left : 0.0;

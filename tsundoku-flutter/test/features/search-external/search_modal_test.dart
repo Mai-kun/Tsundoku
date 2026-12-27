@@ -1048,9 +1048,24 @@ void main() {
       expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);
       expect(inPreview(find.byIcon(LucideIcons.layers)), findsOneWidget);
 
+      final before = tester.getRect(entry);
+      Finder inEntry(Finder child) =>
+          find.descendant(of: entry, matching: child).first;
+      final surface = inEntry(find.byType(Material));
+      final ink = inEntry(find.byType(InkWell));
+      final hover = tester.widget<InkWell>(ink).hoverColor!;
+      expect(hover.a, lessThan(1));
+      expect(tester.widget<Material>(surface).color!.a, 0);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       await mouse.moveTo(tester.getCenter(entry));
+      await tester.pump();
+      await tester.pump(Workspace.quick ~/ 2);
+      final mid = tester.widget<Material>(surface).color!;
+      expect(mid.a, greaterThan(0));
+      expect(mid.a, lessThan(1));
+      expect(tester.widget<InkWell>(ink).hoverColor, hover);
+      expect(tester.getRect(entry), before);
       await tester.pumpAndSettle();
       expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
       expect(inPreview(find.text('The preview synopsis.')), findsOneWidget);
@@ -1061,15 +1076,22 @@ void main() {
       await mouse.moveTo(tester.getCenter(inspector));
       await tester.pumpAndSettle();
       expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
+      final scroll = tester.state<ScrollableState>(
+        inPreview(find.byType(Scrollable)),
+      );
+      expect(scroll.position.pixels, 0);
+      await tester.drag(inspector, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, greaterThan(0));
+      expect(tester.getRect(entry), before);
+      expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      final material = tester.widget<Material>(
-        find.descendant(of: entry, matching: find.byType(Material)).first,
-      );
+      final material = tester.widget<Material>(surface);
       final border = material.shape! as RoundedRectangleBorder;
       final theme = TsundokuTheme.of(tester.element(entry));
       expect(material.color, theme.roles.selected);

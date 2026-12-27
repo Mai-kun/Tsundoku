@@ -68,7 +68,14 @@ class QuickSearchResult extends StatelessWidget {
       MediaStatus.dropped => BadgeTone.danger,
     };
 
-    final status = TsundokuBadge(tone: statusTone, child: Text(_status(t)));
+    final value = TextStyle(
+      fontSize: Theme.of(context).textTheme.labelMedium!.fontSize,
+      fontWeight: FontWeight.w600,
+    );
+    final status = TsundokuBadge(
+      tone: statusTone,
+      child: Text(_status(t), style: value),
+    );
     final score = rating == null || rating <= 0
         ? null
         : TsundokuBadge(
@@ -78,7 +85,9 @@ class QuickSearchResult extends StatelessWidget {
               spacing: Workspace.tight,
               children: [
                 const Icon(LucideIcons.star, size: Workspace.iconSmall),
-                Flexible(child: Text(formatNumber(rating, locale))),
+                Flexible(
+                  child: Text(formatNumber(rating, locale), style: value),
+                ),
               ],
             ),
           );

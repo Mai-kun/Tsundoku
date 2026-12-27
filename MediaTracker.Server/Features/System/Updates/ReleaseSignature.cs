@@ -7,6 +7,32 @@ namespace MediaTracker.Server.Features.System.Updates;
 
 internal sealed partial record ReleaseSignature(string Repository, string Tag, string Asset, Uri SignatureUri, string PublicKey)
 {
+    internal const string OfficialRepository = "mai-kun/tsundoku";
+    internal const string OfficialApi = "https://api.github.com";
+    private static readonly Lazy<string?> EmbeddedKey = new(() =>
+    {
+        using var stream = typeof(ReleaseSignature).Assembly.GetManifestResourceStream("Tsundoku.ReleasePublicKey");
+        if (stream is null) return null;
+        using var reader = new StreamReader(stream);
+        return ReadTrustedKey(reader.ReadToEnd(), null);
+    });
+
+    internal static string? ResolveTrustedKey(string repository, string apiBase, string? enabled,
+        string? publicKey, string? publicKeyFile)
+    {
+        if (enabled is not (null or "1")) return null;
+        var official = repository.Equals(OfficialRepository, StringComparison.OrdinalIgnoreCase) &&
+            apiBase.Equals(OfficialApi, StringComparison.OrdinalIgnoreCase);
+        // A broken or ambiguous override must never select the built-in identity.
+        if (publicKey is not null || publicKeyFile is not null)
+        {
+            if (!official && enabled != "1") return null;
+            if (publicKey is not null && publicKeyFile is not null) return null;
+            return ReadTrustedKey(publicKey, publicKeyFile);
+        }
+        return official ? EmbeddedKey.Value : null;
+    }
+
     internal static string? ReadTrustedKey(string? publicKey, string? publicKeyFile)
     {
         const int maxKeyBytes = 16 * 1024;

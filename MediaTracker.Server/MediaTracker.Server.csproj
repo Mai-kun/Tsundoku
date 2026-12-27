@@ -97,6 +97,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="appsettings.json" />
+        <EmbeddedResource Include="Resources\release-public.pem" LogicalName="Tsundoku.ReleasePublicKey" />
     </ItemGroup>
 
     <ItemGroup>

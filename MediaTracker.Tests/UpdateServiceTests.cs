@@ -16,6 +16,48 @@ namespace MediaTracker.Tests;
 
 public sealed class UpdateServiceTests
 {
+    [Fact]
+    public void OfficialDesktopTrust_IsPinnedAndDoesNotFollowFeedOverrides()
+    {
+        var pem = ReleaseSignature.ResolveTrustedKey("Mai-kun/Tsundoku", "https://api.github.com", null, null, null);
+        Assert.NotNull(pem);
+        using var key = RSA.Create();
+        key.ImportFromPem(pem);
+        Assert.Equal(4096, key.KeySize);
+        Assert.Equal("428D518B4C62A9EF95D87EAE3D9B186F2238DA45A39EC238B7976D24383129D8",
+            Convert.ToHexString(SHA256.HashData(key.ExportSubjectPublicKeyInfo())));
+        Assert.Null(ReleaseSignature.ResolveTrustedKey("other/tsundoku", ReleaseSignature.OfficialApi, "1", null, null));
+        Assert.Null(ReleaseSignature.ResolveTrustedKey(ReleaseSignature.OfficialRepository, "https://example.org", "1", null, null));
+    }
+
+    [Fact]
+    public void AdministratorTrust_TakesPrecedenceAndFailsClosed()
+    {
+        static string? Resolve(string? flag, string? pem, string? file) =>
+            ReleaseSignature.ResolveTrustedKey(ReleaseSignature.OfficialRepository, ReleaseSignature.OfficialApi, flag, pem, file);
+
+        using var key = RSA.Create(3072);
+        var pem = key.ExportSubjectPublicKeyInfoPem();
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, pem);
+            Assert.Equal(pem, Resolve("1", null, file));
+            Assert.Equal(pem, Resolve(null, pem, null));
+            Assert.Null(Resolve("0", null, file));
+            Assert.Null(Resolve("0", null, null));
+            Assert.Null(Resolve("invalid", null, null));
+            Assert.Null(Resolve(null, pem, file));
+            Assert.Null(Resolve(null, "broken", null));
+            Assert.Null(Resolve(null, null, "relative.pem"));
+            Assert.Null(Resolve(null, null, file + ".missing"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
         : HttpMessageHandler
     {
@@ -654,6 +696,7 @@ public sealed class UpdateServiceTests
     [InlineData("interrupted download")]
     [InlineData("truncated response")]
     [InlineData("signed nonarchive")]
+    [InlineData("untrusted signer with default settings")]
     public async Task ApplyUpdateAsync_FailedVerificationOrTransferCleansStaging(string scenario)
     {
         const string repository = "mai-kun/tsundoku";
@@ -673,8 +716,8 @@ public sealed class UpdateServiceTests
         if (scenario == "invalid signature") signature[^1] ^= 0x01;
         var variables = new Dictionary<string, string?>
         {
-            ["TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE"] = "1",
-            ["TSUNDOKU_UPDATE_PUBLIC_KEY"] = key.ExportSubjectPublicKeyInfoPem(),
+            ["TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE"] = scenario == "untrusted signer with default settings" ? null : "1",
+            ["TSUNDOKU_UPDATE_PUBLIC_KEY"] = scenario == "untrusted signer with default settings" ? null : key.ExportSubjectPublicKeyInfoPem(),
             ["TSUNDOKU_UPDATE_PUBLIC_KEY_FILE"] = null,
             ["TSUNDOKU_GITHUB_REPO"] = repository,
             ["TSUNDOKU_GITHUB_API_BASE"] = "https://api.github.com",

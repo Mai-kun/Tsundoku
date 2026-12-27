@@ -142,8 +142,8 @@ public sealed class UpdateService(
 
     public async Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken ct)
     {
-        var repo = Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_REPO") ?? "mai-kun/tsundoku";
-        var apiBase = (Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_API_BASE") ?? "https://api.github.com")
+        var repo = Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_REPO") ?? ReleaseSignature.OfficialRepository;
+        var apiBase = (Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_API_BASE") ?? ReleaseSignature.OfficialApi)
             .TrimEnd('/');
         var client = httpClientFactory.CreateClient("GitHubUpdater");
         if (client.DefaultRequestHeaders.UserAgent.Count == 0)
@@ -187,11 +187,12 @@ public sealed class UpdateService(
             isAppImage: isAppImage,
             hasMatchingAsset: asset is not null,
             isTargetWritable: !CommandLineOptions.IsRunningInContainer && IsDirectoryWritable(targetDir));
-        var signature = asset is null || release.draft || release.prerelease ||
-            Environment.GetEnvironmentVariable("TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE") != "1"
+        var signature = asset is null || release.draft || release.prerelease
             ? null
             : ReleaseSignature.Create(repo, release.tag_name, asset, release.assets ?? [],
-                ReleaseSignature.ReadTrustedKey(Environment.GetEnvironmentVariable("TSUNDOKU_UPDATE_PUBLIC_KEY"),
+                ReleaseSignature.ResolveTrustedKey(repo, apiBase,
+                    Environment.GetEnvironmentVariable("TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE"),
+                    Environment.GetEnvironmentVariable("TSUNDOKU_UPDATE_PUBLIC_KEY"),
                     Environment.GetEnvironmentVariable("TSUNDOKU_UPDATE_PUBLIC_KEY_FILE")));
         if (unavailableReason is null && signature is null)
         {

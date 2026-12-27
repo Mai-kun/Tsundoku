@@ -51,6 +51,27 @@ void main() {
   group('buildTsundokuTheme — сборка ThemeData', () {
     final data = buildTsundokuTheme();
 
+    testWidgets('decorated input keeps its text baseline on focus', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: data,
+          home: const Scaffold(
+            body: TextField(decoration: InputDecoration(labelText: 'Key')),
+          ),
+        ),
+      );
+      final text = find.byType(EditableText);
+      final bounds = tester.getRect(text);
+      await tester.tap(text);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(text), bounds);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(text), bounds);
+    });
+
     testWidgets('fontFamily Inter + фон canvas + расширение в дереве', (
       tester,
     ) async {

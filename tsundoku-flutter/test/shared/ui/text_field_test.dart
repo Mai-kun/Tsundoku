@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -476,27 +477,28 @@ void main() {
             (g - 18).abs() <= 10 &&
             (b - 25).abs() <= 10;
 
-        // 1. Border rows across interior x = 100..200
-        int? topBorderY;
-        int? bottomBorderY;
-        for (int y = 0; y < height; y++) {
-          final offset = (y * width + 150) * 4;
-          final r = bytes.getUint8(offset);
-          final g = bytes.getUint8(offset + 1);
-          final b = bytes.getUint8(offset + 2);
-          final a = bytes.getUint8(offset + 3);
-          if (a > 0 && !isInteriorBg(r, g, b) && (r + g + b) > 0) {
-            topBorderY ??= y;
-            bottomBorderY = y;
-          }
+        // A resting field has one bottom rule. Measure against its actual
+        // surface bounds, independently of any text crossing the midpoint.
+        const topBorderY = 0;
+        final bottomBorderY = height - 1;
+        bool filledAt(int y) {
+          final offset = (y * width + width - 20) * 4;
+          expect(bytes.getUint8(offset + 3), 255);
+          return isInteriorBg(
+            bytes.getUint8(offset),
+            bytes.getUint8(offset + 1),
+            bytes.getUint8(offset + 2),
+          );
         }
-        expect(topBorderY, isNotNull);
-        expect(bottomBorderY, isNotNull);
+
+        expect(filledAt(topBorderY), isTrue);
+        expect(filledAt(bottomBorderY - 1), isTrue);
+        expect(filledAt(bottomBorderY), isFalse);
 
         // 2. Prefix search icon ink rows (x = 10..30, inside top/bottom border)
         int? iconTopY;
         int? iconBottomY;
-        for (int y = topBorderY! + 2; y <= bottomBorderY! - 2; y++) {
+        for (int y = topBorderY + 2; y <= bottomBorderY - 2; y++) {
           for (int x = 10; x <= 30; x++) {
             final offset = (y * width + x) * 4;
             final r = bytes.getUint8(offset);
@@ -696,28 +698,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final metrics = await tester.runAsync(() async {
+      Future<ByteData> pixels() async {
         final boundary =
             boundaryKey.currentContext!.findRenderObject()!
                 as RenderRepaintBoundary;
-        final ui.Image image = await boundary.toImage(pixelRatio: 1.0);
-        final byteData = await image.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
-        );
-        image.dispose();
-        final bytes = byteData!;
-        final width = image.width;
-        final height = image.height;
+        final image = await boundary.toImage(pixelRatio: 1.0);
+        try {
+          return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        } finally {
+          image.dispose();
+        }
+      }
+
+      final size = tester.getSize(find.byKey(boundaryKey));
+      final width = size.width.toInt();
+      final height = size.height.toInt();
+      final ink = await tester.runAsync(pixels);
+      controller.clear();
+      await tester.pumpAndSettle();
+      final blank = await tester.runAsync(pixels);
+      // Subtract the same empty field so even the antialiased corners of
+      // the resting rule cannot be mistaken for text ink.
+      final metrics = (() {
         int? topInk, bottomInk, leftInk, rightInk;
-        for (int y = 2; y < height - 2; y++) {
-          for (int x = 2; x < width - 2; x++) {
+        for (int y = 0; y < height; y++) {
+          for (int x = 0; x < width; x++) {
             final offset = (y * width + x) * 4;
-            final r = bytes.getUint8(offset);
-            final g = bytes.getUint8(offset + 1);
-            final b = bytes.getUint8(offset + 2);
-            if ((r - 15).abs() > 20 ||
-                (g - 18).abs() > 20 ||
-                (b - 25).abs() > 20) {
+            if (ink!.getUint32(offset) != blank!.getUint32(offset)) {
               topInk ??= y;
               bottomInk = y;
               if (leftInk == null || x < leftInk) leftInk = x;
@@ -735,10 +742,10 @@ void main() {
           topMargin: topInk - 1,
           bottomMargin: (height - 2) - bottomInk,
         );
-      });
+      })();
 
       expect(
-        (metrics!.leftMargin - metrics.rightMargin).abs(),
+        (metrics.leftMargin - metrics.rightMargin).abs(),
         lessThanOrEqualTo(2),
         reason: 'Horizontal centering mismatch: $metrics',
       );

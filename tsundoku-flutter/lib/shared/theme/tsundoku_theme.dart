@@ -371,13 +371,25 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
   );
 }
 
+// Keep the same label, padding and alignment geometry as the focus/error
+// outlines. A regular underline changes the editable baseline on focus.
+class _FieldBaseline extends UnderlineInputBorder {
+  const _FieldBaseline({
+    required super.borderSide,
+    required super.borderRadius,
+  });
+
+  @override
+  bool get isOutline => true;
+}
+
 InputDecorationThemeData _inputs(VisualRoles r, bool compact) {
   OutlineInputBorder outline(Color color, [double width = 1]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
         borderSide: BorderSide(color: color, width: width),
       );
-  final resting = UnderlineInputBorder(
+  final resting = _FieldBaseline(
     borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
     borderSide: BorderSide(color: r.input),
   );

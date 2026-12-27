@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_progress_controls.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_title_block.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
+import 'package:tsundoku_flutter/widgets/media-card/poster_card_surface.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
 /// Widget-тесты `MediaGrid.svelte`: состояния (loading/error/empty),
@@ -118,15 +119,12 @@ void main() {
               tester.getTopLeft(find.text('Тайтл m0')).dy,
               greaterThan(image.bottom),
             );
-            expect(find.text('25%'), findsOneWidget);
-            expect(
-              tester
-                  .widget<LinearProgressIndicator>(
-                    find.byType(LinearProgressIndicator),
-                  )
-                  .value,
-              .25,
-            );
+            expect(find.text('25%'), findsNothing);
+            expect(find.byType(CardProgressReadout), findsNothing);
+            expect(find.byType(LinearProgressIndicator), findsNothing);
+            final tile = tester.getRect(find.byType(MediaCard).first);
+            final caption = tester.getRect(find.byType(CardTitleBlock).first);
+            expect(tile.bottom, closeTo(caption.bottom, 1));
             expect(find.byType(CardProgressControls), findsNothing);
           }
         }
@@ -138,7 +136,7 @@ void main() {
     (i18n.Locale.en, 'Long title\nSecond line\nHidden line', '11 pp.', '9 h'),
     (i18n.Locale.ru, 'Заголовок\nВторая строка\nТретья', '11 стр.', '9 ч.'),
   ]) {
-    testWidgets('mixed progress labels stay aligned on hover in $locale', (
+    testWidgets('mixed captions stay aligned on hover in $locale', (
       tester,
     ) async {
       final rows = [
@@ -170,33 +168,93 @@ void main() {
           ),
         ),
       );
-      final labels = [find.text('50%'), find.text(pages), find.text(hours)];
       final blocks = find.byType(CardTitleBlock);
-      final line = tester.getTopLeft(labels.first).dy;
-      for (final (index, label) in labels.indexed) {
-        expect(tester.getTopLeft(label).dy, line);
-        expect(tester.getBottomLeft(blocks.at(index)).dy, line);
+      for (final label in ['50%', pages, hours]) {
+        expect(find.text(label), findsNothing);
       }
-      final track = find.byType(LinearProgressIndicator);
-      expect(track, findsOneWidget);
-      expect(
-        tester.getTopLeft(track).dy - tester.getBottomLeft(labels.first).dy,
-        Workspace.micro,
-      );
-      final caption = tester.getRect(labels[1]);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(blocks, findsNWidgets(3));
+      final caption = tester.getRect(blocks.at(1));
+      for (final i in [0, 2]) {
+        final block = tester.getRect(blocks.at(i));
+        expect(block.top, caption.top);
+        expect(block.bottom, caption.bottom);
+      }
+      final poster = find.byType(MediaPoster).at(1);
+      final cover = tester.getRect(poster);
+      final element = tester.element(poster);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(find.text(title)));
       await tester.pump();
-      expect(find.byType(CardProgressControls), findsOneWidget);
-      expect(tester.getRect(labels[1]), caption);
+      await tester.pump(Workspace.quick ~/ 2);
+      expect(find.byType(CardProgressControls), findsNothing);
+      expect(tester.getRect(blocks.at(1)), caption);
+      expect(tester.getRect(poster), cover);
+      expect(tester.element(poster), same(element));
       await mouse.removePointer();
       await tester.pumpAndSettle();
-      expect(tester.getRect(labels[1]), caption);
+      expect(tester.getRect(blocks.at(1)), caption);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('selection hover keeps the poster, title and progress visible', (
+  testWidgets('all six categories open details without hover progress edits', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    final rows = [
+      for (final id in ['tvshow', 'anime', 'movie', 'book', 'manga', 'game'])
+        MediaItem.fromJson({
+          'id': id,
+          'type': id == 'anime' ? 'tvshow' : id,
+          'isAnime': id == 'anime',
+          'title': 'Media $id',
+          'status': 1,
+          'createdAt': '2024-01-01T00:00:00Z',
+        }),
+    ];
+    await pumpSlivers(
+      tester,
+      MediaGrid(items: rows, onOpen: (item) => opened.add(item.id)),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(800, 890));
+    for (final row in rows) {
+      final card = find.byKey(ValueKey(row.id));
+      final poster = find.descendant(
+        of: card,
+        matching: find.byType(MediaPoster),
+      );
+      final point = tester.getBottomLeft(poster) +
+          Offset(tester.getSize(poster).width / 2, -Workspace.group);
+      await mouse.moveTo(point);
+      await tester.pump();
+      await tester.pump(Workspace.quick ~/ 2);
+      final overlay = find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.position == DecorationPosition.foreground,
+        ),
+      );
+      final decoration = tester.widget<DecoratedBox>(overlay.first).decoration
+          as BoxDecoration;
+      final theme = TsundokuTheme.of(tester.element(card));
+      expect(decoration.border, isNull);
+      expect(decoration.color!.a, greaterThan(0));
+      expect(decoration.color!.a, lessThan(theme.roles.focusOverlay.a));
+      await tester.pump(Workspace.quick ~/ 2);
+      expect(find.byType(CardProgressControls), findsNothing);
+      expect(find.byType(CardProgressReadout), findsNothing);
+      await tester.tapAt(point);
+      await tester.pump();
+      expect(opened.last, row.id);
+    }
+    expect(opened, rows.map((row) => row.id));
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('selection hover keeps the poster, title and author visible', (
     tester,
   ) async {
     const frame = ValueKey('selection-frame');
@@ -232,7 +290,11 @@ void main() {
                   MediaGrid(
                     items: [
                       item('book')
-                          .copyWithFields(currentPage: 3, totalPages: 12),
+                          .copyWithFields(
+                            author: 'Writer',
+                            currentPage: 3,
+                            totalPages: 12,
+                          ),
                       item('art').copyWithFields(coverUrl: cover),
                     ],
                     selectedIds: const {'art'},
@@ -248,13 +310,13 @@ void main() {
     final poster = find.byType(MediaPoster).first;
     final art = find.byType(MediaPoster).last;
     final title = find.text('Тайтл book');
-    final progress = find.byType(LinearProgressIndicator);
+    final author = find.text('Writer');
     final origin = tester.getTopLeft(find.byKey(frame));
     final regions = {
       'poster': tester.getRect(poster).deflate(Workspace.touch),
       'art': tester.getRect(art).deflate(Workspace.touch),
       'title': tester.getRect(title),
-      'progress': tester.getRect(progress),
+      'author': tester.getRect(author),
     };
     // An opaque ink layer can hide the child even when it stays mounted.
     Future<void> checkContent() async {
@@ -575,27 +637,13 @@ void main() {
 
       for (int i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        final activeAnimatedHover = tester
-            .widgetList<AnimatedOpacity>(
-              find.ancestor(
-                of: find.byType(CardProgressControls),
-                matching: find.byType(AnimatedOpacity),
-              ),
-            )
-            .where((w) => w.opacity > 0.0)
-            .length;
-        final activeStaticHover = tester
-            .widgetList<Opacity>(
-              find.ancestor(
-                of: find.byType(CardProgressControls),
-                matching: find.byType(Opacity),
-              ),
-            )
-            .where((w) => w.opacity > 0.0)
-            .length;
+        final tiles = tester.widgetList<PosterCardSurface>(
+          find.byType(PosterCardSurface),
+        );
+        expect(tiles, isNotEmpty);
         expect(
-          activeAnimatedHover + activeStaticHover,
-          0,
+          tiles.any((tile) => tile.hovered),
+          isFalse,
           reason:
               'Cards sliding under a stationary cursor must not activate hover overlays during scroll (frame $i)',
         );

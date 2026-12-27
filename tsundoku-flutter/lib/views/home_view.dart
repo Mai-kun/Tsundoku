@@ -712,7 +712,6 @@ class _HomeViewState extends ConsumerState<HomeView>
             timeBudget: _timeBudget,
             onRetry: _refresh,
             onOpen: widget.onOpen,
-            onProgress: _updateProgress,
             onProgressCommitted: widget.onMediaChanged,
             onStatusChange: (item, status) {
               if (!isCurrentServerData ||
@@ -731,9 +730,6 @@ class _HomeViewState extends ConsumerState<HomeView>
             onDelete: _removeItem,
             onEdit: widget.onEdit,
             onGroupCreated: widget.onGroupCreated,
-            onEpisodeStep: (item, watched) => ref
-                .read(optimisticProgressProvider.notifier)
-                .reconcile(item.id, watched, cycleToken: item.cycleToken),
           ),
         ),
       ],
@@ -1360,19 +1356,6 @@ class _HomeViewState extends ConsumerState<HomeView>
         _homeCache.set(homeKey, _items);
       }
     });
-  }
-
-  // Repeat writes are sent directly by CardProgressState with the originating
-  // token. This legacy callback must never acquire a token from a newer row.
-  Future<void> _updateProgress(String id, int value) async {
-    if (!isCurrentServerData) return;
-    for (final item in _items) {
-      if (item.id == id && item.cycleToken == null) {
-        _replaceItem(id, writeCardProgress(item, value));
-        break;
-      }
-    }
-    await ref.read(apiClientProvider).setProgress(id, value);
   }
 
   Future<void> _removeItem(MediaItem item) async {

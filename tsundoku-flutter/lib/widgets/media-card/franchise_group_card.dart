@@ -74,6 +74,8 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
           focusNode: _cardFocus,
           onFocusChange: (focused) => setState(() => _focused = focused),
           onHover: (hovered) => setState(() => _hovered = hovered),
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
           onTap: open == null || presentationSaving ? null : () => open(item),
           onSecondaryTapUp: (details) => showCardMenu(details.globalPosition),
           onLongPress: showCardMenu,
@@ -104,7 +106,6 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: layer == 0 ? theme.bgCard : theme.bgElevated,
-                        border: Border.all(color: theme.borderStrong),
                         borderRadius: radius,
                       ),
                     ),

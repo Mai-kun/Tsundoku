@@ -635,7 +635,6 @@ class ListsViewState extends ConsumerState<ListsView>
     );
     final grid = MediaGrid(
       items: selected.items,
-      showProgress: false,
       loading: _loading,
       error: _error.isNotEmpty ? _error : null,
       onRetry: summary != null ? () => openList(summary) : null,

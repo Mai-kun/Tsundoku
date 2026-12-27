@@ -32,18 +32,19 @@ class PosterCardSurface extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Container(
-            foregroundDecoration: focused || hovered
-                ? BoxDecoration(
-                    borderRadius: borderRadius,
-                    border: Border.all(
-                      color: focused ? theme.roles.ring : theme.roles.input,
-                      width: focused
-                          ? Workspace.focusWidth
-                          : Workspace.hairline,
-                    ),
-                  )
-                : null,
+          child: AnimatedContainer(
+            duration: theme.motion(Workspace.quick),
+            curve: Workspace.curve,
+            foregroundDecoration: BoxDecoration(
+              color: hovered ? theme.roles.focusOverlay : Colors.transparent,
+              borderRadius: borderRadius,
+              border: focused
+                  ? Border.all(
+                      color: theme.roles.ring,
+                      width: Workspace.focusWidth,
+                    )
+                  : null,
+            ),
             child: ClipRRect(
               borderRadius: borderRadius,
               child: Stack(

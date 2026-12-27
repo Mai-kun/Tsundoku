@@ -411,8 +411,10 @@ class _CastSectionState extends ConsumerState<CastSection> {
                 builder: (context, constraints) {
                   // Use the viewport width and available column capacity when choosing the
                   // grid layout.
-                  final hasVoice = [...overflowEntries, ...supporting]
-                      .any((entry) => entry.sub != null);
+                  final hasVoice = [
+                    ...overflowEntries,
+                    ...supporting,
+                  ].any((entry) => entry.sub != null);
                   final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
                   final isTwoCol =
                       MediaQuery.sizeOf(context).width >= 640 &&
@@ -798,62 +800,64 @@ class _RowEntry extends ConsumerWidget {
             ),
           ),
           if (entry.sub != null) ...[
-                const SizedBox(width: 12),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      entry.sub!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: large ? 14 : 12,
-                        height: 1.375,
-                        fontWeight: FontWeight.w700,
-                        color: TsundokuTheme.of(context).textPrimary,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    entry.sub!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: large ? 14 : 12,
+                      height: 1.375,
+                      fontWeight: FontWeight.w700,
+                      color: TsundokuTheme.of(context).textPrimary,
+                    ),
+                  ),
+                  Text(
+                    t.mediaDetailUi.voice,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10, // text-[10px]
+                      fontWeight: FontWeight.w600, // font-semibold
+                      letterSpacing: 0.6, // tracking-wider
+                      color: th.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12), // gap-3
+            if (hasVoicePhoto)
+              GestureDetector(
+                onTap: () {
+                  ref
+                      .read(lightboxProvider.notifier)
+                      .openLightbox(entry.voicePhotoUrl, entry.sub);
+                },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: photoW,
+                    height: photoH,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: TsundokuTheme.of(context).borderSubtle,
                       ),
                     ),
-                    Text(
-                      t.mediaDetailUi.voice,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10, // text-[10px]
-                        fontWeight: FontWeight.w600, // font-semibold
-                        letterSpacing: 0.6, // tracking-wider
-                        color: th.textMuted,
-                      ),
+                    child: TsundokuImage(
+                      src: entry.voicePhotoUrl,
+                      fit: BoxFit.cover,
+                      errorWidget: _rowPlaceholder(photoW, photoH, th),
                     ),
-                  ],
-                )),
-                const SizedBox(width: 12), // gap-3
-                if (hasVoicePhoto)
-                  GestureDetector(
-                    onTap: () {
-                      ref
-                          .read(lightboxProvider.notifier)
-                          .openLightbox(entry.voicePhotoUrl, entry.sub);
-                    },
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        width: photoW,
-                        height: photoH,
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: TsundokuTheme.of(context).borderSubtle,
-                          ),
-                        ),
-                        child: TsundokuImage(
-                          src: entry.voicePhotoUrl,
-                          fit: BoxFit.cover,
-                          errorWidget: _rowPlaceholder(photoW, photoH, th),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  _rowPlaceholder(photoW, photoH, th),
+                  ),
+                ),
+              )
+            else
+              _rowPlaceholder(photoW, photoH, th),
           ],
         ],
       ),

@@ -587,7 +587,9 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   details: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TsundokuSectionHeader(t.serverConnect.serversAndConnections),
+                      TsundokuSectionHeader(
+                        t.serverConnect.serversAndConnections,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         t.serverConnect.serversAndConnectionsDescription,
@@ -750,7 +752,9 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TsundokuSectionHeader(t.settingsModal.confirmMemory.title),
+                      TsundokuSectionHeader(
+                        t.settingsModal.confirmMemory.title,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         t.settingsModal.confirmMemory.hint(

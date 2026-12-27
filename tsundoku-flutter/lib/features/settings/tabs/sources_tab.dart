@@ -896,7 +896,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          TsundokuSectionHeader(t.settingsModal.sources.offline.title),
+                          TsundokuSectionHeader(
+                            t.settingsModal.sources.offline.title,
+                          ),
                           if (totalTitles > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -1346,7 +1348,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      TsundokuSectionHeader(t.settingsModal.sources.proxy.title),
+                      TsundokuSectionHeader(
+                        t.settingsModal.sources.proxy.title,
+                      ),
                       if (_proxySettings?.enabled == true && proxyReady)
                         TsundokuBadge(
                           tone: BadgeTone.success,
@@ -1768,7 +1772,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         ? theme.success
         : theme.textMuted;
     final actions = [
-      if (!proxyReady && _proxySettings != null && widget.onConfigureProxy != null)
+      if (!proxyReady &&
+          _proxySettings != null &&
+          widget.onConfigureProxy != null)
         TextButton.icon(
           onPressed: widget.onConfigureProxy,
           icon: const Icon(LucideIcons.settings, size: Workspace.iconSmall),

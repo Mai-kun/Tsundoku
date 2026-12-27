@@ -894,9 +894,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           children: [
             Icon(LucideIcons.shield, size: 16, color: theme.accentSoft),
             const SizedBox(width: 8),
-            Expanded(
-              child: TsundokuSectionHeader(i18n.policyTitle),
-            ),
+            Expanded(child: TsundokuSectionHeader(i18n.policyTitle)),
             if (_isLoadingPolicy && _authRequirementMode == null)
               const SizedBox(
                 width: 14,

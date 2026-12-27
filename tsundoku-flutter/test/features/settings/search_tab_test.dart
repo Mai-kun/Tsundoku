@@ -20,7 +20,14 @@ class _CapturingAdapter implements HttpClientAdapter {
   final bool includeOfflineInPriority;
   final List<Map<String, dynamic>> offlineDatabases;
 
-  List<dynamic> categoryOrder = ['anime', 'manga', 'movie', 'tvshow', 'game', 'book'];
+  List<dynamic> categoryOrder = [
+    'anime',
+    'manga',
+    'movie',
+    'tvshow',
+    'game',
+    'book',
+  ];
   final savedPriorities = <String, dynamic>{};
 
   _CapturingAdapter({
@@ -98,7 +105,8 @@ class _CapturingAdapter implements HttpClientAdapter {
     }
 
     if (path == '/api/settings/unified' && options.method == 'PATCH') {
-      final priorities = (options.data as Map)['sourcesAndSearch']?['sourcePriorities'];
+      final priorities =
+          (options.data as Map)['sourcesAndSearch']?['sourcePriorities'];
       if (priorities is Map) savedPriorities.addAll(priorities.cast());
       return ResponseBody.fromString(
         jsonEncode(options.data),
@@ -504,7 +512,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(inRow(first, 'Отключен'), findsOneWidget);
     expect(inRow(next, 'Основной'), findsOneWidget);
-    expect(tester.getTopLeft(first).dy, greaterThan(tester.getTopLeft(next).dy));
+    expect(
+      tester.getTopLeft(first).dy,
+      greaterThan(tester.getTopLeft(next).dy),
+    );
   });
 
   testWidgets('narrow priority groups reflow without hiding availability', (

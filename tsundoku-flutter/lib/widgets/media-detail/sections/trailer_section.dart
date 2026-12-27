@@ -55,12 +55,17 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
     if (videoId == null || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(videoId)) {
       return Row(
         children: [
-          Icon(LucideIcons.film, size: Workspace.iconSmall, color: th.textMuted),
+          Icon(
+            LucideIcons.film,
+            size: Workspace.iconSmall,
+            color: th.textMuted,
+          ),
           const SizedBox(width: Workspace.related),
           Expanded(
             child: Text(
               t.detail.trailerNotFound,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.textMuted),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: th.textMuted),
             ),
           ),
         ],

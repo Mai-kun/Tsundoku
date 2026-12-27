@@ -1102,7 +1102,7 @@ void main() {
     await tester.tap(anchor);
     await tester.pump();
     expect(find.byKey(const ValueKey('rating-surface')), findsNothing);
-    pending.complete(jsonBody({...media, 'notes':'Late note'}));
+    pending.complete(jsonBody({...media, 'notes': 'Late note'}));
     await tester.pumpAndSettle();
     expect(overview(tester).media.notes, 'Late note');
     expect(tester.widget<TsundokuButton>(anchor).disabled, isFalse);
@@ -2017,42 +2017,51 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('source and trailer links hand off exact URLs without editing the work', (
-    tester,
-  ) async {
-    final writes = <String>[];
-    await pumpView(tester, handler: (request) {
-      if (request.method != 'GET' && request.uri.path == '/api/media/m1') {
-        writes.add(request.method);
+  testWidgets(
+    'source and trailer links hand off exact URLs without editing the work',
+    (tester) async {
+      final writes = <String>[];
+      await pumpView(
+        tester,
+        handler: (request) {
+          if (request.method != 'GET' && request.uri.path == '/api/media/m1') {
+            writes.add(request.method);
+          }
+          return jsonBody(
+            mediaPayload({
+              'trailerVideoId': 'abcdefghijk',
+              'linkedSources': [
+                {'source': 'anilist', 'externalId': '42', 'isPrimary': true},
+              ],
+            }),
+          );
+        },
+      );
+      final previous = platformService;
+      addTearDown(() => platformService = previous);
+      final platform = _LinkPlatform();
+      platformService = platform;
+      for (final (panel, icon) in [
+        (LinkedSourcesSection, LucideIcons.externalLink),
+        (TrailerSection, LucideIcons.arrowUpRight),
+      ]) {
+        final action = find.descendant(
+          of: find.byType(panel),
+          matching: find.byIcon(icon),
+        );
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        await tester.tap(action);
+        await tester.pumpAndSettle();
       }
-      return jsonBody(mediaPayload({
-        'trailerVideoId': 'abcdefghijk',
-        'linkedSources': [
-          {'source':'anilist', 'externalId':'42', 'isPrimary':true},
-        ],
-      }));
-    });
-    final previous = platformService;
-    addTearDown(() => platformService = previous);
-    final platform = _LinkPlatform();
-    platformService = platform;
-    for (final (panel, icon) in [
-      (LinkedSourcesSection, LucideIcons.externalLink),
-      (TrailerSection, LucideIcons.arrowUpRight),
-    ]) {
-      final action = find.descendant(of: find.byType(panel), matching: find.byIcon(icon));
-      await tester.ensureVisible(action);
-      await tester.pumpAndSettle();
-      await tester.tap(action);
-      await tester.pumpAndSettle();
-    }
-    expect(platform.opened, [
-      'https://anilist.co/manga/42',
-      'https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1',
-    ]);
-    expect(writes, isEmpty);
-    await flushTimers(tester);
-  });
+      expect(platform.opened, [
+        'https://anilist.co/manga/42',
+        'https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1',
+      ]);
+      expect(writes, isEmpty);
+      await flushTimers(tester);
+    },
+  );
 
   testWidgets('personal rating survives the desktop pointer crossing', (
     tester,
@@ -2088,7 +2097,8 @@ void main() {
     final direction = (target.dy - rect.center.dy).sign;
     // Pause halfway through the gap between the star and the menu.
     await mouse.moveTo(
-      rect.center + Offset(0, direction * (rect.height + Workspace.related) / 2),
+      rect.center +
+          Offset(0, direction * (rect.height + Workspace.related) / 2),
     );
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
@@ -2112,12 +2122,14 @@ void main() {
           final data = options.data;
           writes.add(data is String ? jsonDecode(data) as Map : data as Map);
         }
-        return jsonBody(mediaPayload({
-          'score': writes.isEmpty ? 7 : null,
-          'notes': 'Current note',
-          'trailerVideoId': 'abcdefghijk',
-          'cycleToken': 'attempt-two',
-        }));
+        return jsonBody(
+          mediaPayload({
+            'score': writes.isEmpty ? 7 : null,
+            'notes': 'Current note',
+            'trailerVideoId': 'abcdefghijk',
+            'cycleToken': 'attempt-two',
+          }),
+        );
       },
     );
     await tester.tap(
@@ -2147,7 +2159,9 @@ void main() {
     ResponseBody server(RequestOptions options) {
       if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
         final body = options.data as Map;
-        if (body.entries.any((e) => e.key.toString().startsWith('clear') && e.value is! bool)) {
+        if (body.entries.any(
+          (e) => e.key.toString().startsWith('clear') && e.value is! bool,
+        )) {
           return jsonBody({'detail': 'Invalid flag'}, 400);
         }
         writes.add(body['score'] as int);
@@ -2170,10 +2184,11 @@ void main() {
       await tester.ensureVisible(choice);
       await tester.pumpAndSettle();
       if (n == 10) {
-        Focus.of(tester.element(find.descendant(
-          of: choice,
-          matching: find.text('10'),
-        ))).requestFocus();
+        Focus.of(
+          tester.element(
+            find.descendant(of: choice, matching: find.text('10')),
+          ),
+        ).requestFocus();
         await tester.pumpAndSettle();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pump();
@@ -2185,133 +2200,171 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(writes.last, n);
-      expect(find.descendant(of: anchor, matching: find.text('$n')), findsOneWidget);
+      expect(
+        find.descendant(of: anchor, matching: find.text('$n')),
+        findsOneWidget,
+      );
       expect(choice, findsNothing);
     }
-    expect(writes, [1,2,3,4,5,6,7,8,9,10]);
+    expect(writes, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     await flushTimers(tester);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await pumpView(tester, handler: server);
-    expect(find.descendant(of: anchor, matching: find.text('10')), findsOneWidget);
-    await flushTimers(tester);
-  });
-
-  testWidgets('criteria animate, accept a slider edit and persist the average', (
-    tester,
-  ) async {
-    final writes = <Map>[];
-    await pumpView(tester, handler: (options) {
-      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
-        writes.add(options.data as Map);
-      }
-      return jsonBody(mediaPayload({}));
-    });
-    await tester.tap(find.byKey(const ValueKey('personal-rating')));
-    await tester.pumpAndSettle();
-    final popup = find.byKey(const ValueKey('rating-surface'));
-    final initial = tester.getSize(popup);
-    await tester.tap(find.text('По критериям'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    final intermediate = tester.getSize(popup);
-    await tester.pumpAndSettle();
-    final expanded = tester.getSize(popup);
-    expect(intermediate.height, greaterThan(initial.height));
-    expect(intermediate.height, lessThan(expanded.height));
-    final slider = find.descendant(of: popup, matching: find.byType(Slider)).first;
-    await tester.ensureVisible(slider);
-    await tester.pumpAndSettle();
-    final bar = tester.getRect(slider);
-    await tester.tapAt(Offset(bar.right - 4, bar.center.dy));
-    await tester.pumpAndSettle();
-    final save = find.descendant(
-      of: popup,
-      matching: find.textContaining('Сохранить ('),
+    expect(
+      find.descendant(of: anchor, matching: find.text('10')),
+      findsOneWidget,
     );
-    await tester.ensureVisible(save);
-    await tester.pumpAndSettle();
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-    expect(writes.single['score'], 10);
-    expect(jsonDecode(writes.single['detailedScoreJson'] as String), {'story':10});
-    expect(popup, findsNothing);
     await flushTimers(tester);
   });
 
-  testWidgets('clearing one criterion and saving criteria alone retains the score', (
-    tester,
-  ) async {
-    final writes = <Map>[];
-    final container = await pumpView(tester, handler: (options) {
-      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
-        writes.add(options.data as Map);
-      }
-      return jsonBody(mediaPayload({
-        'score': 4,
-        'detailedScoreJson': '{"story":7,"visuals":9}',
-      }));
-    });
-    final anchor = find.byKey(const ValueKey('personal-rating'));
-    await tester.tap(anchor);
-    await tester.pumpAndSettle();
-    final popup = find.byKey(const ValueKey('rating-surface'));
-    await tester.tap(find.text('По критериям'));
-    await tester.pumpAndSettle();
-    final clear = find.byKey(const ValueKey('rating-clear-story'));
-    await tester.ensureVisible(clear);
-    await tester.pumpAndSettle();
-    await tester.tap(clear);
-    await tester.pumpAndSettle();
-    final save = find.descendant(of: popup, matching: find.text('Только критерии'));
-    await tester.ensureVisible(save);
-    await tester.pumpAndSettle();
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-    expect(writes.single['score'], isNull);
-    expect(writes.single['clearScore'], isNot(true));
-    expect(jsonDecode(writes.single['detailedScoreJson'] as String), {'visuals':9});
-    expect(container.read(mediaDetailCacheProvider).peek('m1')!.score, 4);
-    expect(find.descendant(of: anchor, matching: find.text('4')), findsOneWidget);
-    await flushTimers(tester);
-  });
+  testWidgets(
+    'criteria animate, accept a slider edit and persist the average',
+    (tester) async {
+      final writes = <Map>[];
+      await pumpView(
+        tester,
+        handler: (options) {
+          if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+            writes.add(options.data as Map);
+          }
+          return jsonBody(mediaPayload({}));
+        },
+      );
+      await tester.tap(find.byKey(const ValueKey('personal-rating')));
+      await tester.pumpAndSettle();
+      final popup = find.byKey(const ValueKey('rating-surface'));
+      final initial = tester.getSize(popup);
+      await tester.tap(find.text('По критериям'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final intermediate = tester.getSize(popup);
+      await tester.pumpAndSettle();
+      final expanded = tester.getSize(popup);
+      expect(intermediate.height, greaterThan(initial.height));
+      expect(intermediate.height, lessThan(expanded.height));
+      final slider = find
+          .descendant(of: popup, matching: find.byType(Slider))
+          .first;
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(slider);
+      await tester.tapAt(Offset(bar.right - 4, bar.center.dy));
+      await tester.pumpAndSettle();
+      final save = find.descendant(
+        of: popup,
+        matching: find.textContaining('Сохранить ('),
+      );
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(writes.single['score'], 10);
+      expect(jsonDecode(writes.single['detailedScoreJson'] as String), {
+        'story': 10,
+      });
+      expect(popup, findsNothing);
+      await flushTimers(tester);
+    },
+  );
 
-  testWidgets('rating locks until the server responds and recovers after failure', (
-    tester,
-  ) async {
-    final pending = Completer<ResponseBody>();
-    var writes = 0;
-    await pumpView(tester, handler: (options) {
-      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
-        if (++writes == 1) return pending.future;
-        return jsonBody(mediaPayload({'score':9}));
-      }
-      return jsonBody(mediaPayload({'score':4}));
-    });
-    final anchor = find.byKey(const ValueKey('personal-rating'));
-    final choice = find.byKey(const ValueKey('personal-rating-9'));
-    await tester.tap(anchor);
-    await tester.pumpAndSettle();
-    await tester.tap(choice);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.widget<TsundokuButton>(anchor).loading, isTrue);
-    await tester.tap(anchor);
-    await tester.pump();
-    expect(choice, findsNothing);
-    expect(writes, 1);
-    pending.complete(jsonBody({'detail':'Synthetic failure'}, 400));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: anchor, matching: find.text('4')), findsOneWidget);
-    await tester.tap(anchor);
-    await tester.pumpAndSettle();
-    await tester.tap(choice);
-    await tester.pumpAndSettle();
-    expect(writes, 2);
-    expect(find.descendant(of: anchor, matching: find.text('9')), findsOneWidget);
-    await flushTimers(tester);
-  });
+  testWidgets(
+    'clearing one criterion and saving criteria alone retains the score',
+    (tester) async {
+      final writes = <Map>[];
+      final container = await pumpView(
+        tester,
+        handler: (options) {
+          if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+            writes.add(options.data as Map);
+          }
+          return jsonBody(
+            mediaPayload({
+              'score': 4,
+              'detailedScoreJson': '{"story":7,"visuals":9}',
+            }),
+          );
+        },
+      );
+      final anchor = find.byKey(const ValueKey('personal-rating'));
+      await tester.tap(anchor);
+      await tester.pumpAndSettle();
+      final popup = find.byKey(const ValueKey('rating-surface'));
+      await tester.tap(find.text('По критериям'));
+      await tester.pumpAndSettle();
+      final clear = find.byKey(const ValueKey('rating-clear-story'));
+      await tester.ensureVisible(clear);
+      await tester.pumpAndSettle();
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      final save = find.descendant(
+        of: popup,
+        matching: find.text('Только критерии'),
+      );
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(writes.single['score'], isNull);
+      expect(writes.single['clearScore'], isNot(true));
+      expect(jsonDecode(writes.single['detailedScoreJson'] as String), {
+        'visuals': 9,
+      });
+      expect(container.read(mediaDetailCacheProvider).peek('m1')!.score, 4);
+      expect(
+        find.descendant(of: anchor, matching: find.text('4')),
+        findsOneWidget,
+      );
+      await flushTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'rating locks until the server responds and recovers after failure',
+    (tester) async {
+      final pending = Completer<ResponseBody>();
+      var writes = 0;
+      await pumpView(
+        tester,
+        handler: (options) {
+          if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+            if (++writes == 1) return pending.future;
+            return jsonBody(mediaPayload({'score': 9}));
+          }
+          return jsonBody(mediaPayload({'score': 4}));
+        },
+      );
+      final anchor = find.byKey(const ValueKey('personal-rating'));
+      final choice = find.byKey(const ValueKey('personal-rating-9'));
+      await tester.tap(anchor);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<TsundokuButton>(anchor).loading, isTrue);
+      await tester.tap(anchor);
+      await tester.pump();
+      expect(choice, findsNothing);
+      expect(writes, 1);
+      pending.complete(jsonBody({'detail': 'Synthetic failure'}, 400));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: anchor, matching: find.text('4')),
+        findsOneWidget,
+      );
+      await tester.tap(anchor);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(writes, 2);
+      expect(
+        find.descendant(of: anchor, matching: find.text('9')),
+        findsOneWidget,
+      );
+      await flushTimers(tester);
+    },
+  );
 
   testWidgets('cover manager opens over the desktop sidebar', (tester) async {
     await pumpView(tester, handler: (_) => jsonBody(mediaPayload({})));

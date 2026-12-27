@@ -1480,8 +1480,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       appIcon:
           _readWire(appearance['appIcon'], const {'default', 'alt'}) ??
           device.appIcon,
-      quotesNotesSideBySide:
-          quotesNotesSideBySide is bool ? quotesNotesSideBySide : true,
+      quotesNotesSideBySide: quotesNotesSideBySide is bool
+          ? quotesNotesSideBySide
+          : true,
       quotesNotesRatio: quotesNotesRatio is num && quotesNotesRatio.isFinite
           ? quotesNotesRatio.toDouble().clamp(0.0, 1.0)
           : 0.5,

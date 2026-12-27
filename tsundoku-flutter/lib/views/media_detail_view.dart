@@ -3064,7 +3064,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (cached != null && cached.watchedOn == optimistic.watchedOn) {
         cache.set(
           target.id,
-          cached.copyWithFields(watchedOn: target.watchedOn, clearWatchedOn: target.watchedOn == null),
+          cached.copyWithFields(
+            watchedOn: target.watchedOn,
+            clearWatchedOn: target.watchedOn == null,
+          ),
         );
       }
       if (!isCurrentServerData ||
@@ -3073,7 +3076,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         return;
       }
       setState(() {
-        _media = _media!.copyWithFields(watchedOn: target.watchedOn, clearWatchedOn: target.watchedOn == null);
+        _media = _media!.copyWithFields(
+          watchedOn: target.watchedOn,
+          clearWatchedOn: target.watchedOn == null,
+        );
         if (!_watchedOnDirty) _watchedOnInput = target.watchedOn ?? '';
       });
       showToast(
@@ -3117,7 +3123,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (cached != null && cached.userPlatform == optimistic.userPlatform) {
         cache.set(
           target.id,
-          cached.copyWithFields(userPlatform: target.userPlatform, clearUserPlatform: target.userPlatform == null),
+          cached.copyWithFields(
+            userPlatform: target.userPlatform,
+            clearUserPlatform: target.userPlatform == null,
+          ),
         );
       }
       if (!isCurrentServerData ||
@@ -3126,7 +3135,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         return;
       }
       setState(
-        () => _media = _media!.copyWithFields(userPlatform: target.userPlatform, clearUserPlatform: target.userPlatform == null),
+        () => _media = _media!.copyWithFields(
+          userPlatform: target.userPlatform,
+          clearUserPlatform: target.userPlatform == null,
+        ),
       );
       showToast(
         ref,
@@ -3344,12 +3356,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (cached != null && cached.unlockedAchievements == jsonStr) {
         cache.set(
           media.id,
-          cached.copyWithFields(unlockedAchievements: media.unlockedAchievements, clearUnlockedAchievements: media.unlockedAchievements == null),
+          cached.copyWithFields(
+            unlockedAchievements: media.unlockedAchievements,
+            clearUnlockedAchievements: media.unlockedAchievements == null,
+          ),
         );
       }
       if (!isCurrentServerData || _media?.id != media.id) return;
       setState(
-        () => _media = _media!.copyWithFields(unlockedAchievements: media.unlockedAchievements, clearUnlockedAchievements: media.unlockedAchievements == null),
+        () => _media = _media!.copyWithFields(
+          unlockedAchievements: media.unlockedAchievements,
+          clearUnlockedAchievements: media.unlockedAchievements == null,
+        ),
       );
       showToast(
         ref,

@@ -578,25 +578,26 @@ class _LinkedSourceRow extends StatelessWidget {
           SizedBox(
             width: 6 * MediaQuery.textScalerOf(context).scale(14),
             child: Semantics(
-            expanded: expanded,
-            child: Tooltip(
-              message: fieldsLabel,
-              excludeFromSemantics: true,
-              child: TextButton.icon(
-                onPressed: onToggleFields,
-                icon: AnimatedRotation(
-                  duration: th.motion(Workspace.settle),
-                  curve: Workspace.curve,
-                  turns: expanded ? 0.5 : 0,
-                  child: const Icon(
-                    LucideIcons.chevronDown,
-                    size: Workspace.iconSmall,
+              expanded: expanded,
+              child: Tooltip(
+                message: fieldsLabel,
+                excludeFromSemantics: true,
+                child: TextButton.icon(
+                  onPressed: onToggleFields,
+                  icon: AnimatedRotation(
+                    duration: th.motion(Workspace.settle),
+                    curve: Workspace.curve,
+                    turns: expanded ? 0.5 : 0,
+                    child: const Icon(
+                      LucideIcons.chevronDown,
+                      size: Workspace.iconSmall,
+                    ),
                   ),
+                  label: Text('$fieldCount', semanticsLabel: fieldsLabel),
                 ),
-                label: Text('$fieldCount', semanticsLabel: fieldsLabel),
               ),
             ),
-          ))
+          )
         else
           Flexible(
             child: siteUrl != null

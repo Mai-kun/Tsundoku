@@ -31,7 +31,9 @@ class SelectionTileGroup extends StatelessWidget {
         children: [
           for (int i = start; i < start + columns; i++)
             Expanded(
-              child: i < children.length ? children[i] : const SizedBox.shrink(),
+              child: i < children.length
+                  ? children[i]
+                  : const SizedBox.shrink(),
             ),
         ],
       );

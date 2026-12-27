@@ -1414,51 +1414,51 @@ class SearchModalState extends ConsumerState<SearchModal>
                     rows,
                     commands: draft != null,
                     child: draft != null
-                      ? Column(
-                          key: const ValueKey('omni-search-commands'),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _buildResultsList(
-                                rows,
-                                selected,
-                                t.searchModal.quickSearchNoCommands,
-                              ),
-                            ),
-                            if (widget.onSearchCommandSettings
-                                case final settings?)
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: TextButton.icon(
-                                  onPressed: settings,
-                                  icon: const Icon(
-                                    LucideIcons.settings2,
-                                    size: 14,
-                                  ),
-                                  label: Text(t.searchModal.commandSettings),
+                        ? Column(
+                            key: const ValueKey('omni-search-commands'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _buildResultsList(
+                                  rows,
+                                  selected,
+                                  t.searchModal.quickSearchNoCommands,
                                 ),
                               ),
-                          ],
-                        )
-                      : _externalActive
-                      ? _buildExternalPane(
-                          t,
-                          locale,
-                          rows,
-                          selected,
-                          visiblePreview,
-                        )
-                      : _withInspector(
-                          _buildResultsList(
+                              if (widget.onSearchCommandSettings
+                                  case final settings?)
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TextButton.icon(
+                                    onPressed: settings,
+                                    icon: const Icon(
+                                      LucideIcons.settings2,
+                                      size: 14,
+                                    ),
+                                    label: Text(t.searchModal.commandSettings),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : _externalActive
+                        ? _buildExternalPane(
+                            t,
+                            locale,
                             rows,
                             selected,
-                            _query.trim().isEmpty
-                                ? t.searchModal.emptyQueryTitle
-                                : t.searchModal.emptyTitle,
+                            visiblePreview,
+                          )
+                        : _withInspector(
+                            _buildResultsList(
+                              rows,
+                              selected,
+                              _query.trim().isEmpty
+                                  ? t.searchModal.emptyQueryTitle
+                                  : t.searchModal.emptyTitle,
+                            ),
+                            rows,
+                            visiblePreview,
                           ),
-                          rows,
-                          visiblePreview,
-                        ),
                   ),
                 ),
                 const Divider(height: 1),
@@ -1707,16 +1707,22 @@ class SearchModalState extends ConsumerState<SearchModal>
           (_searching || _failedCategories.isNotEmpty || _addError != null)) {
         return child;
       }
-      final inspector = constraints.maxWidth >= _inspectorWidthThreshold &&
+      final inspector =
+          constraints.maxWidth >= _inspectorWidthThreshold &&
           rows.any((row) => row.preview != null);
       final minimum = inspector
-          ? SearchResultInspector.coverSize.height + 5 * Workspace.section * _scale
+          ? SearchResultInspector.coverSize.height +
+                5 * Workspace.section * _scale
           : 3 * Workspace.touch * _scale;
       final content = rows.fold<double>(0, (sum, row) => sum + row.height);
-      final toolbar = external || commands && widget.onSearchCommandSettings != null
+      final toolbar =
+          external || commands && widget.onSearchCommandSettings != null
           ? Workspace.spacious * _scale
           : 0.0;
-      return SizedBox(height: math.max(minimum, content) + toolbar, child: child);
+      return SizedBox(
+        height: math.max(minimum, content) + toolbar,
+        child: child,
+      );
     },
   );
 

@@ -76,22 +76,23 @@ void main() {
     expect(find.byType(Placeholder404), findsOneWidget);
   });
 
-  testWidgets('sync badge identifies a pending job without covering the poster', (
-    tester,
-  ) async {
-    await pump(tester, src: null, syncing: true);
-    final badge = find.byTooltip('Синхронизация');
-    expect(tester.getSize(badge).width, lessThan(40));
-    expect(find.byIcon(LucideIcons.refreshCw), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    await tester.longPress(badge);
-    await tester.pump();
-    expect(find.text('Синхронизация'), findsOneWidget);
-    await pump(tester, src: null);
-    await tester.pumpAndSettle();
-    expect(badge, findsNothing);
-    expect(find.byIcon(LucideIcons.refreshCw), findsNothing);
-  });
+  testWidgets(
+    'sync badge identifies a pending job without covering the poster',
+    (tester) async {
+      await pump(tester, src: null, syncing: true);
+      final badge = find.byTooltip('Синхронизация');
+      expect(tester.getSize(badge).width, lessThan(40));
+      expect(find.byIcon(LucideIcons.refreshCw), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.longPress(badge);
+      await tester.pump();
+      expect(find.text('Синхронизация'), findsOneWidget);
+      await pump(tester, src: null);
+      await tester.pumpAndSettle();
+      expect(badge, findsNothing);
+      expect(find.byIcon(LucideIcons.refreshCw), findsNothing);
+    },
+  );
 
   testWidgets('needsReview: тап → jobsClient.openModal(review)', (
     tester,

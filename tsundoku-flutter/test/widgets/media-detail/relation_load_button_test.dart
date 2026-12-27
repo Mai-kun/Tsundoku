@@ -65,7 +65,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<TsundokuImage>(find.byType(TsundokuImage)).imageUrl, providerUrl);
+    expect(
+      tester.widget<TsundokuImage>(find.byType(TsundokuImage)).imageUrl,
+      providerUrl,
+    );
     final first = find.text('Source 0');
     final second = find.text('Source 1');
     expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);

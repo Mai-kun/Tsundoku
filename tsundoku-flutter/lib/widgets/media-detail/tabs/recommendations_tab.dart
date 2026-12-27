@@ -152,13 +152,17 @@ class RecommendationsTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (controls != null)
-          Padding(padding: const EdgeInsets.only(bottom: Workspace.field), child: controls),
+          Padding(
+            padding: const EdgeInsets.only(bottom: Workspace.field),
+            child: controls,
+          ),
         if (items.isNotEmpty)
           _cards(th)
         else if (showEmpty)
           Text(
             t.detail.noRecommendations,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.textMuted),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: th.textMuted),
           ),
       ],
     );
@@ -176,7 +180,10 @@ class RecommendationsTab extends ConsumerWidget {
             trailing: rec.rating != null && rec.rating! > 0
                 ? Text(
                     '★ ${rec.rating!.toStringAsFixed(1)}',
-                    style: TextStyle(color: th.warning, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: th.warning,
+                      fontWeight: FontWeight.w600,
+                    ),
                   )
                 : null,
           ),

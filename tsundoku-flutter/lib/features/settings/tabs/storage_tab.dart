@@ -729,7 +729,9 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TsundokuSectionHeader(t.settingsModal.storage.searchCacheTitle),
+                  TsundokuSectionHeader(
+                    t.settingsModal.storage.searchCacheTitle,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     t.settingsModal.storage.searchCacheDescription,

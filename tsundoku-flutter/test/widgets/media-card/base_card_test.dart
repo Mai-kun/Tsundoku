@@ -376,13 +376,18 @@ void main() {
       await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
       final menu = container.read(contextMenuStoreProvider);
-      final command = find.text(menu.items.singleWhere((i) => i.id == id).label!);
+      final command = find.text(
+        menu.items.singleWhere((i) => i.id == id).label!,
+      );
       await tester.ensureVisible(command);
       await tester.tap(command);
       await tester.pumpAndSettle();
     }
     final posts = adapter.seen.where((request) => request.method == 'POST');
-    expect(posts.map((r) => r.path), everyElement('/api/system/reveal-in-explorer'));
+    expect(
+      posts.map((r) => r.path),
+      everyElement('/api/system/reveal-in-explorer'),
+    );
     expect(posts.map((r) => r.data), [
       {'path': 'media/m1/thumb.webp'},
       {'path': 'media/m1'},

@@ -218,34 +218,39 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
             title: rel.title,
             cover: rel.coverUrl,
             onOpen: () => widget.onOpen(rel),
-            subtitle: rel.relationType ??
+            subtitle:
+                rel.relationType ??
                 formatMediaDisplayType(rel.type, rel.format, t),
-            trailing: rel.year == null ? null : Text(
-              '${rel.year}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.textMuted),
-            ),
-            badges: rel.localItem == null ?
-              null :
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: Workspace.tight,
-                children: [
-                  MediaStatusBadge(
-                    id: 'related-status-${rel.id}',
-                    status: rel.localItem!.status,
-                    onSelect: (_) => widget.onOpen(rel),
+            trailing: rel.year == null
+                ? null
+                : Text(
+                    '${rel.year}',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: th.textMuted),
                   ),
-                  if ((rel.localItem!.score ?? 0) > 0)
-                    CircleAvatar(
-                      radius: Workspace.field,
-                      backgroundColor: th.accent,
-                      child: Text(
-                        '${rel.localItem!.score}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: th.roles.onAccent),
+            badges: rel.localItem == null
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: Workspace.tight,
+                    children: [
+                      MediaStatusBadge(
+                        id: 'related-status-${rel.id}',
+                        status: rel.localItem!.status,
+                        onSelect: (_) => widget.onOpen(rel),
                       ),
-                    ),
-                ],
-              ),
+                      if ((rel.localItem!.score ?? 0) > 0)
+                        CircleAvatar(
+                          radius: Workspace.field,
+                          backgroundColor: th.accent,
+                          child: Text(
+                            '${rel.localItem!.score}',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: th.roles.onAccent),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
       ],
     );
@@ -256,28 +261,28 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
       children: [
         for (var idx = 0; idx < 5; idx++)
           Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12), // rounded-xl
+                  color: th.bgSurface, // panel-line
+                ),
+                child: const AspectRatio(aspectRatio: 2 / 3),
+              ),
+              const SizedBox(height: 8), // space-y-2
+              FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: 0.75, // w-3/4
+                child: Container(
+                  height: 12, // h-3
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12), // rounded-xl
-                    color: th.bgSurface, // panel-line
-                  ),
-                  child: const AspectRatio(aspectRatio: 2 / 3),
-                ),
-                const SizedBox(height: 8), // space-y-2
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: 0.75, // w-3/4
-                  child: Container(
-                    height: 12, // h-3
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      color: th.bgSurface,
-                    ),
+                    borderRadius: BorderRadius.circular(4),
+                    color: th.bgSurface,
                   ),
                 ),
-              ],
+              ),
+            ],
           ),
       ],
     );
@@ -317,38 +322,38 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
 
   Widget _emptyBlock(Translations t, TsundokuTheme th) {
     return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.detail.relatedEmpty,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14, // text-sm
-              fontWeight: FontWeight.w500, // font-medium
-              color: th.textPrimary,
-            ),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.detail.relatedEmpty,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14, // text-sm
+            fontWeight: FontWeight.w500, // font-medium
+            color: th.textPrimary,
           ),
-          const SizedBox(height: 4), // space-y-1
-          Text(
-            t.mediaDetailUi.relations.loadHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              color: th.textMuted, // text-muted
-            ),
+        ),
+        const SizedBox(height: 4), // space-y-1
+        Text(
+          t.mediaDetailUi.relations.loadHint,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12, // text-xs
+            color: th.textMuted, // text-muted
           ),
-          const SizedBox(height: 16), // gap-4
-          RelationLoadButton(
-            media: widget.media,
-            loading: widget.loading,
-            kind: 'related',
-            currentSource: widget.media is MediaDetail
-                ? (widget.media as MediaDetail).relatedSource
-                : null,
-            onLoad: (source, {force = false}) =>
-                widget.onLoadFrom(source, force: force),
-          ),
-        ],
+        ),
+        const SizedBox(height: 16), // gap-4
+        RelationLoadButton(
+          media: widget.media,
+          loading: widget.loading,
+          kind: 'related',
+          currentSource: widget.media is MediaDetail
+              ? (widget.media as MediaDetail).relatedSource
+              : null,
+          onLoad: (source, {force = false}) =>
+              widget.onLoadFrom(source, force: force),
+        ),
+      ],
     );
   }
 }

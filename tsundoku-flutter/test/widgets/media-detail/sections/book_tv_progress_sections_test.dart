@@ -83,11 +83,11 @@ void main() {
     await tester.tap(find.text('+5'));
     await tester.tap(find.text('-1'));
     await tester.pumpAndSettle();
-    expect(deltas, [1,5,-1]);
+    expect(deltas, [1, 5, -1]);
     await tester.tap(find.text('50'));
     await tester.pumpAndSettle();
     expect(find.textContaining('(6 дн.)'), findsOneWidget);
-    expect(deltas, [1,5,-1]);
+    expect(deltas, [1, 5, -1]);
   });
 
   testWidgets('новелла: label «Главы», total из totalChapters', (tester) async {

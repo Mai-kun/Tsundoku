@@ -70,7 +70,10 @@ void main() {
     int taps = 0;
     for (final width in [460.0, 300.0]) {
       await pumpTiles(tester, () => taps++, width: width, equalHeights: true);
-      expect(tester.getTopLeft(tiles.last).dy, greaterThan(tester.getTopLeft(tiles.first).dy));
+      expect(
+        tester.getTopLeft(tiles.last).dy,
+        greaterThan(tester.getTopLeft(tiles.first).dy),
+      );
       final height = tester.getSize(tiles.at(1)).height;
       expect(tester.getSize(tiles.first).height, height);
       expect(tester.getSize(tiles.last).height, height);

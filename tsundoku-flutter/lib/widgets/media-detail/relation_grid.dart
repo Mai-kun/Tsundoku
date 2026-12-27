@@ -22,7 +22,8 @@ class RelationGrid extends StatelessWidget {
       const gap = Workspace.field;
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
       final columns = ((width + gap) / (140 * scale + gap)).floor().clamp(1, 5);
-      final cardWidth = ((width - gap * (columns - 1)) / columns).floorToDouble();
+      final cardWidth = ((width - gap * (columns - 1)) / columns)
+          .floorToDouble();
       return Wrap(
         spacing: gap,
         runSpacing: Workspace.inset,

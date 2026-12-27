@@ -1336,10 +1336,7 @@ class _RankedRow extends StatelessWidget {
                     else if (constraints.maxWidth >=
                         3 * target + scale.scale(408)) ...[
                       Expanded(flex: 3, child: label),
-                      Expanded(
-                        flex: 2,
-                        child: Text(priority!, style: caption),
-                      ),
+                      Expanded(flex: 2, child: Text(priority!, style: caption)),
                       Expanded(
                         flex: 2,
                         child: Text(

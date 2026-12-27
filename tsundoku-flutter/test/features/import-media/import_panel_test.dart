@@ -1524,10 +1524,12 @@ void main() {
       onImportCompleted: () => completed++,
     );
     await tester.enterText(
-      find.descendant(
-        of: find.byType(TsundokuTextField),
-        matching: find.byType(TextField),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(TsundokuTextField),
+            matching: find.byType(TextField),
+          )
+          .first,
       'fixture',
     );
     Future<void> tap(String label) async {
@@ -1553,7 +1555,10 @@ void main() {
     final commit = p.importCountButton(count: 1);
     await tap(commit);
     expect(completed, 0);
-    expect(find.textContaining('Сервер не успел завершить операцию'), findsOneWidget);
+    expect(
+      find.textContaining('Сервер не успел завершить операцию'),
+      findsOneWidget,
+    );
     expect(find.textContaining('DioException'), findsNothing);
     final rejected = adapter.lastCommitBody as Map;
     expect((rejected['items'] as List).single['title'], 'Berserk');
@@ -1572,10 +1577,12 @@ void main() {
     final adapter = _CapturingAdapter()..commitGate = gate;
     await _pumpSubject(tester, adapter: adapter);
     await tester.enterText(
-      find.descendant(
-        of: find.byType(TsundokuTextField),
-        matching: find.byType(TextField),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(TsundokuTextField),
+            matching: find.byType(TextField),
+          )
+          .first,
       'fixture',
     );
     await tester.pumpAndSettle();
@@ -1593,7 +1600,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Импорт завершён'), findsOneWidget);
     expect(
-      adapter.requests.where((r) => r.path.contains('/api/media/import/commit')),
+      adapter.requests.where(
+        (r) => r.path.contains('/api/media/import/commit'),
+      ),
       hasLength(1),
     );
   });
@@ -1617,10 +1626,12 @@ void main() {
       ];
     await _pumpSubject(tester, adapter: adapter);
     await tester.enterText(
-      find.descendant(
-        of: find.byType(TsundokuTextField),
-        matching: find.byType(TextField),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(TsundokuTextField),
+            matching: find.byType(TextField),
+          )
+          .first,
       'testuser',
     );
     await tester.pumpAndSettle();

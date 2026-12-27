@@ -1207,7 +1207,8 @@ class MediaDetail extends MediaItem {
       durationMinutes: durationMinutes ?? this.durationMinutes,
       genres: genres ?? this.genres,
       tags: tags ?? this.tags,
-      userPlatform: userPlatform ?? (clearUserPlatform ? null : this.userPlatform),
+      userPlatform:
+          userPlatform ?? (clearUserPlatform ? null : this.userPlatform),
       format: format ?? this.format,
       nextAutoRefreshAt: nextAutoRefreshAt ?? this.nextAutoRefreshAt,
       autoRefreshIntervalDays:
@@ -1241,7 +1242,9 @@ class MediaDetail extends MediaItem {
       notes: notes ?? this.notes,
       linkedSourcesJson: linkedSourcesJson ?? this.linkedSourcesJson,
       linkedSources: linkedSources ?? this.linkedSources,
-      detailedScoreJson: detailedScoreJson ?? (clearDetailedScoreJson ? null : this.detailedScoreJson),
+      detailedScoreJson:
+          detailedScoreJson ??
+          (clearDetailedScoreJson ? null : this.detailedScoreJson),
       quotesJson: quotesJson ?? this.quotesJson,
       description: description ?? this.description,
       trailerVideoId: trailerVideoId ?? this.trailerVideoId,
@@ -1253,10 +1256,14 @@ class MediaDetail extends MediaItem {
       creatorImageUrl: creatorImageUrl ?? this.creatorImageUrl,
       externalRatingsJson: externalRatingsJson ?? this.externalRatingsJson,
       translatedSynopsis: translatedSynopsis ?? this.translatedSynopsis,
-      unlockedAchievements: unlockedAchievements ?? (clearUnlockedAchievements ? null : this.unlockedAchievements),
+      unlockedAchievements:
+          unlockedAchievements ??
+          (clearUnlockedAchievements ? null : this.unlockedAchievements),
       relatedMediaJson: relatedMediaJson ?? this.relatedMediaJson,
       relatedSource: relatedSource ?? this.relatedSource,
-      achievementsJson: achievementsJson ?? (clearAchievementsJson ? null : this.achievementsJson),
+      achievementsJson:
+          achievementsJson ??
+          (clearAchievementsJson ? null : this.achievementsJson),
       recommendationsJson: recommendationsJson ?? this.recommendationsJson,
       recommendationsUpdatedAt:
           recommendationsUpdatedAt ?? this.recommendationsUpdatedAt,

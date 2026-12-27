@@ -152,9 +152,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       child: Container(
                         width: 40, // size-10
                         height: 40,
-                        decoration: BoxDecoration(
-                          color: th.roles.track,
-                        ),
+                        decoration: BoxDecoration(color: th.roles.track),
                         child: TsundokuImage(
                           src: widget.imageUrl,
                           fit: BoxFit.cover,
@@ -353,13 +351,17 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                   const SizedBox(height: Workspace.related),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(14) / 14;
                       final minWidth = (largeStaff ? 180 : 140) * scale;
-                      final columns = MediaQuery.sizeOf(context).width >= 640 &&
-                              constraints.maxWidth >= minWidth * 2 + Workspace.field
+                      final columns =
+                          MediaQuery.sizeOf(context).width >= 640 &&
+                              constraints.maxWidth >=
+                                  minWidth * 2 + Workspace.field
                           ? 2
                           : 1;
-                      final width = (constraints.maxWidth -
+                      final width =
+                          (constraints.maxWidth -
                               Workspace.field * (columns - 1)) /
                           columns;
                       return Wrap(

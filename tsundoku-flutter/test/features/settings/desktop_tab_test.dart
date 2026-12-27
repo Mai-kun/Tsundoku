@@ -496,59 +496,60 @@ void main() {
     },
   );
 
-  testWidgets('new connection binds tokens to the draft origin and honors cancel', (
-    tester,
-  ) async {
-    final storage = _MemoryConnectionsStorage(null);
-    final probes = <String>[];
-    final controller = ServerConnectionsController(
-      storage: storage,
-      pinger: (url, {apiToken}) async {
-        probes.add(url);
-        expect(apiToken, isNull);
-        return const ServerPingResult(ServerPingStatus.online);
-      },
-    );
-    await tester.binding.setSurfaceSize(const Size(1200, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(connectionsController: controller));
-    await tester.pumpAndSettle();
-    final t = app.translationsFor(app.Locale.ru);
-    final labels = t.serverConnect;
-    Future<void> tap(Finder finder) async {
-      await tester.tap(finder);
+  testWidgets(
+    'new connection binds tokens to the draft origin and honors cancel',
+    (tester) async {
+      final storage = _MemoryConnectionsStorage(null);
+      final probes = <String>[];
+      final controller = ServerConnectionsController(
+        storage: storage,
+        pinger: (url, {apiToken}) async {
+          probes.add(url);
+          expect(apiToken, isNull);
+          return const ServerPingResult(ServerPingStatus.online);
+        },
+      );
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(connectionsController: controller));
       await tester.pumpAndSettle();
-    }
+      final t = app.translationsFor(app.Locale.ru);
+      final labels = t.serverConnect;
+      Future<void> tap(Finder finder) async {
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
 
-    await tap(find.text(labels.addServer));
-    await tap(find.text(labels.connectAndSave));
-    expect(find.text(labels.enterUrl), findsOneWidget);
-    await tap(find.text(labels.cancel));
-    expect(storage.saves, 0);
-    expect(probes, isEmpty);
+      await tap(find.text(labels.addServer));
+      await tap(find.text(labels.connectAndSave));
+      expect(find.text(labels.enterUrl), findsOneWidget);
+      await tap(find.text(labels.cancel));
+      expect(storage.saves, 0);
+      expect(probes, isEmpty);
 
-    await tap(find.text(labels.addServer));
-    final fields = find.descendant(
-      of: find.byType(Dialog),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(fields.at(0), 'Fixture');
-    await tester.enterText(fields.at(1), 'https://origin.example');
-    await tester.enterText(fields.at(2), 'synthetic');
-    expect(tester.widget<TextField>(fields.at(2)).obscureText, isTrue);
-    await tap(find.byTooltip(t.appearance.showSecret));
-    expect(tester.widget<TextField>(fields.at(2)).obscureText, isFalse);
-    await tap(find.byTooltip(t.appearance.hideSecret));
-    await tester.enterText(fields.at(1), 'https://other.example');
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
-    await tap(find.text(labels.connectAndSave));
-    expect(find.byType(Dialog), findsNothing);
-    expect(find.text('Fixture'), findsOneWidget);
-    expect(storage.saves, 1);
-    expect(storage.data?.profiles.single.apiToken, isNull);
-    expect(probes, ['https://other.example']);
-  });
+      await tap(find.text(labels.addServer));
+      final fields = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.at(0), 'Fixture');
+      await tester.enterText(fields.at(1), 'https://origin.example');
+      await tester.enterText(fields.at(2), 'synthetic');
+      expect(tester.widget<TextField>(fields.at(2)).obscureText, isTrue);
+      await tap(find.byTooltip(t.appearance.showSecret));
+      expect(tester.widget<TextField>(fields.at(2)).obscureText, isFalse);
+      await tap(find.byTooltip(t.appearance.hideSecret));
+      await tester.enterText(fields.at(1), 'https://other.example');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
+      await tap(find.text(labels.connectAndSave));
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Fixture'), findsOneWidget);
+      expect(storage.saves, 1);
+      expect(storage.data?.profiles.single.apiToken, isNull);
+      expect(probes, ['https://other.example']);
+    },
+  );
 
   testWidgets('DesktopTab updates the remembered count while it is open', (
     tester,

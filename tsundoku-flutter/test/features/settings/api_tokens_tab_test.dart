@@ -51,6 +51,7 @@ class _FakePlatformService implements PlatformService {
   Future<void> openExternalUrl(String url) async {
     openedUrl = url;
   }
+
   @override
   Future<void> closeWindow() async {}
   @override

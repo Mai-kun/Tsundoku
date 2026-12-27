@@ -58,9 +58,8 @@ class QuickSearchResult extends StatelessWidget {
     final byline = matched == null
         ? item.author ?? item.director ?? item.studio
         : t.searchModal.quickSearchMatched(title: matched);
-    final muted = Theme.of(context).textTheme.bodySmall!.copyWith(
-      color: theme.textMuted,
-    );
+    final muted = Theme.of(context).textTheme.bodySmall!
+        .copyWith(color: theme.textMuted);
     final statusTone = switch (item.status) {
       MediaStatus.planned => BadgeTone.neutral,
       MediaStatus.inProgress => BadgeTone.accent,
@@ -69,10 +68,7 @@ class QuickSearchResult extends StatelessWidget {
       MediaStatus.dropped => BadgeTone.danger,
     };
 
-    final status = TsundokuBadge(
-      tone: statusTone,
-      child: Text(_status(t)),
-    );
+    final status = TsundokuBadge(tone: statusTone, child: Text(_status(t)));
     final score = rating == null || rating <= 0
         ? null
         : TsundokuBadge(
@@ -146,11 +142,17 @@ class QuickSearchResult extends StatelessWidget {
                   if (!narrow) ...[
                     SizedBox(
                       width: 112,
-                      child: Align(alignment: Alignment.centerRight, child: status),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: status,
+                      ),
                     ),
                     SizedBox(
                       width: Workspace.spacious,
-                      child: Align(alignment: Alignment.centerRight, child: score),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: score,
+                      ),
                     ),
                   ],
                   if (!narrow)

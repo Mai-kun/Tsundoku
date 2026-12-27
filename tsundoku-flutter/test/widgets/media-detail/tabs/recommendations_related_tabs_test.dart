@@ -116,7 +116,11 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    const related = RelatedEntry(id: '103', title: 'Prequel Story', type: 'anime');
+    const related = RelatedEntry(
+      id: '103',
+      title: 'Prequel Story',
+      type: 'anime',
+    );
     var mode = RelatedViewMode.grouped;
     final opened = <String>[];
     await tester.pumpWidget(
@@ -140,8 +144,14 @@ void main() {
                   ],
                   timeline: const [
                     TimelineEntry(
-                      id: '103', title: 'Timeline story', coverUrl: null, year: 2020,
-                      formatDisplay: 'TV', relationType: 'Prequel', isCurrent: false, rawItem: related,
+                      id: '103',
+                      title: 'Timeline story',
+                      coverUrl: null,
+                      year: 2020,
+                      formatDisplay: 'TV',
+                      relationType: 'Prequel',
+                      isCurrent: false,
+                      rawItem: related,
                     ),
                   ],
                   viewMode: mode,

@@ -225,7 +225,8 @@ void main() {
         of: card,
         matching: find.byType(MediaPoster),
       );
-      final point = tester.getBottomLeft(poster) +
+      final point =
+          tester.getBottomLeft(poster) +
           Offset(tester.getSize(poster).width / 2, -Workspace.group);
       await mouse.moveTo(point);
       await tester.pump();
@@ -233,11 +234,13 @@ void main() {
       final overlay = find.descendant(
         of: card,
         matching: find.byWidgetPredicate(
-          (w) => w is DecoratedBox && w.position == DecorationPosition.foreground,
+          (w) =>
+              w is DecoratedBox && w.position == DecorationPosition.foreground,
         ),
       );
-      final decoration = tester.widget<DecoratedBox>(overlay.first).decoration
-          as BoxDecoration;
+      final decoration =
+          tester.widget<DecoratedBox>(overlay.first).decoration
+              as BoxDecoration;
       final theme = TsundokuTheme.of(tester.element(card));
       expect(decoration.border, isNull);
       expect(decoration.color!.a, greaterThan(0));
@@ -289,12 +292,11 @@ void main() {
                 slivers: [
                   MediaGrid(
                     items: [
-                      item('book')
-                          .copyWithFields(
-                            author: 'Writer',
-                            currentPage: 3,
-                            totalPages: 12,
-                          ),
+                      item('book').copyWithFields(
+                        author: 'Writer',
+                        currentPage: 3,
+                        totalPages: 12,
+                      ),
                       item('art').copyWithFields(coverUrl: cover),
                     ],
                     selectedIds: const {'art'},

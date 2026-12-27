@@ -43,14 +43,7 @@ import 'media_activity_modal.dart';
 import 'sections/quick_facts_section.dart';
 
 /// Secondary commands remain reachable from the compact menu.
-enum _MoreAction {
-  covers,
-  lists,
-  relink,
-  activity,
-  cycles,
-  check,
-}
+enum _MoreAction { covers, lists, relink, activity, cycles, check }
 
 class DetailSidebar extends ConsumerStatefulWidget {
   final MediaDetail media;
@@ -198,8 +191,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
     super.initState();
     _ratingMotion = AnimationController(vsync: this)
       ..addStatusListener((status) {
-        if (mounted && status == AnimationStatus.dismissed &&
-            !widget.ratingOpen && _ratingPortal.isShowing) {
+        if (mounted &&
+            status == AnimationStatus.dismissed &&
+            !widget.ratingOpen &&
+            _ratingPortal.isShowing) {
           _ratingPortal.hide();
         }
       });
@@ -521,7 +516,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
                   liveRegion: true,
                   child: Text(
                     errorMessage(widget.ratingError!, ref.read(i18nProvider)),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.dangerText),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: th.dangerText),
                   ),
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
@@ -788,41 +784,45 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
             matchTriggerWidth: true,
             placement: PopoverPlacement.bottomEnd,
             trigger: (context, ctx) => _HoverBuilder(
-                builder: (context, hovered) => AnimatedContainer(
-                  duration: th.motion(Workspace.quick),
-                  curve: Workspace.curve,
-                  constraints: BoxConstraints(minHeight: th.target(context)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Workspace.field,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(Workspace.radius),
-                    color: ctx.isOpen ? th.roles.selected : hovered ? th.bgHover : th.bgCard,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          statusLabel(widget.media.status, t),
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: th.textPrimary,
-                          ),
-                        ),
-                      ),
-                      AnimatedRotation(
-                        turns: ctx.isOpen ? 0.5 : 0,
-                        duration: th.motion(Workspace.quick),
-                        child: Icon(
-                          LucideIcons.chevronDown,
-                          size: Workspace.iconSmall,
-                          color: th.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+              builder: (context, hovered) => AnimatedContainer(
+                duration: th.motion(Workspace.quick),
+                curve: Workspace.curve,
+                constraints: BoxConstraints(minHeight: th.target(context)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Workspace.field,
                 ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                  color: ctx.isOpen
+                      ? th.roles.selected
+                      : hovered
+                      ? th.bgHover
+                      : th.bgCard,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        statusLabel(widget.media.status, t),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: th.textPrimary,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: ctx.isOpen ? 0.5 : 0,
+                      duration: th.motion(Workspace.quick),
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: Workspace.iconSmall,
+                        color: th.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -868,26 +868,32 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
                 child: IgnorePointer(
                   ignoring: inactive,
                   child: TapRegion(
-                groupId: _ratingPortal,
-                child: MouseRegion(
-                  onEnter: (_) => _enterRating(),
-                  onExit: (_) => _leaveRating(),
-                  child: Padding(
-                    // The gap belongs to the menu's hover target.
-                    padding: EdgeInsets.only(
-                      top: above ? 0 : Workspace.related,
-                      bottom: above ? Workspace.related : 0,
-                    ),
-                    child: FadeTransition(
-                      opacity: _ratingMotion.drive(CurveTween(curve: Workspace.curve)),
-                      child: AnimatedSize(
-                        key: const ValueKey('rating-surface'),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : th.motion(Workspace.settle),
-                        curve: Workspace.curve,
-                        alignment: above ? Alignment.bottomRight : Alignment.topRight,
-                        child: _RatingPopover(state: this, th: th),
+                    groupId: _ratingPortal,
+                    child: MouseRegion(
+                      onEnter: (_) => _enterRating(),
+                      onExit: (_) => _leaveRating(),
+                      child: Padding(
+                        // The gap belongs to the menu's hover target.
+                        padding: EdgeInsets.only(
+                          top: above ? 0 : Workspace.related,
+                          bottom: above ? Workspace.related : 0,
+                        ),
+                        child: FadeTransition(
+                          opacity: _ratingMotion.drive(
+                            CurveTween(curve: Workspace.curve),
+                          ),
+                          child: AnimatedSize(
+                            key: const ValueKey('rating-surface'),
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : th.motion(Workspace.settle),
+                            curve: Workspace.curve,
+                            alignment: above
+                                ? Alignment.bottomRight
+                                : Alignment.topRight,
+                            child: _RatingPopover(state: this, th: th),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -895,40 +901,39 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
               ),
             ),
           ),
-        ),
-        ),
         );
       },
       child: TapRegion(
         groupId: _ratingPortal,
         onTapOutside: widget.ratingOpen ? (_) => widget.onRatingHide() : null,
         child: MouseRegion(
-        onEnter: (_) => _enterRating(),
-        onExit: (_) => _leaveRating(),
-        child: Semantics(
-          button: true,
-          label: hasScore
-              ? t.detail.yourRatingWithScore(score: score)
-              : t.detail.yourRating,
-          child: SizedBox(
-            width: side,
-            child: TsundokuButton(
-              key: const ValueKey('personal-rating'),
-              iconOnly: true,
-              loading: widget.ratingBusy,
-              disabled: widget.waitingForDetail,
-              onPressed: _pinRating,
-              child: hasScore
-                  ? Text(
-                      '$score',
-                      style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(color: th.warning),
-                    )
-                  : const Icon(LucideIcons.star, size: Workspace.icon),
+          onEnter: (_) => _enterRating(),
+          onExit: (_) => _leaveRating(),
+          child: Semantics(
+            button: true,
+            label: hasScore
+                ? t.detail.yourRatingWithScore(score: score)
+                : t.detail.yourRating,
+            child: SizedBox(
+              width: side,
+              child: TsundokuButton(
+                key: const ValueKey('personal-rating'),
+                iconOnly: true,
+                loading: widget.ratingBusy,
+                disabled: widget.waitingForDetail,
+                onPressed: _pinRating,
+                child: hasScore
+                    ? Text(
+                        '$score',
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: th.warning),
+                      )
+                    : const Icon(LucideIcons.star, size: Workspace.icon),
+              ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 
@@ -937,14 +942,18 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
     final savedMap = _savedDetailedMap;
     return InkWell(
       borderRadius: BorderRadius.circular(Workspace.panelRadius),
-      onTap: !_canRate ? null : () {
-        _ratingPinned = true;
-        setState(() {
-          _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
-          _detailedExpanded = true;
-        });
-        widget.onRatingOpen();
-      },
+      onTap: !_canRate
+          ? null
+          : () {
+              _ratingPinned = true;
+              setState(() {
+                _detailedDraft = parseDetailedScore(
+                  widget.media.detailedScoreJson,
+                );
+                _detailedExpanded = true;
+              });
+              widget.onRatingOpen();
+            },
       child: _HoverBuilder(
         builder: (context, hovered) => Ink(
           padding: const EdgeInsets.all(Workspace.field),
@@ -1807,7 +1816,9 @@ class _ScoreButton extends StatelessWidget {
           key: ValueKey('personal-rating-$value'),
           variant: selected ? ButtonVariant.primary : ButtonVariant.secondary,
           size: ButtonSize.icon,
-          autofocus: state._ratingPinned && (selected || (value == 1 && state.widget.scoreValue == null)),
+          autofocus:
+              state._ratingPinned &&
+              (selected || (value == 1 && state.widget.scoreValue == null)),
           onPressed: () {
             if (!state.widget.ratingOpen || !state._canRate) return;
             unawaited(state.widget.onSetScore(value));

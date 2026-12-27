@@ -316,12 +316,19 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                         : custom
                         ? a.paletteDefault
                         : null,
-                    control: _choices(prefs.accentSource, {
-                      AccentSource.palette: a.palette,
-                      AccentSource.custom: a.custom,
-                      if (system != null || unavailable)
-                        AccentSource.system: a.system,
-                    }, (v) => _edit(prefs.copyWith(accentSource: v), syncText: true)),
+                    control: _choices(
+                      prefs.accentSource,
+                      {
+                        AccentSource.palette: a.palette,
+                        AccentSource.custom: a.custom,
+                        if (system != null || unavailable)
+                          AccentSource.system: a.system,
+                      },
+                      (v) => _edit(
+                        prefs.copyWith(accentSource: v),
+                        syncText: true,
+                      ),
+                    ),
                   ),
                   Row(
                     spacing: Workspace.related,
@@ -391,7 +398,9 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                                 controller: _hex,
                                 borderColor: _invalid ? th.roles.error : null,
                                 onChanged: (input) {
-                                  final parsed = VisualPreferences.parseHex(input);
+                                  final parsed = VisualPreferences.parseHex(
+                                    input,
+                                  );
                                   _edit(
                                     parsed == null
                                         ? prefs
@@ -412,7 +421,9 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                         liveRegion: true,
                         child: Text(
                           a.invalid,
-                          style: text.bodyMedium?.copyWith(color: th.roles.error),
+                          style: text.bodyMedium?.copyWith(
+                            color: th.roles.error,
+                          ),
                         ),
                       ),
                     _Mixer(color: prefs.customAccent, onPick: pick, labels: t),

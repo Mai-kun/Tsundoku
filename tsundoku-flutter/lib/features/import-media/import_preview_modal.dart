@@ -1299,7 +1299,10 @@ class _Header extends ConsumerWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(p.title, style: Theme.of(context).textTheme.titleLarge),
+                  child: Text(
+                    p.title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -1362,9 +1365,8 @@ class _StatLabel extends StatelessWidget {
         children: [
           TextSpan(
             text: '$label ',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: th.textMuted,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: th.textMuted),
           ),
           TextSpan(
             text: '$value',
@@ -1792,12 +1794,19 @@ class _ItemRow extends StatelessWidget {
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: type.bodySmall?.copyWith(color: th.textMuted),
+                              style: type.bodySmall?.copyWith(
+                                color: th.textMuted,
+                              ),
                             ),
                           if (!wide)
                             Text(
-                              [if (sourceName.isNotEmpty) sourceName, status].join(' · '),
-                              style: type.labelMedium?.copyWith(color: target.color(th)),
+                              [
+                                if (sourceName.isNotEmpty) sourceName,
+                                status,
+                              ].join(' · '),
+                              style: type.labelMedium?.copyWith(
+                                color: target.color(th),
+                              ),
                             ),
                           if (isExact)
                             Text(
@@ -1846,7 +1855,9 @@ class _ItemRow extends StatelessWidget {
                           maxLines: 2,
                           textAlign: TextAlign.end,
                           overflow: TextOverflow.ellipsis,
-                          style: type.labelMedium?.copyWith(color: target.color(th)),
+                          style: type.labelMedium?.copyWith(
+                            color: target.color(th),
+                          ),
                         ),
                       ),
                     ],

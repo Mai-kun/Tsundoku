@@ -85,7 +85,8 @@ return Padding(
 
 ### Library, progress and personal history
 
-- On a desktop, trim space between sidebar entries before reducing their hit areas. Spend spare toolbar width on search. Keep touch spacing on phones.
+- On a desktop, trim space between sidebar entries before reducing their hit areas. Spend spare library toolbar width on filters and local search. Cap expanded global search at 352 logical pixels and keep it aligned to the adjacent actions. Keep touch spacing on phones.
+- In library selection mode, keep the poster and caption readable through hover, press and focus. Use one check target per eligible card and a lock for consolidated franchise cards. Scope checkboxes reflect all eligible filtered titles before the row limit. A mixed check selects the remaining matches. Clearing a scope leaves unrelated selections intact.
 - Share the two-line title allowance and numeric baseline across a grid row. Hold the caption in place during hover. Give an unknown total a localized current unit and omit the fraction. Avoid guessing a unit from the first member of a mixed group.
 - Use `ProgressLayout` to pair a completion summary with the controls, estimates or member distribution. Stack these regions when text scaling or window width leaves insufficient space for the controls. Keep the ring and seek target separate.
 - Present reading format as an inline, editable history value. Keep the disclosure visible, the focus ring clear and saved values intact when opening the menu.

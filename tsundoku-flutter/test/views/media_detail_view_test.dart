@@ -1181,6 +1181,32 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('episode sort reverses visible rows without progress writes', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer(seasonLengths: [3, 2]);
+    final container = await pumpView(
+      tester,
+      api: server.api,
+      initialSubTab: SubTab.episodes,
+    );
+    final labels = container.read(tProvider).episodes;
+    final sort = find.byTooltip(labels.sortTitle);
+    await tester.ensureVisible(sort);
+    await tester.pumpAndSettle();
+    double y(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(y('E1'), lessThan(y('E3')));
+    await tester.tap(sort);
+    await tester.pumpAndSettle();
+    expect(find.text(labels.sortNewFirst), findsOneWidget);
+    expect(y('E1'), greaterThan(y('E3')));
+    await tester.tap(sort);
+    await tester.pumpAndSettle();
+    expect(y('E1'), lessThan(y('E3')));
+    expect(server.writes, isEmpty);
+    await flushTimers(tester);
+  });
+
   testWidgets('F05b absolute season selection differs from unwatching', (
     tester,
   ) async {

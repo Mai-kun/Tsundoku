@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
@@ -125,6 +126,7 @@ void main() {
     String? currentSource,
     ResponseBody Function(RequestOptions options)? handler,
     void Function(MediaDetail payload)? onRelinked,
+    VoidCallback? onClose,
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -162,7 +164,7 @@ void main() {
               originalTitle: originalTitle,
               type: type,
               currentSource: currentSource,
-              onClose: () {},
+              onClose: onClose ?? () {},
               onRelinked: onRelinked ?? (_) {},
             ),
           ),
@@ -225,6 +227,29 @@ void main() {
       expect(find.text('2020'), findsOneWidget);
     },
   );
+
+  testWidgets('editing the relink query then closing sends no mutation', (
+    tester,
+  ) async {
+    var closed = 0;
+    final (_, adapter) = await pumpModal(
+      tester,
+      currentSource: 'mangadex',
+      onClose: () => closed++,
+    );
+    await tester.enterText(find.byType(TextField), 'Alternative title');
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pumpAndSettle();
+    final search = adapter.seen.lastWhere(
+      (request) => request.uri.path.contains('/api/external/search'),
+    );
+    expect(search.uri.queryParameters['query'], 'Alternative title');
+    expect(search.uri.queryParameters['source'], 'mangadex');
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+    expect(closed, 1);
+    expect(adapter.seen.every((request) => request.method == 'GET'), isTrue);
+  });
 
   testWidgets(
     'link: POST relink payload {externalId, source, type, title} → onRelinked',

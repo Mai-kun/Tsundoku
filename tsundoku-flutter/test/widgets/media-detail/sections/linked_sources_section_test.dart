@@ -286,6 +286,56 @@ void main() {
     ); // primary + кнопка
   });
 
+  testWidgets('manual provider selection submits the chosen bare id', (
+    tester,
+  ) async {
+    final writes = <RequestOptions>[];
+    await pumpSources(
+      tester,
+      handlers: {
+        '/api/settings/sources': (_) => jsonBody([
+          for (final name in ['AniList', 'MangaDex'])
+            {
+              'id': name.toLowerCase(),
+              'name': name,
+              'description': '',
+              'mediaTypes': ['manga'],
+              'requiresApiKey': false,
+              'optionalApiKey': false,
+              'isConfigured': true,
+              'hasKey': false,
+              'isEnabled': true,
+              'isScraper': false,
+            },
+        ]),
+        '/linked-sources': (request) {
+          if (request.method == 'GET') return jsonBody([]);
+          writes.add(request);
+          return jsonBody([
+            {'source': 'mangadex', 'externalId': 'entry-19'},
+          ]);
+        },
+      },
+    );
+    await tester.tap(find.byTooltip('Добавить'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AniList'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MangaDex'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.enterText(find.byType(TextField), '  entry-19  ');
+    await tester.pump();
+    await tester.tap(find.text('Привязать'));
+    await tester.pumpAndSettle();
+    expect(writes.single.method, 'POST');
+    final body = writes.single.data as Map;
+    expect(body['source'], 'mangadex');
+    expect(body['externalId'], 'entry-19');
+    expect(find.text('mangadex'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
   testWidgets('добавление: вставленная ссылка mangadex → source по сайту', (
     tester,
   ) async {

@@ -19,6 +19,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   bool hasOfflineDatabases = true;
   bool includeBrowserSession = false;
   String providerName = 'AniList';
+  String? maskedKey = 'al_tok_****';
 
   @override
   Future<ResponseBody> fetch(
@@ -190,11 +191,12 @@ class _CapturingAdapter implements HttpClientAdapter {
           ? options.data as Map
           : jsonDecode(options.data.toString()) as Map;
       final key = body['apiKey'] as String? ?? '';
+      maskedKey = key.isNotEmpty ? 'test_****' : null;
       return ResponseBody.fromString(
         jsonEncode({
           'success': true,
           'hasKey': key.isNotEmpty,
-          'maskedKey': key.isNotEmpty ? 'sk_live_****' : null,
+          'maskedKey': maskedKey,
         }),
         200,
         headers: {
@@ -256,7 +258,7 @@ class _CapturingAdapter implements HttpClientAdapter {
             'optionalApiKey': false,
             'isConfigured': true,
             'hasKey': true,
-            'maskedKey': 'al_tok_****',
+            'maskedKey': maskedKey,
             'isEnabled': true,
             'isScraper': false,
             'isProxied': false,
@@ -716,6 +718,15 @@ void main() {
     await tester.enterText(keyField, 'new_secret_key');
     await tester.pumpAndSettle();
 
+    final labels = app.translationsFor(app.Locale.ru).appearance;
+    expect(tester.widget<TextField>(keyField).obscureText, isTrue);
+    await tester.tap(find.byTooltip(labels.showSecret).last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(keyField).obscureText, isFalse);
+    await tester.tap(find.byTooltip(labels.hideSecret).last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(keyField).obscureText, isTrue);
+
     final saveKeyBtn = find.text('Сохранить ключ');
     expect(saveKeyBtn, findsOneWidget);
     await tester.tap(saveKeyBtn);
@@ -726,6 +737,15 @@ void main() {
       (r) => r.path.contains('/api/settings/sources/anilist/key'),
     );
     expect(keyReq.data, containsPair('apiKey', 'new_secret_key'));
+    expect(tester.widget<TextField>(keyField).controller!.text, isEmpty);
+    expect(find.text('test_****'), findsOneWidget);
+    expect(find.text('Доступен (45 мс)'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    expect(find.text('test_****'), findsOneWidget);
+    expect(tester.widget<TextField>(keyField).obscureText, isTrue);
+    expect(tester.widget<TextField>(keyField).controller!.text, isEmpty);
   });
 
   testWidgets('SourcesTab saves proxy settings and triggers reindex', (

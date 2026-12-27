@@ -29,12 +29,16 @@ enum SourcesTabSection { all, providers, network }
 class SourcesTab extends ConsumerStatefulWidget {
   final void Function(String sourceId, String? type)? onTestSearch;
 
+  final Key? proxyKey;
+  final VoidCallback? onConfigureProxy;
   final bool embedded;
   final SourcesTabSection section;
 
   const SourcesTab({
     super.key,
     this.onTestSearch,
+    this.proxyKey,
+    this.onConfigureProxy,
     this.embedded = false,
     this.section = SourcesTabSection.all,
   });
@@ -836,7 +840,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               ref.watch(offlineModeProvider),
             ),
             const Divider(height: 32),
-            _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
+            KeyedSubtree(
+              key: widget.proxyKey,
+              child: _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
+            ),
           ],
           if (widget.section == SourcesTabSection.all)
             const SizedBox(height: 24),
@@ -1553,7 +1560,6 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             TsundokuSegmentedControl<String>(
               adaptive: true,
               itemHeight: theme.target(context),
-              animateSelection: false,
               value: _sourceKindFilter,
               options: [
                 SegmentedOption(
@@ -1781,28 +1787,35 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         ? theme.success
         : theme.textMuted;
     final actions = [
-      Semantics(
-        toggled: isProxied,
-        child: OutlinedButton.icon(
-          onPressed: !proxyEnabled
-              ? null
-              : () => _handleToggleSourceProxy(source, t),
-          icon: togglingProxy
-              ? const SizedBox.square(
-                  dimension: Workspace.iconSmall,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(
-                  isProxied ? LucideIcons.check : LucideIcons.globe,
-                  size: Workspace.iconSmall,
-                  color: proxyColor,
-                ),
-          label: Text(
-            labels.proxy.perSourceToggle,
-            style: type.labelMedium?.copyWith(color: proxyColor),
+      if (!proxyReady && _proxySettings != null && widget.onConfigureProxy != null)
+        TextButton.icon(
+          onPressed: widget.onConfigureProxy,
+          icon: const Icon(LucideIcons.settings, size: Workspace.iconSmall),
+          label: Text(labels.proxy.perSourceToggle),
+        )
+      else
+        Semantics(
+          toggled: isProxied,
+          child: OutlinedButton.icon(
+            onPressed: !proxyEnabled
+                ? null
+                : () => _handleToggleSourceProxy(source, t),
+            icon: togglingProxy
+                ? const SizedBox.square(
+                    dimension: Workspace.iconSmall,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    isProxied ? LucideIcons.check : LucideIcons.globe,
+                    size: Workspace.iconSmall,
+                    color: proxyColor,
+                  ),
+            label: Text(
+              labels.proxy.perSourceToggle,
+              style: type.labelMedium?.copyWith(color: proxyColor),
+            ),
           ),
         ),
-      ),
       OutlinedButton.icon(
         onPressed: isTesting ? null : () => _handleTestSource(source.id, t),
         icon: isTesting

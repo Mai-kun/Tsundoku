@@ -266,6 +266,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
   final _lastTab = <_SettingsSection, SettingsTab>{};
   final _headingKeys = <SettingsTab, GlobalKey>{};
   final _readingKey = GlobalKey();
+  final _proxyKey = GlobalKey();
   final _updateKey = GlobalKey();
   final _searchFocus = FocusNode();
   final _searchController = TextEditingController();
@@ -444,6 +445,15 @@ class SettingsViewState extends ConsumerState<SettingsView>
     } else {
       _paneTransition.forward(from: 0);
     }
+  }
+
+  void _openProxy() {
+    setTab(SettingsTab.network);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final anchor = _proxyKey.currentContext;
+      if (anchor == null || _activeTab != SettingsTab.network) return;
+      unawaited(Scrollable.ensureVisible(anchor));
+    });
   }
 
   void _openSearchResult(SettingsTab tab) {
@@ -815,6 +825,8 @@ class SettingsViewState extends ConsumerState<SettingsView>
     SettingsTab.sources || SettingsTab.network => [
       SourcesTab(
         embedded: true,
+        proxyKey: _proxyKey,
+        onConfigureProxy: _openProxy,
         section: page == SettingsTab.sources
             ? SourcesTabSection.providers
             : SourcesTabSection.network,

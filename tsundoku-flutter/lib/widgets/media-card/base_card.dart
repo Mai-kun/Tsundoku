@@ -230,20 +230,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
         id: 'copy-title',
         label: t.contextMenu.copyTitle,
         icon: 'copy',
-        action: () async {
-          try {
-            await platformService.copyText(item.title);
-          } catch (_) {
-            // navigator.clipboard.writeText(...).catch(() => {})
-          }
-          showToast(
-            ref,
-            ToastOptions(
-              title: t.card.copiedToast,
-              description: t.toast.descCopied,
-            ),
-          );
-        },
+        action: () => _copyText(() => item.title),
       ),
       const MenuItem(id: 'separator-poster', kind: 'separator'),
       ...coverBlurMenu(t),
@@ -271,18 +258,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
           id: 'copy-cover-url',
           label: t.contextMenu.copyCoverUrl,
           icon: 'link',
-          action: () async {
-            try {
-              await platformService.copyText(_absoluteCoverUrl(item.coverUrl));
-            } catch (_) {}
-            showToast(
-              ref,
-              ToastOptions(
-                title: t.card.copiedToast,
-                description: t.toast.descCopied,
-              ),
-            );
-          },
+          action: () => _copyText(() => _absoluteCoverUrl(item.coverUrl)),
         ),
       ],
       if (sourceLink != null)
@@ -391,6 +367,30 @@ class _BaseCardState extends ConsumerState<BaseCard>
         ),
       );
     }
+  }
+
+  Future<void> _copyText(String Function() resolve) async {
+    if (!mounted) return;
+    final t = ref.read(tProvider);
+    try {
+      await platformService.copyText(resolve());
+    } catch (error) {
+      if (!mounted) return;
+      showToast(
+        ref,
+        ToastOptions(
+          title: t.toast.actionFailed,
+          description: errorMessage(error, ref.read(i18nProvider)),
+          type: ToastType.error,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    showToast(
+      ref,
+      ToastOptions(title: t.card.copiedToast, description: t.toast.descCopied),
+    );
   }
 
   Future<void> _copyPosterToClipboard() async {

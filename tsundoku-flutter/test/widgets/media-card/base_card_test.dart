@@ -500,6 +500,11 @@ void main() {
           ? bookItem().title
           : 'http://127.0.0.1:5150$coverUrl';
       expect(service.copied.single, expected);
+      final messages = container.read(toastStoreProvider);
+      expect(messages.map((m) => m.type), [ToastType.error, ToastType.success]);
+      final t = container.read(tProvider);
+      expect(messages.first.title, t.toast.actionFailed);
+      expect(messages.last.title, t.card.copiedToast);
       expect(openCount, 0);
       expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
     });

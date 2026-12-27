@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/entities/media/ui/placeholder404.dart';
@@ -75,10 +76,21 @@ void main() {
     expect(find.byType(Placeholder404), findsOneWidget);
   });
 
-  testWidgets('syncing → спиннер + «Синхронизация»', (tester) async {
-    await pump(tester, syncing: true);
+  testWidgets('sync badge identifies a pending job without covering the poster', (
+    tester,
+  ) async {
+    await pump(tester, src: null, syncing: true);
+    final badge = find.byTooltip('Синхронизация');
+    expect(tester.getSize(badge).width, lessThan(40));
+    expect(find.byIcon(LucideIcons.refreshCw), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.longPress(badge);
+    await tester.pump();
     expect(find.text('Синхронизация'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await pump(tester, src: null);
+    await tester.pumpAndSettle();
+    expect(badge, findsNothing);
+    expect(find.byIcon(LucideIcons.refreshCw), findsNothing);
   });
 
   testWidgets('needsReview: тап → jobsClient.openModal(review)', (

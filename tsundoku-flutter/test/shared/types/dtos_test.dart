@@ -259,6 +259,23 @@ void main() {
       expect((tvJson['seasons'] as List).single['episodesData'], '[]');
     });
 
+    test('personal rating omits all unset non-nullable clear flags', () {
+      const payloads = [
+        UpdateMediaPayload(score: 7, clearScore: false),
+        UpdateMediaPayload(detailedScoreJson: '{"story":8}', score: 8),
+        UpdateMediaPayload(clearScore: true, clearDetailedScore: true),
+      ];
+      for (final payload in payloads) {
+        final body = payload.toJson();
+        for (final flag in body.keys.where((key) => key.startsWith('clear'))) {
+          expect(body[flag], isA<bool>(), reason: flag);
+        }
+        expect(body['score'], payload.score);
+        expect(body['clearScore'], payload.clearScore);
+        expect(body['clearDetailedScore'], payload.clearDetailedScore);
+      }
+    });
+
     test('UpdateMediaPayload: clear-флаги и nullable-семантика 1-в-1', () {
       const p = UpdateMediaPayload(
         title: null,

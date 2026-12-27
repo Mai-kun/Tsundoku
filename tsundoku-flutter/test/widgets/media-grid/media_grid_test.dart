@@ -1,4 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -193,27 +197,176 @@ void main() {
   }
 
   testWidgets(
+    'selection hover keeps the poster, title and progress visible',
+    (tester) async {
+      const frame = ValueKey('selection-frame');
+      // Seed the grid thumbnail locally with a two-tone cover.
+      const cover = '/media-assets/art/cover/thumb.webp';
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder)
+        ..drawColor(Colors.white, ui.BlendMode.src)
+        ..drawRect(const Rect.fromLTWH(0, 0, 10, 30), ui.Paint());
+      final picture = recorder.endRecording();
+      final bitmap = picture.toImageSync(20, 30);
+      picture.dispose();
+      final key = await ResizeImage(
+        const NetworkImage(cover),
+        width: 360,
+      ).obtainKey(ImageConfiguration.empty);
+      final cache = PaintingBinding.instance.imageCache;
+      cache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(
+          Future.value(ImageInfo(image: bitmap)),
+        ),
+      );
+      addTearDown(() => cache.evict(key));
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: buildTsundokuTheme(),
+            home: Scaffold(
+              body: RepaintBoundary(
+                key: frame,
+                child: CustomScrollView(
+                  slivers: [
+                    MediaGrid(
+                      items: [
+                        item('book').copyWithFields(
+                          currentPage: 3,
+                          totalPages: 12,
+                        ),
+                        item('art').copyWithFields(coverUrl: cover),
+                      ],
+                      selectedIds: const {'art'},
+                      onToggleSelection: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final poster = find.byType(MediaPoster).first;
+      final art = find.byType(MediaPoster).last;
+      final title = find.text('Тайтл book');
+      final progress = find.byType(LinearProgressIndicator);
+      final origin = tester.getTopLeft(find.byKey(frame));
+      final regions = {
+        'poster': tester.getRect(poster).deflate(Workspace.touch),
+        'art': tester.getRect(art).deflate(Workspace.touch),
+        'title': tester.getRect(title),
+        'progress': tester.getRect(progress),
+      };
+      // An opaque ink layer can hide the child even when it stays mounted.
+      Future<void> checkContent() async {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(frame),
+        );
+        await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          try {
+            final pixels = (await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            ))!;
+            for (final region in regions.entries) {
+              final box = region.value.shift(-origin);
+              final colors = <int>{};
+              for (var y = box.top.ceil(); y < box.bottom.floor(); y++) {
+                for (var x = box.left.ceil(); x < box.right.floor(); x++) {
+                  colors.add(pixels.getUint32(4 * (y * image.width + x)));
+                }
+              }
+              expect(colors.length, greaterThan(1), reason: region.key);
+            }
+          } finally {
+            image.dispose();
+          }
+        });
+      }
+
+      await tester.pumpAndSettle();
+      await checkContent();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(poster));
+      await tester.pumpAndSettle();
+      await checkContent();
+      await mouse.moveTo(tester.getCenter(art));
+      await tester.pumpAndSettle();
+      await checkContent();
+      expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      await checkContent();
+    },
+  );
+
+  testWidgets(
     'selection replaces per-card actions with a single identity-bound checkbox',
     (tester) async {
       final toggled = <String>[];
+      final opened = <String>[];
       await pumpSlivers(
         tester,
         MediaGrid(
-          items: items(2),
-          selectedIds: const {'m0'},
+          items: [
+            ...items(2),
+            MediaItem.fromJson({
+              ...item('group').toJson(),
+              'isGroup': true,
+              'memberCount': 3,
+            }),
+            ...items(500).skip(2),
+          ],
+          selectedIds: const {'m0', 'group'},
+          onOpen: (item) => opened.add(item.id),
           onToggleSelection: toggled.add,
         ),
+        size: const Size(390, 844),
       );
       expect(find.byType(MediaStatusBadge), findsNothing);
       expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
       final ring = find.byKey(const ValueKey('poster-selection-ring'));
+      expect(ring, findsNothing);
+      final first = find.byKey(const ValueKey('m0'));
+      final bounds = tester.getRect(first);
+      expect(
+        tester.getSemantics(first),
+        isSemantics(isChecked: true, isEnabled: true, hasTapAction: true),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
       expect(
         tester.getBottomLeft(ring).dy,
         lessThan(tester.getTopLeft(find.text('Тайтл m0')).dy),
       );
+      expect(tester.getRect(first), bounds);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(toggled, ['m0']);
       await tester.tap(find.byIcon(LucideIcons.squareCheck));
       await tester.tap(find.text('Тайтл m1'));
-      expect(toggled, ['m0', 'm1']);
+      await tester.tap(find.byIcon(LucideIcons.lock));
+      await tester.tap(find.text('Тайтл group'));
+      expect(toggled, ['m0', 'm0', 'm1']);
+      expect(opened, isEmpty);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(first, findsNothing);
+      expect(find.byIcon(LucideIcons.squareCheck), findsNothing);
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: first,
+          matching: find.byIcon(LucideIcons.squareCheck),
+        ),
+        findsOneWidget,
+      );
     },
   );
 

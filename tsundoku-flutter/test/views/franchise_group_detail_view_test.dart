@@ -1270,6 +1270,17 @@ void main() {
       'pages',
     );
     expect(find.text('31 / 150 pp.'), findsOneWidget);
+    final decrease = find.byTooltip('Decrease progress for Second book');
+    await tester.ensureVisible(decrease);
+    await tester.tap(decrease);
+    await tester.pumpAndSettle();
+    expect(adapter.progress, 30);
+    expect(find.text('30 / 150 pp.'), findsOneWidget);
+    final requests = adapter.requests.where(
+      (r) => r.path.endsWith('/progress'),
+    );
+    expect(requests, hasLength(2));
+    expect(requests.last.path, request.path);
   });
 
   testWidgets(

@@ -303,9 +303,19 @@ void main() {
     expect(outlineLength, lessThan(2 * (bounds.width + bounds.height)));
     expect(length(fullProgress), closeTo(outlineLength, .001));
     expect(trackPaint.style, PaintingStyle.stroke);
-    expect(trackPaint.color.toARGB32(), theme.borderStrong.toARGB32());
+    expect(trackPaint.color.toARGB32(), theme.roles.line.toARGB32());
     expect(progressPaint.style, PaintingStyle.stroke);
-    expect(progressPaint.color.toARGB32(), theme.dangerText.toARGB32());
+    expect(
+      progressPaint.color.toARGB32(),
+      Color.alphaBlend(
+        theme.dangerText.withValues(alpha: .28),
+        theme.bgOverlay,
+      ).toARGB32(),
+    );
+    expect(
+      tester.widget<Icon>(find.byIcon(LucideIcons.circleAlert)).color,
+      theme.dangerText,
+    );
 
     await tester.pump(const Duration(milliseconds: 400));
     final partialLength = length(strokes().last.$1);

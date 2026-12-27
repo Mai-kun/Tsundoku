@@ -164,24 +164,33 @@ void main() {
       final idleContainer = tester.widget<Container>(containerFinder);
       final idleDecoration = idleContainer.decoration! as BoxDecoration;
       expect(idleDecoration.color, TsundokuTheme.obsidian.bgCanvas);
-      expect(
-        ((idleContainer.foregroundDecoration! as BoxDecoration).border!
-                as Border)
-            .top
-            .color,
-        TsundokuTheme.obsidian.roles.input,
-      );
+      Border boundary() {
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byType(TsundokuTextField),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.position == DecorationPosition.foreground &&
+                  w.child is AnimatedContainer,
+            ),
+          ),
+        );
+        return (box.decoration as BoxDecoration).border! as Border;
+      }
 
+      final idle = boundary();
+      expect(idle.bottom.color, TsundokuTheme.obsidian.roles.input);
+      expect(idle.top, BorderSide.none);
+      expect(idle.left, BorderSide.none);
+      expect(idle.right, BorderSide.none);
+      final before = tester.getRect(find.byType(EditableText));
       focusNode.requestFocus();
       await tester.pumpAndSettle();
-
-      final focusedContainer = tester.widget<Container>(containerFinder);
-      final focusedDecoration =
-          focusedContainer.foregroundDecoration! as BoxDecoration;
-      expect(
-        (focusedDecoration.border! as Border).top.color,
-        TsundokuTheme.obsidian.roles.ring,
-      );
+      expect(boundary().isUniform, isTrue);
+      expect(boundary().top.color, TsundokuTheme.obsidian.roles.ring);
+      expect(boundary().top.width, Workspace.focusWidth);
+      expect(tester.getRect(find.byType(EditableText)), before);
     },
   );
 

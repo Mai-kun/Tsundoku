@@ -323,8 +323,12 @@ class _ToastCard extends StatelessWidget {
         onExit: (_) => onLeave(),
         child: CustomPaint(
           foregroundPainter: _ToastBorderPainter(
-            track: theme.borderStrong,
-            accent: accent,
+            track: theme.roles.line,
+            // The icon carries severity. The perimeter only shows time left.
+            accent: Color.alphaBlend(
+              accent.withValues(alpha: .28),
+              theme.bgOverlay,
+            ),
             progress: theme.reducedMotion ? null : progressListenable,
           ),
           child: Material(
@@ -406,7 +410,7 @@ class _ToastCard extends StatelessWidget {
 }
 
 class _ToastBorderPainter extends CustomPainter {
-  static const double _strokeWidth = 1.5;
+  static const double _strokeWidth = Workspace.hairline;
 
   final Color track;
   final Color accent;

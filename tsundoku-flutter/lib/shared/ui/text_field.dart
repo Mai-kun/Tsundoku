@@ -3,12 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/tsundoku_tokens.dart';
 
-/// Unified text input component adhering 1:1 to Svelte styling:
-/// - Single-line default follows button density, font-size 13px, horizontal padding 12px
-/// - Background #0f1219 (bg-field)
-/// - Border painted on the outer Container (`borderSubtle` idle, `accent` focused), radius 8px
-/// - Collapsed inner TextField (0px InputDecorator inset)
-/// - Supports prefixIcon, suffix, obscureText, multiline, width, height.
+/// Compact input with a contrast-tested baseline and an immediate focus ring.
+/// The painted boundary never changes the editable area or suffix target.
 class TsundokuTextField extends StatefulWidget {
   final TextEditingController? controller;
   final String? initialValue;
@@ -166,13 +162,18 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
         ? null
         : (widget.height ?? th.target(context));
 
-    final Color borderColor;
+    final Border boundary;
     if (!widget.enabled) {
-      borderColor = th.roles.line;
+      boundary = Border.all(color: th.roles.line);
     } else if (_isFocused) {
-      borderColor = widget.focusedBorderColor ?? th.roles.ring;
+      boundary = Border.all(
+        color: widget.focusedBorderColor ?? th.roles.ring,
+        width: Workspace.focusWidth,
+      );
     } else {
-      borderColor = widget.borderColor ?? th.roles.input;
+      boundary = widget.borderColor == null
+          ? Border(bottom: BorderSide(color: th.roles.input))
+          : Border.all(color: widget.borderColor!);
     }
 
     final baseTextStyle =
@@ -336,41 +337,39 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
                 }
               }
             : null,
-        child: AnimatedContainer(
-          duration: th.motion(Workspace.quick),
-          curve: Workspace.curve,
-          width: widget.width,
-          height: effectiveHeight?.clamp(
-            MediaQuery.textScalerOf(context).scale(textStyle.fontSize ?? 14) *
-                    effectiveLineHeight +
-                Workspace.related,
-            double.infinity,
-          ),
-          alignment: widget.multiline ? Alignment.topLeft : Alignment.center,
-          padding:
-              widget.contentPadding ??
-              EdgeInsets.symmetric(
-                horizontal: Workspace.field,
-                vertical: widget.multiline ? Workspace.related : 0,
-              ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            color:
-                widget.backgroundColor ??
-                (widget.enabled && _isHovered && !_isFocused
-                    ? th.roles.subtle
-                    : th.bgCanvas),
             borderRadius: BorderRadius.circular(widget.borderRadius),
+            border: boundary,
           ),
-          // A painted border must not consume space reserved for the suffix
-          // target or shift text as the focused stroke grows.
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(
-              color: borderColor,
-              width: _isFocused ? Workspace.focusWidth : Workspace.hairline,
+          child: AnimatedContainer(
+            duration: th.motion(Workspace.quick),
+            curve: Workspace.curve,
+            width: widget.width,
+            height: effectiveHeight?.clamp(
+              MediaQuery.textScalerOf(context).scale(textStyle.fontSize ?? 14) *
+                      effectiveLineHeight +
+                  Workspace.related,
+              double.infinity,
             ),
+            alignment: widget.multiline ? Alignment.topLeft : Alignment.center,
+            padding:
+                widget.contentPadding ??
+                EdgeInsets.symmetric(
+                  horizontal: Workspace.field,
+                  vertical: widget.multiline ? Workspace.related : 0,
+                ),
+            decoration: BoxDecoration(
+              color:
+                  widget.backgroundColor ??
+                  (widget.enabled && _isHovered && !_isFocused
+                      ? th.roles.subtle
+                      : th.bgCanvas),
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+            ),
+            child: innerContent,
           ),
-          child: innerContent,
         ),
       ),
     );

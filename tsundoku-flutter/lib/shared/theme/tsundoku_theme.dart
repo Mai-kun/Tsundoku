@@ -377,14 +377,18 @@ InputDecorationThemeData _inputs(VisualRoles r, bool compact) {
         borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
         borderSide: BorderSide(color: color, width: width),
       );
+  final resting = UnderlineInputBorder(
+    borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
+    borderSide: BorderSide(color: r.input),
+  );
   return InputDecorationThemeData(
     filled: true,
     fillColor: r.card,
     hoverColor: Colors.transparent,
     focusColor: Colors.transparent,
     isDense: compact,
-    border: outline(r.input),
-    enabledBorder: outline(r.input),
+    border: resting,
+    enabledBorder: resting,
     disabledBorder: outline(r.line),
     focusedBorder: outline(r.ring, 2),
     errorBorder: outline(r.error),

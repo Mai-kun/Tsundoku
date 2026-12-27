@@ -191,6 +191,109 @@ void main() {
     return container;
   }
 
+  testWidgets(
+    'translate library synopsis once and restore original without rewriting',
+    (tester) async {
+      final writes = <RequestOptions>[];
+      final container = await pumpView(
+        tester,
+        handler: (request) {
+          if (request.method != 'GET') writes.add(request);
+          return switch (request.uri.path) {
+            '/api/media/m1' => jsonBody(
+              mediaPayload({'description': 'Original text'}),
+            ),
+            '/api/external/translate' => jsonBody({
+              'translatedText': 'Перевод текста',
+            }),
+            _ => jsonBody([]),
+          };
+        },
+      );
+      final t = container.read(tProvider);
+      Future<void> tapLabel(String label) async {
+        final button = find.text(label);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await tapLabel(t.detail.translate);
+      expect(writes.map((w) => '${w.method} ${w.uri.path}'), [
+        'POST /api/external/translate',
+        'PUT /api/media/m1',
+      ]);
+      expect(writes.first.data, {
+        'text': 'Original text',
+        'targetLanguage': 'ru',
+      });
+      expect(
+        writes.last.data,
+        containsPair('translatedSynopsis', 'Перевод текста'),
+      );
+      expect(writes.last.data, containsPair('translationLanguage', 'ru'));
+      expect(find.text('Перевод текста', findRichText: true), findsWidgets);
+      await tapLabel(t.detail.showOriginal);
+      expect(find.text('Original text', findRichText: true), findsWidgets);
+      await tapLabel(t.detail.translate);
+      expect(find.text('Перевод текста', findRichText: true), findsWidgets);
+      expect(writes, hasLength(2));
+      await flushTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'activity menu loads the displayed title and retries failed history',
+    (tester) async {
+      final reads = <RequestOptions>[];
+      final container = await pumpView(
+        tester,
+        handler: (options) {
+          if (options.uri.path == '/api/history') {
+            reads.add(options);
+            if (reads.length == 1) {
+              return jsonBody({'detail': 'history down'}, 400);
+            }
+            return jsonBody([
+              {
+                'id': 'h1',
+                'mediaId': 'm1',
+                'type': 'ProgressChanged',
+                'newValue': '5',
+                'createdAt': '2024-04-07T18:00:00Z',
+                'title': 'Frieren',
+              },
+            ]);
+          }
+          return options.uri.path == '/api/media/m1'
+              ? jsonBody(mediaPayload({}))
+              : jsonBody([]);
+        },
+      );
+      final t = container.read(tProvider);
+      final menu = find.byKey(const ValueKey('detail-actions-more'));
+      await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.detail.activity));
+      await tester.pumpAndSettle();
+      expect(find.text('history down'), findsOneWidget);
+      expect(reads, hasLength(1));
+      await tester.tap(find.textContaining(t.common.retry));
+      await tester.pumpAndSettle();
+      expect(find.text('history down'), findsNothing);
+      expect(reads, hasLength(2));
+      for (final request in reads) {
+        expect(request.method, 'GET');
+        expect(request.queryParameters['mediaId'], 'm1');
+      }
+      expect(find.byIcon(LucideIcons.trash2).hitTestable(), findsOneWidget);
+      await flushTimers(tester);
+    },
+  );
+
   testWidgets('edit and list actions address the displayed title', (
     tester,
   ) async {
@@ -2686,12 +2789,14 @@ void main() {
   testWidgets('watchedOn: ввод + save → PUT updateMedia (movie-комбо)', (
     tester,
   ) async {
+    final writes = <RequestOptions>[];
     await pumpView(
       tester,
       handler: (options) {
         if (options.method == 'PUT' &&
             options.uri.path.contains('/api/media/m1') &&
             !options.uri.path.contains('/progress')) {
+          writes.add(options);
           return jsonBody(
             mediaPayload({
               'type': 'movie',
@@ -2715,7 +2820,8 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    // PUT ушёл (обновление watchedOn) — ошибки нет, экран жив.
+    expect(writes.single.uri.path, '/api/media/m1');
+    expect(writes.single.data, containsPair('watchedOn', '2024-02-02'));
     expect(find.textContaining('Действие не выполнено'), findsNothing);
     await flushTimers(tester);
   });

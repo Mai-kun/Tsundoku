@@ -900,6 +900,10 @@ void main() {
       });
       expect(saved.single.data, {'apiKey': synthetic});
       expect(adapter.lastCommitRequest, isNull);
+      // The completed-only preset leaves an in-progress game unchecked.
+      final submit = find.widgetWithText(FilledButton, 'Импортировать (0)');
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      await tap('Fixture Game');
       await tap('Импортировать (1)');
       final commit = adapter.lastCommitBody! as Map;
       expect(commit['syncSteamPlayer'], isFalse);

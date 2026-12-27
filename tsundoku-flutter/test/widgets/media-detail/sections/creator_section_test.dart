@@ -149,7 +149,7 @@ void main() {
   testWidgets('сводка: «В вашей коллекции: N • Завершено: M (P%)» + бар', (
     tester,
   ) async {
-    late ProviderContainer container;
+    final opened = <String>[];
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -163,19 +163,28 @@ void main() {
           'totalCount': 8,
           'completedCount': 4,
           'averageScore': 8.75,
-          'otherItems': [],
+          'otherItems': [
+            for (final id in ['m2', 'm3'])
+              {
+                'id': id,
+                'title': 'Work $id',
+                'type': 'book',
+                'status': 1,
+                'createdAt': '2024-01-01T00:00:00Z',
+              },
+          ],
         });
       }
       return jsonBody(null);
     });
-    container = ProviderContainer(
+    final container = ProviderContainer(
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: MaterialApp(
           home: Material(
             child: SingleChildScrollView(
               child: CreatorSection(
@@ -184,7 +193,7 @@ void main() {
                 mediaType: 'book',
                 currentMediaId: 'm1',
                 category: 'book',
-                onOpenMedia: _noopOpen,
+                onOpenMedia: (item) => opened.add(item.id),
                 onSearch: _noopSearch,
               ),
             ),
@@ -199,6 +208,9 @@ void main() {
     expect(find.text('8'), findsOneWidget);
     expect(find.textContaining('(50%)'), findsOneWidget);
     expect(find.text('★ 8.8'), findsOneWidget); // toFixed(1)
+    await tester.tap(find.text('Work m3').first);
+    await tester.pump();
+    expect(opened, ['m3']);
   });
 
   testWidgets('unknown-создатель: карточка без загрузки сводки и поиска', (

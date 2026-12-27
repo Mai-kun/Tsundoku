@@ -157,19 +157,22 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
+    var open = true;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
           home: Material(
-            child: FillMissingModal(
-              isOpen: true,
-              busy: busy,
-              media: media,
-              mediaType: mediaType,
-              currentSource: currentSource,
-              onFill: onFill ?? (_) {},
-              onClose: () {},
+            child: StatefulBuilder(
+              builder: (context, update) => FillMissingModal(
+                isOpen: open,
+                busy: busy,
+                media: media,
+                mediaType: mediaType,
+                currentSource: currentSource,
+                onFill: onFill ?? (_) {},
+                onClose: () => update(() => open = false),
+              ),
             ),
           ),
         ),
@@ -261,6 +264,25 @@ void main() {
     expect(details, containsAll(['anilist', 'mangadex']));
   });
 
+  testWidgets('cancel dismisses the preview without enriching', (tester) async {
+    final fills = <String>[];
+    final (_, adapter) = await pumpModal(
+      tester,
+      media: media({}),
+      onFill: fills.add,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('AniList'), findsOneWidget);
+    final requests = adapter.seen.length;
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Отмена'), findsNothing);
+    expect(find.text('Дополнить данные…'), findsNothing);
+    expect(fills, isEmpty);
+    expect(adapter.seen, hasLength(requests));
+  });
+
   testWidgets('busy: спиннер + «Дополняю поля…», тап не вызывает onFill', (
     tester,
   ) async {
@@ -276,6 +298,9 @@ void main() {
     await tester.tap(find.textContaining('Дополняю поля'));
     await tester.pump();
     expect(filled, isFalse);
+    await tester.tap(find.text('Отмена'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Дополняю поля'), findsOneWidget);
   });
 
   testWidgets('onFill передаёт selectedValue', (tester) async {

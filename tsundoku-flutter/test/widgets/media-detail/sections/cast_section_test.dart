@@ -1,9 +1,12 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/shared/ui/image_lightbox.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/cast_section.dart';
 
 /// Тесты `CastSection.svelte`: три режима (voice/manga/flat), portrait-сетка
@@ -38,7 +41,12 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           home: Material(
-            child: SingleChildScrollView(child: CastSection(media: media)),
+            child: Stack(
+              children: [
+                SingleChildScrollView(child: CastSection(media: media)),
+                const ImageLightbox(),
+              ],
+            ),
           ),
         ),
       ),
@@ -73,6 +81,65 @@ void main() {
     expect(find.text('Главный'), findsOneWidget); // roleMain
     expect(find.text('Kana Hanazawa'), findsOneWidget); // sub
     expect(find.text('сэйю'), findsWidgets); // подпись справа (у обоих рядов)
+  });
+
+  testWidgets('voice portrait fades on hover and opens the actor lightbox', (
+    tester,
+  ) async {
+    const url = '/qa/voice.png';
+    await pumpCast(
+      tester,
+      media: media('tvshow', [
+        for (var i = 1; i <= 3; i++)
+          {
+            'name': 'Actor $i',
+            'character': 'Character $i',
+            'characterRole': 'MAIN',
+            'voiceActorName': 'Actor $i',
+            if (i == 1) 'voiceActorImageUrl': url,
+          },
+      ], isAnime: true),
+    );
+    final badge = find.descendant(
+      of: find.byType(ClipOval),
+      matching: find.byType(TsundokuImage),
+    );
+    final overlay = find.byWidgetPredicate(
+      (widget) => widget is AnimatedOpacity && widget.child is TsundokuImage,
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(of: overlay, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    expect(opacity(), 0);
+    await mouse.moveTo(tester.getCenter(badge));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(opacity(), 0);
+
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    final viewer = find.byType(ImageLightbox);
+    expect(
+      find.descendant(of: viewer, matching: find.text('Actor 1')),
+      findsOneWidget,
+    );
+    final image = find.descendant(of: viewer, matching: find.byType(TsundokuImage));
+    expect(tester.widget<TsundokuImage>(image).imageUrl, url);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(image, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('манга: режим «Персонажи», flat-карточки', (tester) async {

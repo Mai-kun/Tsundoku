@@ -109,7 +109,9 @@ void main() {
     );
     double opacity() => tester
         .widget<FadeTransition>(
-          find.descendant(of: overlay, matching: find.byType(FadeTransition)).first,
+          find
+              .descendant(of: overlay, matching: find.byType(FadeTransition))
+              .first,
         )
         .opacity
         .value;
@@ -134,7 +136,10 @@ void main() {
       find.descendant(of: viewer, matching: find.text('Actor 1')),
       findsOneWidget,
     );
-    final image = find.descendant(of: viewer, matching: find.byType(TsundokuImage));
+    final image = find.descendant(
+      of: viewer,
+      matching: find.byType(TsundokuImage),
+    );
     expect(tester.widget<TsundokuImage>(image).imageUrl, url);
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();

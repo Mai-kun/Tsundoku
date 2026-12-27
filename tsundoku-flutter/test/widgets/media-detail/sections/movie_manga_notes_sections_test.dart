@@ -244,7 +244,10 @@ void main() {
       expect(writes, ['']);
       expect(find.byType(TextField), findsNothing);
       expect(find.text('Saved note'), findsNothing);
-      expect(find.textContaining('У вас пока нет личных заметок'), findsOneWidget);
+      expect(
+        find.textContaining('У вас пока нет личных заметок'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('пусто: плейсхолдер и кнопка добавления в заголовке', (

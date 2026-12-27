@@ -53,6 +53,8 @@ void main() {
     WidgetTester tester, {
     double width = 1440,
     double scale = 1,
+    VoidCallback? onChanged,
+    VoidCallback? onOpenRelink,
     required Map<String, FutureOr<ResponseBody> Function(RequestOptions)>
     handlers,
   }) async {
@@ -84,6 +86,8 @@ void main() {
           home: Material(
             child: SingleChildScrollView(
               child: LinkedSourcesSection(
+                onChanged: onChanged,
+                onOpenRelink: onOpenRelink,
                 media: MediaDetail.fromJson({
                   'id': 'm1',
                   'type': 'manga',
@@ -102,6 +106,43 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets('edit and unlink notify the parent only after a successful mutation', (
+    tester,
+  ) async {
+    var edits = 0;
+    var changed = 0;
+    final removed = <String>[];
+    await pumpSources(
+      tester,
+      onChanged: () => changed++,
+      onOpenRelink: () => edits++,
+      handlers: {
+        '/linked-sources': (request) {
+          if (request.method == 'DELETE') {
+            removed.add(request.uri.path);
+            if (removed.length == 1) return jsonBody({'detail': 'Unavailable'}, 503);
+            return jsonBody([]);
+          }
+          return jsonBody([{'source': 'anilist','externalId':'12'}]);
+        },
+      },
+    );
+    await tester.tap(find.byIcon(LucideIcons.pencil));
+    await tester.pumpAndSettle();
+    expect(edits, 1);
+    expect(changed, 0);
+    final remove = find.byIcon(LucideIcons.trash2);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(remove, findsOneWidget);
+    expect(changed, 0);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(removed, List.filled(2, '/api/media/m1/linked-sources/anilist'));
+    expect(remove, findsNothing);
+    expect(changed, 1);
+  });
 
   testWidgets('source actions wrap and remain reachable at 320 dp', (
     tester,

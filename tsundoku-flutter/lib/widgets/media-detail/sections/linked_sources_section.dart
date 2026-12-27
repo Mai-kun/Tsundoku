@@ -427,7 +427,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
                     onToggleFields: () => _toggleFields(item.source),
                     onMakePrimary: () => _makePrimary(item),
                     onRemove: () => _remove(item),
-                    onRelink: () => widget.onOpenRelink?.call(),
+                    onRelink: widget.onOpenRelink,
                   ),
               ],
             ),
@@ -538,7 +538,7 @@ class _LinkedSourceRow extends StatelessWidget {
   final VoidCallback onToggleFields;
   final VoidCallback onMakePrimary;
   final VoidCallback onRemove;
-  final VoidCallback onRelink;
+  final VoidCallback? onRelink;
 
   const _LinkedSourceRow({
     required this.item,
@@ -648,7 +648,7 @@ class _LinkedSourceRow extends StatelessWidget {
         DetailRecordIconButton(
           tooltip: t.detail.linkedSourcesRelink,
           icon: LucideIcons.pencil,
-          onPressed: onRelink,
+          onPressed: busy.isEmpty ? onRelink : null,
         ),
         if (item.isPrimary)
           SizedBox.square(dimension: th.target(context))

@@ -14,13 +14,16 @@ import 'package:tsundoku_flutter/features/import-media/import_panel.dart';
 import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart';
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app_i18n;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+import 'package:tsundoku_flutter/widgets/layout/background_jobs_modal.dart';
 
 class _SmartDestinationSettings extends UiSettingsController {
   @override
@@ -39,6 +42,20 @@ class _ImportPicker implements PlatformService {
   String? next;
   List<String>? extensions;
   String? copied;
+  final opened = <String>[];
+  final saved = <({String name, Uint8List bytes})>[];
+
+  @override
+  Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> saveFile({
+    required String suggestedName,
+    required Uint8List bytes,
+    bool atomic = false,
+  }) async {
+    saved.add((name: suggestedName, bytes: bytes));
+  }
 
   @override
   Future<void> copyText(String text) async {
@@ -103,6 +120,30 @@ class _CapturingAdapter implements HttpClientAdapter {
     bodies.add(options.data);
 
     final path = options.uri.path;
+    if (path == '/api/media/pending-matches' &&
+        commitResponseOverride?['clarificationCount'] == 1) {
+      return ResponseBody.fromString(
+        jsonEncode([
+          {
+            'id': 'pending-2',
+            'type': 'manga',
+            'title': 'Pending fixture',
+            'candidates': [
+              {
+                'title': 'Fixture match',
+                'type': 'manga',
+                'externalSource': 'anilist',
+                'externalId': '55',
+              },
+            ],
+          },
+        ]),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     if (path.contains('/api/lists')) {
       return ResponseBody.fromString(
         jsonEncode([
@@ -311,6 +352,8 @@ class _CapturingAdapter implements HttpClientAdapter {
 Widget _buildSubject({
   VoidCallback? onImportCompleted,
   ValueChanged<String>? onNavigateToList,
+  ValueChanged<String>? onNavigateToMedia,
+  bool showJobs = false,
   VoidCallback? onClose,
   bool showCloseButton = false,
   _CapturingAdapter? adapter,
@@ -320,22 +363,26 @@ Widget _buildSubject({
   final dio = Dio()
     ..transformer = SyncTransformer()
     ..httpClientAdapter = adapter ?? _CapturingAdapter();
+  final panel = SingleChildScrollView(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: ImportPanel(
+        onImportCompleted: onImportCompleted,
+        onNavigateToList: onNavigateToList,
+        onNavigateToMedia: onNavigateToMedia,
+        onClose: onClose,
+        showCloseButton: showCloseButton,
+      ),
+    ),
+  );
   return ProviderScope(
     overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: ImportPanel(
-              onImportCompleted: onImportCompleted,
-              onNavigateToList: onNavigateToList,
-              onClose: onClose,
-              showCloseButton: showCloseButton,
-            ),
-          ),
-        ),
+        body: showJobs
+            ? Stack(children: [panel, const BackgroundJobsModal()])
+            : panel,
       ),
     ),
   );
@@ -345,6 +392,8 @@ Future<void> _pumpSubject(
   WidgetTester tester, {
   VoidCallback? onImportCompleted,
   ValueChanged<String>? onNavigateToList,
+  ValueChanged<String>? onNavigateToMedia,
+  bool showJobs = false,
   VoidCallback? onClose,
   bool showCloseButton = false,
   _CapturingAdapter? adapter,
@@ -357,6 +406,8 @@ Future<void> _pumpSubject(
     _buildSubject(
       onImportCompleted: onImportCompleted,
       onNavigateToList: onNavigateToList,
+      onNavigateToMedia: onNavigateToMedia,
+      showJobs: showJobs,
       onClose: onClose,
       showCloseButton: showCloseButton,
       adapter: adapter,
@@ -653,6 +704,13 @@ void main() {
       tester.widget<LinkContextArea>(linkArea).url,
       'https://steamcommunity.com/dev/apikey',
     );
+    final platform = _ImportPicker();
+    final previous = platformService;
+    platformService = platform;
+    addTearDown(() => platformService = previous);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(platform.opened, ['https://steamcommunity.com/dev/apikey']);
   });
 
   testWidgets('Letterboxd explains watched status and blocks watchlist drops', (
@@ -1429,8 +1487,9 @@ void main() {
         'importedCount': 1,
         'skippedDuplicates': 0,
         'clarificationCount': 1,
+        'targetListId': 'destination-1',
         'items': [
-          {...anime, 'resultKind': 'Imported'},
+          {...anime, 'resultKind': 'Imported', 'mediaItemId': 'imported-1'},
           {
             'title': 'Another anime',
             'type': 'anime',
@@ -1440,9 +1499,27 @@ void main() {
         ],
       };
 
-    await _pumpSubject(tester, adapter: adapter);
+    final t = app_i18n.translationsFor(app_i18n.Locale.ru);
+    final labels = t.importModal;
+    final events = <String>[];
+    await _pumpSubject(
+      tester,
+      adapter: adapter,
+      showJobs: true,
+      onNavigateToList: (id) => events.add('list:$id'),
+      onNavigateToMedia: (id) => events.add('media:$id'),
+      onClose: () => events.add('close'),
+    );
+    Future<void> activate(Finder control) async {
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+
     await tester.tap(find.text('Anixart'));
     await tester.pumpAndSettle();
+    await activate(find.text(labels.anixartFavoritesCheckbox));
     final dropZone = tester.widget<PlatformDropZone>(
       find.byType(PlatformDropZone),
     );
@@ -1457,14 +1534,37 @@ void main() {
     await tester.ensureVisible(find.text('Начать импорт'));
     await tester.tap(find.text('Начать импорт'));
     await tester.pumpAndSettle();
+    final preview = adapter.lastPreviewBody! as FormData;
+    expect(Map.fromEntries(preview.fields)['createCustomLists'], 'false');
     await tester.tap(find.text('Импортировать (1)'));
     await tester.pumpAndSettle();
+
+    expect((adapter.lastCommitBody as Map)['createCustomLists'], isFalse);
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ImportPanel)),
+      listen: false,
+    );
+    final closeJobs = find.byTooltip(t.backgroundJobs.close);
+    await activate(find.text(labels.openClarify).last);
+    expect(scope.read(jobsClientProvider).modalTab, JobsModalTab.review);
+    expect(find.text('Pending fixture'), findsWidgets);
+    await activate(closeJobs);
+    expect(scope.read(jobsClientProvider).isModalOpen, isFalse);
+    await activate(find.text(labels.openJobs));
+    expect(scope.read(jobsClientProvider).modalTab, JobsModalTab.jobs);
+    expect(closeJobs.hitTestable(), findsOneWidget);
+    await activate(closeJobs);
+    await activate(find.text(labels.openList));
+    expect(events, ['list:destination-1']);
 
     await tester.tap(find.text('Успешно импортировано'));
     await tester.pumpAndSettle();
     expect(find.text('Log Horizon 2'), findsOneWidget);
     expect(find.text('Просмотрено'), findsNWidgets(2));
     expect(find.text('Прочитано'), findsNothing);
+
+    await activate(find.text(labels.openCard));
+    expect(events, ['list:destination-1', 'close', 'media:imported-1']);
 
     tester.view.physicalSize = const Size(800, 900);
     await tester.pumpAndSettle();
@@ -1482,6 +1582,15 @@ void main() {
         reason: label,
       );
     }
+    await activate(find.text(labels.importAnother));
+    expect(find.text(labels.success), findsNothing);
+    expect(find.byType(PlatformDropZone), findsOneWidget);
+    expect(find.text('Anixart_Bookmarks.csv'), findsNothing);
+    expect(find.text(labels.start), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.contains('/import/commit')),
+      hasLength(1),
+    );
   });
 
   testWidgets(
@@ -1836,13 +1945,19 @@ void main() {
       expect(find.text('Быстрые действия'), findsOneWidget);
 
       // Tapping cover image opens lightbox and keeps 2 selected
+      final lightbox = find.byWidgetPredicate(
+        (w) => w is TsundokuImage && w.fullSize,
+      );
+      expect(lightbox, findsNothing);
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
+      expect(lightbox, findsOneWidget);
       expect(find.text('Импортировать (2)'), findsOneWidget);
 
       // Close lightbox via backdrop tap
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
+      expect(lightbox, findsNothing);
 
       // Apply bulk "Пропустить" to all visible clarification items
       await tester.tap(find.text('Быстрые действия'));

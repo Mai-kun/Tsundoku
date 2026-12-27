@@ -77,6 +77,7 @@ void main() {
     bool showMenu = false,
     bool blurred = false,
     Widget? hover,
+    ValueChanged<MediaItem>? onEdit,
   }) async {
     final card = Center(
       child: SizedBox(
@@ -91,6 +92,7 @@ void main() {
               openedItem = i;
             },
             onStatusChange: (i, s) => statusCalls.add(s),
+            onEdit: onEdit,
             onDelete: (i) async {
               deleteCount += 1;
               if (deleteError != null) throw deleteError!;
@@ -296,6 +298,27 @@ void main() {
     },
   );
 
+  testWidgets('right-click edit passes the chosen media without opening it', (
+    tester,
+  ) async {
+    final edited = <String>[];
+    await pumpCard(
+      tester,
+      showMenu: true,
+      onEdit: (item) => edited.add(item.id),
+    );
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    final menu = container.read(contextMenuStoreProvider);
+    final edit = menu.items.singleWhere((item) => item.id == 'edit');
+    await tester.tap(find.text(edit.label!));
+    await tester.pumpAndSettle();
+    expect(edited, ['m1']);
+    expect(openCount, 0);
+    expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+    expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
+  });
+
   testWidgets('статус-пункт подменю → onStatusChange(item, completed)', (
     tester,
   ) async {
@@ -305,30 +328,35 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          home: Center(
-            child: BaseCard(
-              props: MediaCardProps(
-                item: item,
-                onProgressCommitted: () => commits++,
-                onStatusChange: (i, s) => statusCalls.add(s),
+          home: Stack(
+            children: [
+              Center(
+                child: BaseCard(
+                  props: MediaCardProps(
+                    item: item,
+                    onProgressCommitted: () => commits++,
+                    onStatusChange: (i, s) => statusCalls.add(s),
+                  ),
+                  children: const SizedBox(),
+                ),
               ),
-              hover: null,
-              children: const SizedBox(),
-            ),
+              const ContextMenu(),
+            ],
           ),
         ),
       ),
     );
     await tester.pump();
     await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
-    await tester.pump();
-
+    await tester.pumpAndSettle();
     final state = container.read(contextMenuStoreProvider);
     final statusItem = state.items.firstWhere((i) => i.id == 'status');
     final completed = statusItem.children!.firstWhere(
       (c) => c.id == 'status-completed',
     );
-    completed.action!();
+    await tester.tap(find.text(statusItem.label!));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(completed.label!));
     // The optimistic callback is synchronous. Dio schedules the adapter and
     // the success callback on subsequent turns of the fake event loop.
     await tester.pumpAndSettle();
@@ -564,14 +592,18 @@ void main() {
     'ошибка удаления через контекст-меню → alert-оверлей с errorMessage',
     (tester) async {
       deleteError = Exception('boom');
-      await pumpCard(tester);
+      await pumpCard(tester, showMenu: true);
 
       await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
-      await tester.pump();
-      final state = container.read(contextMenuStoreProvider);
-      final deleteItem = state.items.firstWhere((i) => i.id == 'delete');
-      await Future<void>.sync(() => deleteItem.action!());
       await tester.pumpAndSettle();
+      final hold = await tester.startGesture(
+        tester.getCenter(find.text('Удалить')),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      await hold.up();
+      await tester.pumpAndSettle();
+      expect(deleteCount, 1);
+      expect(openCount, 0);
 
       // Alert-оверлей: без текста Exception — errors.unexpected.
       final texts = tester.widgetList<Text>(find.byType(Text)).toList();

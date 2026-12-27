@@ -673,7 +673,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
       onSelected: (_) => ref.read(jobsClientProvider.notifier).setModalTab(id),
     );
     return Container(
-      padding: EdgeInsets.all(th.padding),
+      padding: EdgeInsets.symmetric(
+        horizontal: th.padding,
+        vertical: Workspace.related,
+      ),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: th.borderSubtle)),
       ),
@@ -696,7 +699,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
               ),
             ],
           ),
-          SizedBox(height: th.gap),
+          const SizedBox(height: Workspace.tight),
           Wrap(
             spacing: Workspace.related,
             runSpacing: Workspace.tight,
@@ -775,7 +778,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
 
   Widget _emptyState(Translations t, TsundokuTheme th, {bool amber = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: Workspace.inset,
+      ),
       child: Column(
         children: [
           Icon(
@@ -2338,10 +2344,10 @@ class _JobCard extends StatelessWidget {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+              if (cancellable && cancellation == null)
+                TextButton(onPressed: onCancel, child: Text(t.activity.cancel)),
             ],
           ),
-          if (cancellable && cancellation == null)
-            TextButton(onPressed: onCancel, child: Text(t.activity.cancel)),
           if (cancellation case final request?)
             JobCancellationNotice(request: request, t: t, onRetry: onCancel),
           SizedBox(height: th.gap),

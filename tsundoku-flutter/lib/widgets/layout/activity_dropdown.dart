@@ -386,7 +386,7 @@ class _Popover extends ConsumerWidget {
                     ? Padding(
                         key: const ValueKey('empty-jobs'),
                         padding: const EdgeInsets.symmetric(
-                          vertical: 24,
+                          vertical: Workspace.related,
                           horizontal: 4,
                         ),
                         child: Column(
@@ -437,7 +437,18 @@ class _Popover extends ConsumerWidget {
                 _RateLimitsSection(state: state, t: t, th: th),
               const SizedBox(height: 12),
               TsundokuButton(
-                child: Text(t.backgroundJobs.openWindow),
+                variant: ButtonVariant.primary,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      LucideIcons.panelsTopLeft,
+                      size: Workspace.iconSmall,
+                    ),
+                    const SizedBox(width: Workspace.related),
+                    Flexible(child: Text(t.backgroundJobs.openWindow)),
+                  ],
+                ),
                 onPressed: () => state._openProcesses(JobsModalTab.jobs),
               ),
             ],
@@ -512,7 +523,7 @@ class _JobCard extends StatelessWidget {
     final title = jobDisplayTitle(job, t);
 
     return Container(
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(bottom: Workspace.tight),
       padding: const EdgeInsets.symmetric(vertical: Workspace.related),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -627,7 +638,7 @@ class _RateLimitsSection extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Workspace.tight),
           for (final limit in state._rateLimits)
             _RateLimitCard(limit: limit, t: t, th: th),
         ],

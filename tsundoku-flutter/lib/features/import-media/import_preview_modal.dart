@@ -891,7 +891,15 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           child: SizedBox(
             width: 1180,
             height: modalHeight,
-            child: wide ? layout : SingleChildScrollView(child: layout),
+            // Freeze the submitted selection, mapping, and totals together
+            // until the request succeeds or the user can retry it.
+            child: ExcludeFocus(
+              excluding: _committing,
+              child: AbsorbPointer(
+                absorbing: _committing,
+                child: wide ? layout : SingleChildScrollView(child: layout),
+              ),
+            ),
           ),
         ),
       ),

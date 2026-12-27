@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -65,6 +66,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   String? mangalibMaskedKey;
   DioException Function(RequestOptions)? importError;
   bool rejectCommit = false;
+  Completer<void>? commitGate;
   List<Map<String, dynamic>>? previewItemsOverride;
   Map<String, dynamic>? fileReport;
   Map<String, dynamic>? commitResponseOverride;
@@ -256,6 +258,7 @@ class _CapturingAdapter implements HttpClientAdapter {
       );
     }
     if (path.contains('/api/media/import/commit')) {
+      await commitGate?.future;
       if (rejectCommit) {
         throw DioException(
           requestOptions: options,
@@ -310,7 +313,11 @@ Widget _buildSubject({
   bool showCloseButton = false,
   _CapturingAdapter? adapter,
 }) {
-  final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
+  // The large preview crosses Dio's isolate decoding threshold. Keep the
+  // fixture inside the widget tester's fake clock, like the 5000-row tests.
+  final dio = Dio()
+    ..transformer = SyncTransformer()
+    ..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
     overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
@@ -1555,6 +1562,40 @@ void main() {
     expect(completed, 1);
     expect((adapter.lastCommitBody as Map)['items'], rejected['items']);
     expect(find.text('Импорт завершён'), findsOneWidget);
+  });
+
+  testWidgets('preview selection cannot drift during an in-flight commit', (
+    tester,
+  ) async {
+    final t = app_i18n.translationsFor(app_i18n.Locale.ru).importModal;
+    final gate = Completer<void>();
+    final adapter = _CapturingAdapter()..commitGate = gate;
+    await _pumpSubject(tester, adapter: adapter);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(TsundokuTextField),
+        matching: find.byType(TextField),
+      ).first,
+      'fixture',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(t.start));
+    await tester.tap(find.text(t.start));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.preview.importCountButton(count: 2)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect((adapter.lastCommitBody as Map)['items'], hasLength(2));
+    await tester.tapAt(tester.getCenter(find.text('Steins;Gate')));
+    await tester.pump();
+    expect(find.text(t.preview.importingCount(count: 2)), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Импорт завершён'), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.contains('/api/media/import/commit')),
+      hasLength(1),
+    );
   });
 
   testWidgets('large preview commits only checked rows across search changes', (

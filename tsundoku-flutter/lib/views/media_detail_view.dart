@@ -598,8 +598,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   int? _scoreValue;
   bool _ratingBusy = false;
-  // Retained rating error state.
-  // ignore: unused_field
   Object? _ratingError;
 
   int _progressValue = 0;
@@ -2545,76 +2543,92 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
   }
 
-  Future<void> _setScore(int score) async {
+  Future<void> _setScore(int score) {
+    final next = _scoreValue == score ? null : score;
+    return _saveRating(
+      UpdateMediaPayload(score: next, clearScore: next == null),
+      next == null ? _t.detail.clearRating : '$next ★',
+    );
+  }
+
+  Future<void> _clearScore() => _saveRating(
+    const UpdateMediaPayload(clearScore: true, clearDetailedScore: true),
+    _t.detail.clearRating,
+  );
+
+  Future<void> _saveDetailedScore(String? detailedJson, [int? newScore]) =>
+      _saveRating(
+        UpdateMediaPayload(
+          detailedScoreJson: detailedJson,
+          clearDetailedScore: detailedJson == null,
+          score: newScore,
+        ),
+        newScore == null ? _t.detail.detailedScoreTitle : '$newScore ★',
+      );
+
+  Future<void> _saveRating(UpdateMediaPayload payload, String title) async {
     final target = _media;
     if (target == null || _ratingBusy) return;
-
-    final next = _scoreValue == score ? null : score;
-    final previous = _scoreValue;
-    final optimistic = next == null
-        ? _clearFields(target, const ['score'], const {})
-        : target.copyWithFields(score: next);
+    final optimistic = target.copyWithFields(
+      score: payload.score,
+      clearScore: payload.clearScore == true,
+      detailedScoreJson: payload.detailedScoreJson,
+      clearDetailedScoreJson: payload.clearDetailedScore == true,
+    );
     final cache = _container.read(mediaDetailCacheProvider);
     cache.set(target.id, optimistic);
 
     setState(() {
-      _scoreValue = next;
+      _scoreValue = optimistic.score;
       _media = optimistic;
       _ratingBusy = true;
       _ratingError = null;
     });
 
+    bool stillCurrent(MediaDetail? item) =>
+        item != null &&
+        item.id == target.id &&
+        item.cycleToken == target.cycleToken &&
+        item.score == optimistic.score &&
+        item.detailedScoreJson == optimistic.detailedScoreJson;
+    // Roll back only this edit. A note or progress change can finish while
+    // the rating request is pending.
+    MediaDetail restored(MediaDetail item) => item.copyWithFields(
+      score: target.score,
+      clearScore: target.score == null,
+      detailedScoreJson: target.detailedScoreJson,
+      clearDetailedScoreJson: target.detailedScoreJson == null,
+    );
     try {
       await ref
           .read(apiClientProvider)
-          .updateMedia(
-            target.id,
-            UpdateMediaPayload(score: next, clearScore: next == null),
-            cycleToken: target.cycleToken,
-          );
-      if (!isCurrentServerData) return;
+          .updateMedia(target.id, payload, cycleToken: target.cycleToken);
+      if (!isCurrentServerData || !stillCurrent(_media)) return;
       showToast(
         ref,
-        ToastOptions(
-          title: next != null ? '$next ★' : _t.detail.clearRating,
-          description: _t.toast.descUpdated,
-        ),
+        ToastOptions(title: title, description: _t.toast.descUpdated),
       );
       widget.onUpdate();
     } catch (error) {
-      cache.set(target.id, target);
-      if (isCurrentServerData) {
-        setState(() {
-          _scoreValue = previous;
-          _media = target;
-          _ratingError = error;
-        });
-        showToast(
-          ref,
-          ToastOptions(
-            title: _t.toast.actionFailed,
-            description: errorMessage(error, _t.locale),
-            type: ToastType.error,
-          ),
-        );
-      }
+      final cached = cache.peek(target.id);
+      if (stillCurrent(cached)) cache.set(target.id, restored(cached!));
+      if (!isCurrentServerData || !stillCurrent(_media)) return;
+      setState(() {
+        _scoreValue = target.score;
+        _media = restored(_media!);
+        _ratingError = error;
+      });
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.toast.actionFailed,
+          description: errorMessage(error, _t.locale),
+          type: ToastType.error,
+        ),
+      );
     } finally {
       if (isCurrentServerData) setState(() => _ratingBusy = false);
     }
-  }
-
-  /// Round-trip through JSON to clear nullable fields.
-  MediaDetail _clearFields(
-    MediaDetail m,
-    List<String> keys,
-    Map<String, Object?> set,
-  ) {
-    final json = m.toJson();
-    for (final k in keys) {
-      json[k] = null;
-    }
-    set.forEach((k, v) => json[k] = v);
-    return MediaDetail.fromJson(json);
   }
 
   Future<MediaDetail?> _queueRecordWrite(
@@ -2633,135 +2647,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       onError: (Object _, StackTrace _) {},
     );
     return next;
-  }
-
-  Future<void> _clearScore() async {
-    final target = _media;
-    if (target == null || _ratingBusy) return;
-
-    final previousScore = _scoreValue;
-    final optimistic = _clearFields(target, const [
-      'score',
-      'detailedScoreJson',
-    ], const {});
-    final cache = _container.read(mediaDetailCacheProvider);
-    cache.set(target.id, optimistic);
-
-    setState(() {
-      _scoreValue = null;
-      _media = optimistic;
-      _ratingBusy = true;
-      _ratingError = null;
-    });
-
-    try {
-      await ref
-          .read(apiClientProvider)
-          .updateMedia(
-            target.id,
-            UpdateMediaPayload(
-              score: null,
-              clearScore: true,
-              clearDetailedScore: true,
-            ),
-            cycleToken: target.cycleToken,
-          );
-      if (!isCurrentServerData) return;
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.detail.clearRating,
-          description: _t.toast.descUpdated,
-        ),
-      );
-      widget.onUpdate();
-    } catch (error) {
-      cache.set(target.id, target);
-      if (isCurrentServerData) {
-        setState(() {
-          _scoreValue = previousScore;
-          _media = target;
-          _ratingError = error;
-        });
-        showToast(
-          ref,
-          ToastOptions(
-            title: _t.toast.actionFailed,
-            description: errorMessage(error, _t.locale),
-            type: ToastType.error,
-          ),
-        );
-      }
-    } finally {
-      if (isCurrentServerData) setState(() => _ratingBusy = false);
-    }
-  }
-
-  Future<void> _saveDetailedScore(String? detailedJson, [int? newScore]) async {
-    final target = _media;
-    if (target == null || _ratingBusy) return;
-
-    final previousScore = _scoreValue;
-    final optimistic = detailedJson == null
-        ? _clearFields(target, const [
-            'detailedScoreJson',
-          ], newScore != null ? <String, Object?>{'score': newScore} : const {})
-        : target.copyWithFields(
-            detailedScoreJson: detailedJson,
-            score: newScore ?? target.score,
-          );
-    final cache = _container.read(mediaDetailCacheProvider);
-    cache.set(target.id, optimistic);
-
-    setState(() {
-      if (newScore != null) _scoreValue = newScore;
-      _media = optimistic;
-      _ratingBusy = true;
-      _ratingError = null;
-    });
-
-    try {
-      final payload = UpdateMediaPayload(
-        detailedScoreJson: detailedJson,
-        clearDetailedScore: detailedJson == null,
-        score: newScore,
-      );
-      await ref
-          .read(apiClientProvider)
-          .updateMedia(target.id, payload, cycleToken: target.cycleToken);
-      if (!isCurrentServerData) return;
-      showToast(
-        ref,
-        ToastOptions(
-          title: (newScore != null && newScore != 0)
-              ? '$newScore ★'
-              : _t.detail.notesSaved,
-          description: (newScore != null && newScore != 0)
-              ? _t.toast.descUpdated
-              : _t.toast.descSaved,
-        ),
-      );
-      widget.onUpdate();
-    } catch (error) {
-      cache.set(target.id, target);
-      if (isCurrentServerData) {
-        setState(() {
-          _scoreValue = previousScore;
-          _media = target;
-          _ratingError = error;
-        });
-        showToast(
-          ref,
-          ToastOptions(
-            title: _t.toast.actionFailed,
-            description: errorMessage(error, _t.locale),
-            type: ToastType.error,
-          ),
-        );
-      }
-    } finally {
-      if (isCurrentServerData) setState(() => _ratingBusy = false);
-    }
   }
 
   void _retry() {
@@ -3152,10 +3037,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     if (target == null) return;
     final value = _watchedOnInput.trim();
     final cache = _container.read(mediaDetailCacheProvider);
-    final optimistic = _clearFields(
-      target,
-      ['watchedOn'],
-      {'watchedOn': value.isEmpty ? null : value},
+    final optimistic = target.copyWithFields(
+      watchedOn: value.isEmpty ? null : value,
+      clearWatchedOn: value.isEmpty,
     );
     cache.set(target.id, optimistic);
     setState(() {
@@ -3178,7 +3062,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (cached != null && cached.watchedOn == optimistic.watchedOn) {
         cache.set(
           target.id,
-          _clearFields(cached, ['watchedOn'], {'watchedOn': target.watchedOn}),
+          cached.copyWithFields(watchedOn: target.watchedOn, clearWatchedOn: target.watchedOn == null),
         );
       }
       if (!isCurrentServerData ||
@@ -3187,11 +3071,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         return;
       }
       setState(() {
-        _media = _clearFields(
-          _media!,
-          ['watchedOn'],
-          {'watchedOn': target.watchedOn},
-        );
+        _media = _media!.copyWithFields(watchedOn: target.watchedOn, clearWatchedOn: target.watchedOn == null);
         if (!_watchedOnDirty) _watchedOnInput = target.watchedOn ?? '';
       });
       showToast(
@@ -3209,10 +3089,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final target = _media;
     if (target == null) return;
     final cache = _container.read(mediaDetailCacheProvider);
-    final optimistic = _clearFields(
-      target,
-      ['userPlatform'],
-      {'userPlatform': val.isEmpty ? null : val},
+    final optimistic = target.copyWithFields(
+      userPlatform: val.isEmpty ? null : val,
+      clearUserPlatform: val.isEmpty,
     );
     cache.set(target.id, optimistic);
     setState(() {
@@ -3236,11 +3115,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (cached != null && cached.userPlatform == optimistic.userPlatform) {
         cache.set(
           target.id,
-          _clearFields(
-            cached,
-            ['userPlatform'],
-            {'userPlatform': target.userPlatform},
-          ),
+          cached.copyWithFields(userPlatform: target.userPlatform, clearUserPlatform: target.userPlatform == null),
         );
       }
       if (!isCurrentServerData ||
@@ -3249,11 +3124,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         return;
       }
       setState(
-        () => _media = _clearFields(
-          _media!,
-          ['userPlatform'],
-          {'userPlatform': target.userPlatform},
-        ),
+        () => _media = _media!.copyWithFields(userPlatform: target.userPlatform, clearUserPlatform: target.userPlatform == null),
       );
       showToast(
         ref,
@@ -3408,10 +3279,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (container.read(apiClientProvider) != api) return;
 
       final current = isCurrent() ? _media! : detailCache.peek(id) ?? synced;
-      final updated = _clearFields(current, const [], {
-        'achievementsJson': synced.achievementsJson,
-        'unlockedAchievements': synced.unlockedAchievements,
-      });
+      final updated = current.copyWithFields(
+        achievementsJson: synced.achievementsJson,
+        clearAchievementsJson: synced.achievementsJson == null,
+        unlockedAchievements: synced.unlockedAchievements,
+        clearUnlockedAchievements: synced.unlockedAchievements == null,
+      );
       detailCache.set(id, updated);
       _achievementsCache.invalidate(id);
       if (!isCurrent()) return;
@@ -3469,20 +3342,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (cached != null && cached.unlockedAchievements == jsonStr) {
         cache.set(
           media.id,
-          _clearFields(
-            cached,
-            ['unlockedAchievements'],
-            {'unlockedAchievements': media.unlockedAchievements},
-          ),
+          cached.copyWithFields(unlockedAchievements: media.unlockedAchievements, clearUnlockedAchievements: media.unlockedAchievements == null),
         );
       }
       if (!isCurrentServerData || _media?.id != media.id) return;
       setState(
-        () => _media = _clearFields(
-          _media!,
-          ['unlockedAchievements'],
-          {'unlockedAchievements': media.unlockedAchievements},
-        ),
+        () => _media = _media!.copyWithFields(unlockedAchievements: media.unlockedAchievements, clearUnlockedAchievements: media.unlockedAchievements == null),
       );
       showToast(
         ref,
@@ -4263,6 +4128,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     statusError: _statusError,
     scoreValue: _scoreValue,
     ratingOpen: _userRatingPopoverOpen,
+    ratingBusy: _ratingBusy,
+    ratingError: _ratingError,
     onRatingOpen: _openRatingPopover,
     onRatingClose: _closeRatingPopover,
     onRatingHide: _hideRatingPopover,

@@ -60,6 +60,8 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final Object? statusError;
   final int? scoreValue;
   final bool ratingOpen;
+  final bool ratingBusy;
+  final Object? ratingError;
   final VoidCallback onRatingOpen;
   final VoidCallback onRatingClose;
   final VoidCallback onRatingHide;
@@ -109,6 +111,8 @@ class DetailSidebar extends ConsumerStatefulWidget {
     required this.statusError,
     required this.scoreValue,
     required this.ratingOpen,
+    this.ratingBusy = false,
+    this.ratingError,
     required this.onRatingOpen,
     required this.onRatingClose,
     required this.onRatingHide,
@@ -144,7 +148,8 @@ class DetailSidebar extends ConsumerStatefulWidget {
   ConsumerState<DetailSidebar> createState() => _DetailSidebarState();
 }
 
-class _DetailSidebarState extends ConsumerState<DetailSidebar> {
+class _DetailSidebarState extends ConsumerState<DetailSidebar>
+    with SingleTickerProviderStateMixin {
   bool _isCoverManagerOpen = false;
   bool _isActivityOpen = false;
   bool _isListPickerOpen = false;
@@ -161,12 +166,39 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   /// Use an overlay so the rating popover can receive taps above the rest of the sidebar.
   final OverlayPortalController _ratingPortal = OverlayPortalController();
+  late final AnimationController _ratingMotion;
+  bool _ratingPinned = false;
+
+  void _pinRating() {
+    if (widget.ratingBusy) return;
+    if (_ratingPinned && widget.ratingOpen) {
+      widget.onRatingHide();
+      return;
+    }
+    _ratingPinned = true;
+    widget.onRatingOpen();
+  }
+
+  void _enterRating() {
+    if (!widget.ratingBusy) widget.onRatingOpen();
+  }
+
+  void _leaveRating() {
+    if (!_ratingPinned && widget.ratingOpen) widget.onRatingClose();
+  }
 
   late HoldToDeleteController _deleteHold;
 
   @override
   void initState() {
     super.initState();
+    _ratingMotion = AnimationController(vsync: this)
+      ..addStatusListener((status) {
+        if (mounted && status == AnimationStatus.dismissed &&
+            !widget.ratingOpen && _ratingPortal.isShowing) {
+          _ratingPortal.hide();
+        }
+      });
     _deleteHold = createHoldToDelete(
       HoldToDeleteOptions(
         onComplete: () => unawaited(widget.onDelete()),
@@ -182,16 +214,21 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   void _syncRatingPortal(Duration _) {
     if (!mounted) return;
-    if (widget.ratingOpen && !_ratingPortal.isShowing) {
+    _ratingMotion.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : TsundokuTheme.of(context).motion(Workspace.quick);
+    if (widget.ratingOpen) {
       PopoverCoordinator.instance.registerOpen(context, _dismissRating);
-      _ratingPortal.show();
-    } else if (!widget.ratingOpen && _ratingPortal.isShowing) {
+      if (!_ratingPortal.isShowing) _ratingPortal.show();
+      _ratingMotion.forward();
+    } else if (_ratingPortal.isShowing) {
       PopoverCoordinator.instance.unregister(_dismissRating);
-      _ratingPortal.hide();
+      _ratingMotion.reverse();
     }
   }
 
   void _dismissRating() {
+    _ratingPinned = false;
     _ratingPortal.hide();
     widget.onRatingHide();
   }
@@ -226,6 +263,11 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     }
     // Update the overlay after the frame because it cannot be shown or hidden during build.
     if (widget.ratingOpen != oldWidget.ratingOpen) {
+      if (!widget.ratingOpen) {
+        _ratingPinned = false;
+        _detailedExpanded = false;
+        _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
+      }
       WidgetsBinding.instance.addPostFrameCallback(_syncRatingPortal);
     }
   }
@@ -233,6 +275,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   @override
   void dispose() {
     PopoverCoordinator.instance.unregister(_dismissRating);
+    _ratingMotion.dispose();
     _deleteHold.dispose();
     super.dispose();
   }
@@ -466,6 +509,14 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   child: Text(
                     errorMessage(widget.statusError!, ref.read(i18nProvider)),
                     style: TextStyle(fontSize: 12, color: th.dangerText),
+                  ),
+                ),
+              if (widget.ratingError != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    errorMessage(widget.ratingError!, ref.read(i18nProvider)),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.dangerText),
                   ),
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
@@ -721,6 +772,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         Expanded(
           child: TsundokuPopoverMenu<MediaStatus>(
             id: 'detail-status-${widget.media.id}',
+            enabled: !widget.statusBusy,
             options: [
               for (final value in widget.statusOptions)
                 PopoverOption(value: value, label: statusLabel(value, t)),
@@ -730,8 +782,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             label: t.status.label,
             matchTriggerWidth: true,
             placement: PopoverPlacement.bottomEnd,
-            trigger: (context, ctx) => IgnorePointer(
-              child: _HoverBuilder(
+            trigger: (context, ctx) => _HoverBuilder(
                 builder: (context, hovered) => AnimatedContainer(
                   duration: th.motion(Workspace.quick),
                   curve: Workspace.curve,
@@ -741,13 +792,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Workspace.radius),
-                    border: Border.all(
-                      color: ctx.isOpen ? th.roles.ring : th.roles.input,
-                      width: ctx.isOpen
-                          ? Workspace.focusWidth
-                          : Workspace.hairline,
-                    ),
-                    color: hovered ? th.bgHover : th.bgCard,
+                    color: ctx.isOpen ? th.roles.selected : hovered ? th.bgHover : th.bgCard,
                   ),
                   child: Row(
                     children: [
@@ -773,11 +818,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     ],
                   ),
                 ),
-              ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: Workspace.related),
         _buildRatingButton(t, th),
       ],
     );
@@ -802,7 +846,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           0.0,
           (size.width - 288).clamp(0.0, size.width),
         );
-        final inset = (offset + Workspace.related).clamp(0.0, size.height);
+        final inset = offset.clamp(0.0, size.height);
         return Align(
           alignment: above ? Alignment.bottomRight : Alignment.topRight,
           child: Padding(
@@ -811,17 +855,44 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               top: above ? Workspace.related : inset,
               bottom: above ? inset : Workspace.related,
             ),
-            child: MouseRegion(
-              onEnter: (_) => widget.onRatingOpen(),
-              onExit: (_) => widget.onRatingClose(),
-              child: _RatingPopover(state: this, th: th),
+            child: IgnorePointer(
+              ignoring: !widget.ratingOpen || widget.ratingBusy,
+              child: TapRegion(
+                groupId: _ratingPortal,
+                child: MouseRegion(
+                  onEnter: (_) => _enterRating(),
+                  onExit: (_) => _leaveRating(),
+                  child: Padding(
+                    // The gap belongs to the menu's hover target.
+                    padding: EdgeInsets.only(
+                      top: above ? 0 : Workspace.related,
+                      bottom: above ? Workspace.related : 0,
+                    ),
+                    child: FadeTransition(
+                      opacity: _ratingMotion.drive(CurveTween(curve: Workspace.curve)),
+                      child: AnimatedSize(
+                        key: const ValueKey('rating-surface'),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : th.motion(Workspace.settle),
+                        curve: Workspace.curve,
+                        alignment: above ? Alignment.bottomRight : Alignment.topRight,
+                        child: _RatingPopover(state: this, th: th),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         );
       },
-      child: MouseRegion(
-        onEnter: (_) => widget.onRatingOpen(),
-        onExit: (_) => widget.onRatingClose(),
+      child: TapRegion(
+        groupId: _ratingPortal,
+        onTapOutside: widget.ratingOpen ? (_) => widget.onRatingHide() : null,
+        child: MouseRegion(
+        onEnter: (_) => _enterRating(),
+        onExit: (_) => _leaveRating(),
         child: Semantics(
           button: true,
           label: hasScore
@@ -830,8 +901,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           child: SizedBox(
             width: side,
             child: TsundokuButton(
+              key: const ValueKey('personal-rating'),
               iconOnly: true,
-              onPressed: widget.onRatingOpen,
+              loading: widget.ratingBusy,
+              onPressed: _pinRating,
               child: hasScore
                   ? Text(
                       '$score',
@@ -842,15 +915,17 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 
   Widget _buildSavedDetailedCard(Translations t, TsundokuTheme th) {
     final savedSummary = _savedSummary!;
     final savedMap = _savedDetailedMap;
-    return GestureDetector(
-      onTap: () {
+    return InkWell(
+      borderRadius: BorderRadius.circular(Workspace.panelRadius),
+      onTap: widget.ratingBusy ? null : () {
+        _ratingPinned = true;
         setState(() {
           _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
           _detailedExpanded = true;
@@ -858,15 +933,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         widget.onRatingOpen();
       },
       child: _HoverBuilder(
-        builder: (context, hovered) => Container(
+        builder: (context, hovered) => Ink(
           padding: const EdgeInsets.all(Workspace.field),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Workspace.panelRadius),
-            border: Border.all(
-              color: hovered
-                  ? TsundokuTheme.of(context).borderHover
-                  : th.borderSubtle,
-            ),
             color: hovered ? th.bgElevated : th.bgSurface, // panel-line
           ),
           child: Column(
@@ -1468,12 +1538,8 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
     final score = st.widget.scoreValue;
     final savedSummary = st._savedSummary;
     final draftSummary = st._draftSummary;
-    final width = st._detailedExpanded || th.target(context) >= 40
-        ? 288.0
-        : 240.0;
-
     return Container(
-      width: width,
+      width: 288,
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .55,
       ),
@@ -1535,9 +1601,10 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                 padding: const EdgeInsets.only(top: 8),
                 child: TsundokuButton(
                   variant: ButtonVariant.ghost,
-                  onPressed: () => st.sidebarSetState(
-                    () => st._detailedExpanded = !st._detailedExpanded,
-                  ),
+                  onPressed: () => st.sidebarSetState(() {
+                    st._ratingPinned = true;
+                    st._detailedExpanded = !st._detailedExpanded;
+                  }),
                   child: Row(
                     children: [
                       Expanded(child: Text(t.detail.byCriteria)),
@@ -1724,8 +1791,10 @@ class _ScoreButton extends StatelessWidget {
       child: SizedBox(
         width: th.target(context),
         child: TsundokuButton(
+          key: ValueKey('personal-rating-$value'),
           variant: selected ? ButtonVariant.primary : ButtonVariant.secondary,
           size: ButtonSize.icon,
+          autofocus: state._ratingPinned && (selected || (value == 1 && state.widget.scoreValue == null)),
           onPressed: () {
             unawaited(state.widget.onSetScore(value));
             state.widget.onRatingHide();
@@ -1782,23 +1851,15 @@ class _AxisSlider extends StatelessWidget {
                 ),
               ),
               if (val != null)
-                GestureDetector(
-                  onTap: () {
+                IconButton(
+                  key: ValueKey('rating-clear-${axis.key}'),
+                  tooltip: t.detailedScore.clearCriterion(criterion: label),
+                  icon: const Icon(LucideIcons.x, size: Workspace.iconSmall),
+                  onPressed: () {
                     final next = <String, int>{...state._detailedDraft};
                     next.remove(axis.key);
                     state.sidebarSetState(() => state._detailedDraft = next);
                   },
-                  child: Semantics(
-                    button: true,
-                    label: t.detailedScore.clearCriterion(criterion: label),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 2), // ml-0.5
-                      child: Text(
-                        '✕',
-                        style: TextStyle(fontSize: 10, color: th.textMuted),
-                      ),
-                    ),
-                  ),
                 ),
             ],
           ),

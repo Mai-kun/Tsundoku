@@ -404,7 +404,9 @@ void main() {
       of: find.byKey(const ValueKey('sociallib')),
       matching: find.byType(TextField),
     );
-    final toggle = find.text(t.settingsModal.sources.browserSession.manualInput);
+    final toggle = find.text(
+      t.settingsModal.sources.browserSession.manualInput,
+    );
     expect(field, findsNothing);
     await tap(tester, toggle);
     expect(tester.widget<TextField>(field).obscureText, isTrue);

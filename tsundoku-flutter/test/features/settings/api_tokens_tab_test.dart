@@ -710,7 +710,10 @@ void main() {
     expect(writes.single.method, 'PUT');
     expect(adapter.authRequirementMode, 'always');
     expect(container.read(apiTokenProvider), isNull);
-    expect(container.read(serverConnectionsProvider).activeProfile?.apiToken, isNull);
+    expect(
+      container.read(serverConnectionsProvider).activeProfile?.apiToken,
+      isNull,
+    );
     expect(adapter.tokensList, hasLength(1));
   });
 

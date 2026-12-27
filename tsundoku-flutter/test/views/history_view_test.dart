@@ -279,7 +279,12 @@ void main() {
 
     // A missing poster also renders its title inside the same card.
     // Count interactive cards, keeping a separate check on the fallback.
-    Finder card(String title) => find.widgetWithText(InkWell, title);
+    Finder card(String title) => find.ancestor(
+      of: find.byWidgetPredicate(
+        (w) => w is Text && w.data == title && w.textAlign != TextAlign.center,
+      ),
+      matching: find.byType(InkWell),
+    );
     expect(find.text('Read 2024-1'), findsNothing);
     expect(find.text('Read 2023-5'), findsNothing);
     expect(find.text('Read 2022-6'), findsNothing);

@@ -1,4 +1,6 @@
-# Phase 3 production readiness
+# Phase 3 production readiness (historical)
+
+For the current desktop defaults see [release signing](../SECURITY.md#release-signing). The rollout restrictions below describe the earlier Phase 3 qualification.
 
 The server can enforce a TLS-only public hostname with mandatory tokens and can run behind an exact trusted proxy. The in-app installer remains disabled by default. Hosted-signature installation and interruption recovery for application binaries still require a release rehearsal. Treat the results below as evidence for the exercised configurations.
 

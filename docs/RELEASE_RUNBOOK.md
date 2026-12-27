@@ -1,6 +1,12 @@
 # Release qualification runbook
 
-Use this procedure on a candidate commit before authorizing distribution. **A push to main or a manual dispatch can publish a release.** Keep qualification local unless the owner explicitly authorizes a separate hosted rehearsal. Leave production update installation disabled.
+Use this procedure on a candidate commit before authorizing distribution. **A push to main or a manual dispatch can publish a release.** Keep qualification local unless the owner explicitly authorizes a separate hosted rehearsal. Use only disposable installations for update tests.
+
+## Signed desktop updates
+
+An installation without the embedded key or a previously configured trusted signer needs one verified manual upgrade. Follow [release signing and rotation](../SECURITY.md#release-signing). Compare the production key fingerprint and the embedded public resource before release. Missing or mismatched signing credentials must stop official publication. Keep private material out of all packages.
+
+Exercise discovery, confirmation, download, restart, interrupted startup and rollback on Windows Portable, Linux Portable and AppImage without any update environment variables. Check a separately configured administrator key and explicit opt-out. Verify the published signatures against the pinned key independently of the CI signer. Keep verified backups of data and prior executables together.
 
 ## Prepare and build
 

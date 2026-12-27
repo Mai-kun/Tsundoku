@@ -490,7 +490,7 @@ key="$(printf '%s' "${image##*/}" | sha256sum | cut -d ' ' -f1)"
 Start the normal image after recovery returns zero. Keep any `pending` directory and the
 `last-failure.txt` diagnostic if recovery fails. Never move or delete the only retained image
 to clear an error. For the first Phase 3.3 install on an older AppImage installation, use a
-trusted manual installation before opting into signed self-update. The earlier updater uses
+trusted manual installation before using [signed self-update](../SECURITY.md#release-signing). The earlier updater uses
 its own replacement mechanism for that initial transition.
 
 ### Synthetic signed desktop rehearsal

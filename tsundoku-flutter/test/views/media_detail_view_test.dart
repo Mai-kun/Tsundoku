@@ -397,6 +397,30 @@ void main() {
         find.byType(RelatedPreviewModal),
       );
       expect(preview.item?.title, 'Sequel 4');
+      final modal = find.byType(RelatedPreviewModal);
+      final planned = find.descendant(
+        of: modal,
+        matching: find.text(t.status.planned),
+      );
+      await tester.ensureVisible(planned);
+      await tester.pumpAndSettle();
+      await tester.tap(planned);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.status.completed).hitTestable().last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<RelatedPreviewModal>(modal).status,
+        MediaStatus.completed,
+      );
+      await tester.tap(
+        find
+            .descendant(of: modal, matching: find.byIcon(LucideIcons.x))
+            .hitTestable()
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(modal, findsNothing);
+      expect(find.text('Sequel 4'), findsOneWidget);
       expect(details, isEmpty);
       expect(requests, hasLength(4));
       await flushTimers(tester);

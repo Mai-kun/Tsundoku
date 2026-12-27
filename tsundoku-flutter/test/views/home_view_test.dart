@@ -1104,7 +1104,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('Новый тайтл'), findsOneWidget);
+      final badge = find.byTooltip('Синхронизация');
+      expect(badge, findsOneWidget);
+      final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await pointer.addPointer(location: Offset.zero);
+      await pointer.moveTo(tester.getCenter(badge));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Синхронизация'), findsOneWidget);
+      await pointer.removePointer();
+      await tester.pump();
 
       // Задача на сервере завершилась -> SSE присылает Completed.
       enriched = true;
@@ -1125,6 +1134,7 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
       expect(find.text('Новый тайтл'), findsOneWidget);
+      expect(badge, findsNothing);
       expect(find.text('Синхронизация'), findsNothing);
     },
   );

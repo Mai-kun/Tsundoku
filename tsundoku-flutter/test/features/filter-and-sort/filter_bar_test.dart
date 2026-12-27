@@ -204,7 +204,9 @@ void main() {
     tester,
   ) async {
     await pumpBar(tester);
-    await tester.tap(find.text('Все'));
+    await tester.tap(
+      find.ancestor(of: find.text('Все'), matching: find.byType(InkWell)).first,
+    );
     await tester.pumpAndSettle();
 
     // 6 опций: Все + 5 статусов.
@@ -314,7 +316,14 @@ void main() {
     tester,
   ) async {
     await pumpBar(tester);
-    await tester.tap(find.byIcon(LucideIcons.listChecks));
+    await tester.tap(
+      find
+          .ancestor(
+            of: find.byIcon(LucideIcons.listChecks),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('По франшизе'), warnIfMissed: false);

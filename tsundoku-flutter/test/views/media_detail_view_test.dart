@@ -2009,6 +2009,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(
+      find.byKey(const ValueKey('personal-rating-7')).hitTestable(),
+      findsNothing,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rating-surface')), findsNothing);
+    expect(
       find.descendant(of: sidebar, matching: find.text('7')),
       findsOneWidget,
     );

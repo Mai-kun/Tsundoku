@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -292,7 +293,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Middle Syncing'), findsOneWidget);
+      final badge = find.byTooltip('Синхронизация');
+      expect(badge, findsOneWidget);
+      final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await pointer.addPointer(location: Offset.zero);
+      await pointer.moveTo(tester.getCenter(badge));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Синхронизация'), findsOneWidget);
+      await pointer.removePointer();
+      await tester.pump();
 
       enriched = true;
       jobs.applyJson(
@@ -312,6 +322,7 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
       expect(find.text('Middle Syncing'), findsOneWidget);
+      expect(badge, findsNothing);
       expect(find.text('Синхронизация'), findsNothing);
     },
   );

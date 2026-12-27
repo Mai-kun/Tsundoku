@@ -81,6 +81,23 @@ class _InMemoryConnectionsStorage implements ServerConnectionsStorage {
   }
 }
 
+class _TokenlessProfile extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState(
+    profiles: [
+      ServerProfile(
+        id: 'fixture',
+        name: 'Local',
+        url: 'http://127.0.0.1:5000',
+        apiToken: null,
+        isLocalAuto: true,
+      ),
+    ],
+    activeProfileId: 'fixture',
+    isInitialized: true,
+  );
+}
+
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final failOnce = <String>{};
@@ -653,6 +670,48 @@ void main() {
     );
     expect(adapter.tokenListReads, 1);
     expect(find.text('Home Assistant'), findsNothing);
+  });
+
+  testWidgets('explicit policy confirmation does not generate a token', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(
+          TsundokuApi(Dio()..httpClientAdapter = adapter),
+        ),
+        serverConnectionsProvider.overrideWith(_TokenlessProfile.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: const Scaffold(body: ApiTokensTab()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final labels = container.read(app.tProvider).settingsModal.apiTokens;
+    await tester.tap(find.byKey(const ValueKey('auth-policy-always')));
+    await tester.pumpAndSettle();
+    expect(find.text(labels.selfLockoutTitle), findsOneWidget);
+    final writes = adapter.requests.where((r) => r.method != 'GET');
+    expect(writes, isEmpty);
+    await tester.tap(find.text(labels.selfLockoutConfirmOnlyButton));
+    await tester.pumpAndSettle();
+    expect(find.text(labels.selfLockoutTitle), findsNothing);
+    expect(writes.single.path, '/api/settings/auth-policy');
+    expect(writes.single.method, 'PUT');
+    expect(adapter.authRequirementMode, 'always');
+    expect(container.read(apiTokenProvider), isNull);
+    expect(container.read(serverConnectionsProvider).activeProfile?.apiToken, isNull);
+    expect(adapter.tokensList, hasLength(1));
   });
 
   testWidgets(

@@ -255,6 +255,43 @@ void main() {
     expect(find.textContaining('Индекс Цундоку'), findsOneWidget);
   });
 
+  testWidgets(
+    'scope updates summary and taste together and returns to summary',
+    (tester) async {
+      final stats = <String>[];
+      final taste = <String>[];
+      final api = _StubStatsApi(
+        onGetStats: (scope) async {
+          stats.add(scope);
+          return _makeStats();
+        },
+        onGetProfile: (scope) async {
+          taste.add(scope);
+          return _makeProfile();
+        },
+      );
+      await pumpStatsView(tester, api: api);
+      await tester.pumpAndSettle();
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('Все с прогрессом');
+      expect(find.text('✓ Все с прогрессом'), findsOneWidget);
+      expect(stats, ['completed', 'all']);
+      expect(taste, stats);
+      await tap('Профиль вкуса');
+      expect(find.text('Строгий критик'), findsOneWidget);
+      await tap('Сводка');
+      expect(find.text('35 / 50 (70%)'), findsOneWidget);
+      await tap('Только завершённые');
+      expect(find.text('✓ Только завершённые'), findsOneWidget);
+      expect(stats, ['completed', 'all']);
+      expect(taste, stats);
+    },
+  );
+
   testWidgets('переключение на вкладку "Профиль вкуса"', (tester) async {
     final api = _StubStatsApi(
       onGetProfile: (_) => Future.value(_makeProfile()),

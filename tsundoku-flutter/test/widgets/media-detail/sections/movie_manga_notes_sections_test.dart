@@ -2,6 +2,8 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart'
+    show TsundokuTheme;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -230,9 +232,7 @@ void main() {
       expect(find.byTooltip('Добавить'), findsOneWidget);
     });
 
-    testWidgets('наведение на приглашение подсвечивает только рамку', (
-      tester,
-    ) async {
+    testWidgets('наведение меняет фон приглашения без рамки', (tester) async {
       await pumpNotes(tester, notes: null);
       final panel = find.descendant(
         of: find.byType(NotesSection),
@@ -249,8 +249,11 @@ void main() {
       final hovered = decoration();
       await mouse.removePointer();
 
-      expect(hovered.color, before.color);
-      expect(hovered.border, isNot(before.border));
+      expect(hovered.color, TsundokuTheme.of(tester.element(panel)).bgHover);
+      expect(hovered.color, isNot(before.color));
+      expect(hovered.border, isNull);
+      await tester.pumpAndSettle();
+      expect(decoration(), before);
     });
   });
 }

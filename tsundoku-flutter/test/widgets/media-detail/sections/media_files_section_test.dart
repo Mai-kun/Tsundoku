@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart'
+    show TsundokuTheme;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -142,7 +144,12 @@ void main() {
     final body = tester.getRect(content);
     final count = tester.getRect(find.text('2'));
     await pump(true);
-    expect(surface().border, isNot(idle.border));
+    expect(surface().border, isNull);
+    expect(idle.border, isNull);
+    expect(
+      surface().color,
+      TsundokuTheme.of(tester.element(content)).roles.selected,
+    );
     expect(surface().color, isNot(idle.color));
     expect(tester.getRect(content), body);
     expect(tester.getRect(find.text('2')), count);

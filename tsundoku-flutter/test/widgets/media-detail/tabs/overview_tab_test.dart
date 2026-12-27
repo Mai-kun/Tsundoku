@@ -106,12 +106,15 @@ void main() {
         of: notes,
         matching: find.byType(TextField),
       );
+      expect(find.byType(QuotesSection), findsOneWidget);
+      final settings = container.read(uiSettingsProvider.notifier);
+      settings.setQuotesNotesSideBySide(false);
+      await tester.pumpAndSettle();
       expect(find.byType(QuotesSection), findsNothing);
       await tester.tap(find.text('Original note'));
       await tester.pumpAndSettle();
       await tester.enterText(editor, 'Keep this draft');
 
-      final settings = container.read(uiSettingsProvider.notifier);
       settings.setQuotesNotesSideBySide(true);
       await tester.pumpAndSettle();
       expect(find.byType(QuotesSection), findsOneWidget);
@@ -195,21 +198,26 @@ void main() {
     expect(find.textContaining('Информация о создателе'), findsOneWidget);
   });
 
-  testWidgets('quotesJson пуст → секции цитат нет; game → GameDetail', (
-    tester,
-  ) async {
-    await pumpTab(
-      tester,
-      media: media('game', {'studio': 'Team Cherry'}),
-      support: null,
-      progressValue: 42,
-    );
+  testWidgets(
+    'игра без цитат показывает пустую панель только в парном режиме',
+    (tester) async {
+      final container = await pumpTab(
+        tester,
+        media: media('game', {'studio': 'Team Cherry'}),
+        support: null,
+        progressValue: 42,
+      );
 
-    expect(find.textContaining('Достижения не загружены'), findsOneWidget);
-    expect(find.text('Разработчик'), findsOneWidget);
-    // Цитаты: game без quotesJson → нет.
-    expect(find.byType(DetailQuotePanel), findsNothing);
-  });
+      expect(find.textContaining('Достижения не загружены'), findsOneWidget);
+      expect(find.text('Разработчик'), findsOneWidget);
+      expect(find.byType(DetailQuotePanel), findsOneWidget);
+      container
+          .read(uiSettingsProvider.notifier)
+          .setQuotesNotesSideBySide(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailQuotePanel), findsNothing);
+    },
+  );
 
   testWidgets('с цитатами: QuotesSection рендерится', (tester) async {
     await pumpTab(

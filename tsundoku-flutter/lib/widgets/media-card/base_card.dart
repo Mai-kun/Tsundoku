@@ -466,6 +466,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
     final borderRadius = BorderRadius.circular(Workspace.radius);
 
     final showControls = resolvedHover != null && _hoverActive;
+    final hint = props.showProgress ? props.timeHint : null;
     final caption = widget.progress == null
         ? widget.children
         : Column(
@@ -585,13 +586,13 @@ class _BaseCardState extends ConsumerState<BaseCard>
                         ),
                       ),
                     )
-                  : props.timeHint == null || showControls
+                  : hint == null || showControls
                   ? controls
                   : Positioned(
                       bottom: Workspace.related,
                       left: Workspace.related,
                       right: Workspace.related,
-                      child: _TimeHintChip(hint: props.timeHint!),
+                      child: _TimeHintChip(hint: hint),
                     ),
             ),
           ),

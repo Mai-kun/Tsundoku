@@ -670,6 +670,8 @@ void main() {
         .props
         .timeHint!;
     expect(hint.canFinishNow, isFalse);
+    expect(find.text(hint.label), findsNothing);
+    expect(find.byTooltip(hint.label), findsNothing);
     expect(hint.label, 'Время на главу неизвестно');
     expect(find.text('Без оценки времени на главу — 1'), findsOneWidget);
     expect(find.textContaining('Подходит тайтлов'), findsNothing);

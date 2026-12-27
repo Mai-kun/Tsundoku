@@ -4582,7 +4582,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           nextUp: st._nextUp,
           seriesEpisodes: st._seriesEpisodes,
           seriesProgressPercent: st._seriesProgressPercent,
-          episodeBusy: st._episodeBusy,
+          episodeBusy: st._episodeBusy.isNotEmpty,
           progressError: st._progressError,
           sortOrder: st._episodeSortOrder,
           onToggleSort: () => st.setState(() {

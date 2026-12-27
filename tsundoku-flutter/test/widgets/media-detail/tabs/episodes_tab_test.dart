@@ -70,7 +70,7 @@ void main() {
                 nextUp: nextUp,
                 seriesEpisodes: seriesEpisodes,
                 seriesProgressPercent: percent,
-                episodeBusy: null,
+                episodeBusy: false,
                 progressError: null,
                 sortOrder: sortOrder,
                 onToggleSort: () {},

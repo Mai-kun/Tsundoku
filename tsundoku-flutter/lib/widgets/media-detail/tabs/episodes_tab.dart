@@ -29,7 +29,7 @@ class EpisodesTab extends ConsumerStatefulWidget {
   final NextUp? nextUp;
   final ({int current, int total}) seriesEpisodes;
   final double seriesProgressPercent;
-  final Object? episodeBusy;
+  final bool episodeBusy;
   final Object? progressError;
   final String sortOrder; // asc | desc
   final VoidCallback onToggleSort;
@@ -276,7 +276,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
     }
 
     final heading = _heading(t);
-    final busy = widget.episodeBusy != null;
+    final busy = widget.episodeBusy;
     final segments = _segments;
     final seasonBars = _seasonBars;
     final activeRows = _activeRows;

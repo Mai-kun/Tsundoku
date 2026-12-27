@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show MethodChannel, MethodCall;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,7 +13,10 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
+import '../../support/simulate_file_drop.dart';
+
 class StubAdapter implements HttpClientAdapter {
+  final uploads = <MultipartFile>[];
   final posted = <Map<String, dynamic>>[];
 
   @override
@@ -23,7 +27,11 @@ class StubAdapter implements HttpClientAdapter {
   ) async {
     final path = options.uri.path;
     if (path == '/api/media/m1/covers' && options.method == 'POST') {
-      posted.add(options.data as Map<String, dynamic>);
+      if (options.data case FormData form) {
+        uploads.add(form.files.single.value);
+      } else {
+        posted.add(options.data as Map<String, dynamic>);
+      }
     }
     if (path.contains('/api/media/m1/covers/c1') &&
         options.method == 'DELETE') {
@@ -225,6 +233,62 @@ void main() {
     // Кнопка добавления disabled при пустом urlDraft.
     expect(find.text('Добавить обложку'), findsOneWidget);
   });
+
+  testWidgets(
+    'image picker cancellation, selection and dropped image use the displayed title',
+    (tester) async {
+      final adapter = StubAdapter();
+      final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
+        ..httpClientAdapter = adapter;
+      final changed = <String>[];
+      final bytes = Uint8List.fromList([137, 80, 78, 71]);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (calls.length == 1) return null;
+        return [
+          {'name': 'selected.png', 'bytes': bytes, 'size': bytes.length},
+        ];
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(
+        wrap(
+          ImagesModule(
+            mediaId: 'm1',
+            coverUrl: '',
+            title: 'Book',
+            covers: const [],
+            onCoverUrlChange: (_) {},
+            onCoversChange: (detail) => changed.add(detail.id),
+          ),
+          dio,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final action = find.textContaining('перетащите изображения сюда');
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(1));
+      expect(adapter.uploads, isEmpty);
+      expect(changed, isEmpty);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(calls.last.arguments, containsPair('withData', true));
+      expect(adapter.uploads.single.filename, 'selected.png');
+      expect(changed, ['m1']);
+      await simulateImageDrop(tester, action);
+      expect(adapter.uploads.map((file) => file.filename), [
+        'selected.png',
+        'dropped.png',
+      ]);
+      expect(changed, ['m1', 'm1']);
+      expect(calls, hasLength(2));
+    },
+  );
 
   testWidgets('добавление URL: сплит по строкам + POST + covers-change', (
     tester,

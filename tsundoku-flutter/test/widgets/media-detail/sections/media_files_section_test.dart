@@ -17,6 +17,7 @@ import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/detail_record_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
 
+import '../../../support/simulate_file_drop.dart';
 import '../detail_file_fixture.dart';
 
 class _LocalServer extends ServerConnectionsController {
@@ -236,6 +237,27 @@ void main() {
     expect(file.key, 'file');
     expect(file.value.filename, 'story.epub');
     expect(file.value.length, 3);
+    expect(container.read(toastStoreProvider).first.title, 'Файл прикреплён');
+  });
+
+  testWidgets('dropped attachment sends one file for the visible title', (
+    tester,
+  ) async {
+    final platform = DetailFileFixture();
+    final adapter = StubAdapter((options) => jsonBody([]));
+    final container = await pumpFiles(
+      tester,
+      attachments: attachments(),
+      stubBuilder: (_) => adapter,
+    );
+    await simulateImageDrop(tester, find.byType(DetailFilesPanel));
+    expect(platform.picks, 0);
+    expect(adapter.seen.single.method, 'POST');
+    expect(adapter.seen.single.uri.path, '/api/media/m1/files');
+    final upload = (adapter.seen.single.data as FormData).files.single;
+    expect(upload.key, 'file');
+    expect(upload.value.filename, 'dropped.png');
+    expect(upload.value.length, 4);
     expect(container.read(toastStoreProvider).first.title, 'Файл прикреплён');
   });
 

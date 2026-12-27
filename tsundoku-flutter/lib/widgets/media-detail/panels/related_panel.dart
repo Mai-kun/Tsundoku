@@ -396,16 +396,7 @@ class _TimelineRow extends StatelessWidget {
             height: 24,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                width: 2,
-                color: isCurrent
-                    ? th
-                          .accent // border-accent
-                    : hasLocal
-                    ? th.success
-                    : th.borderStrong,
-              ),
-              color: th.bgSurface, // color-field
+              color: isCurrent ? th.roles.selected : th.bgHover,
             ),
             child: Center(
               child: isCurrent
@@ -435,13 +426,13 @@ class _TimelineRow extends StatelessWidget {
           ),
           const SizedBox(width: 16), // gap-4
           Expanded(
-            child: GestureDetector(
-              onTap: onOpen,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Workspace.panelRadius),
+              onTap: isCurrent || item.rawItem == null ? null : onOpen,
               child: Container(
                 padding: const EdgeInsets.all(Workspace.field),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12), // rounded-xl
-                  border: Border.all(color: th.borderSubtle),
                   color: isCurrent ? th.roles.selected : th.bgSurface,
                 ),
                 child: Row(
@@ -566,7 +557,6 @@ class _TimelineRow extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(
                                   999,
                                 ), // rounded-full
-                                border: Border.all(color: th.borderStrong),
                                 color: th.accent, // score-bg
                               ),
                               child: Text(
@@ -586,7 +576,6 @@ class _TimelineRow extends StatelessWidget {
                               ), // px-2.5 py-1
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: th.bgHover),
                                 color: th.bgHover,
                               ),
                               child: Text(

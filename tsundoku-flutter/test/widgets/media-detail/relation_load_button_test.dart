@@ -8,6 +8,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/relation_grid.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/relation_load_button.dart';
 
@@ -39,6 +40,7 @@ void main() {
     tester,
   ) async {
     final opened = <int>[];
+    const providerUrl = 'https://example.invalid/fixture.jpg';
     await tester.pumpWidget(
       ProviderScope(
         overrides: [apiClientProvider.overrideWithValue(_RelationApi())],
@@ -51,7 +53,7 @@ void main() {
                   for (var i = 0; i < 2; i++)
                     RelationCard(
                       title: i == 0 ? 'Title' : 'Long title ' * 10,
-                      cover: null,
+                      cover: i == 0 ? null : providerUrl,
                       subtitle: 'Source $i',
                       onOpen: () => opened.add(i),
                     ),
@@ -63,6 +65,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(tester.widget<TsundokuImage>(find.byType(TsundokuImage)).imageUrl, providerUrl);
     final first = find.text('Source 0');
     final second = find.text('Source 1');
     expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);

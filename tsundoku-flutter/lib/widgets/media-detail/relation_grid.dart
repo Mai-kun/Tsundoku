@@ -2,8 +2,9 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../entities/media/ui/media_poster.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
+import '../../shared/ui/media_cover_placeholder.dart';
+import '../../shared/ui/tsundoku_image.dart';
 
 /// Both relations and recommendations use the same poster geometry. The
 /// caller supplies the source-specific metadata and navigation action.
@@ -73,7 +74,26 @@ class RelationCard extends StatelessWidget {
                 borderRadius: radius,
                 child: AspectRatio(
                   aspectRatio: 2 / 3,
-                  child: MediaPoster(src: cover, alt: title, badges: badges),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (cover?.isNotEmpty ?? false)
+                        TsundokuImage(
+                          imageUrl: cover,
+                          fit: BoxFit.cover,
+                          semanticLabel: title,
+                          errorWidget: const MediaCoverPlaceholder(),
+                        )
+                      else
+                        const MediaCoverPlaceholder(),
+                      if (badges != null)
+                        Positioned(
+                          top: Workspace.related,
+                          left: Workspace.related,
+                          child: badges!,
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: Workspace.related),

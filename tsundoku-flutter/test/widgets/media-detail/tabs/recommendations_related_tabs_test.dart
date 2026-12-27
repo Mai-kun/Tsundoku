@@ -116,28 +116,41 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
+    const related = RelatedEntry(id: '103', title: 'Prequel Story', type: 'anime');
+    var mode = RelatedViewMode.grouped;
+    final opened = <String>[];
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
           home: Material(
-            child: RelatedTab(
-              media: MediaItem.fromJson({
-                'id': 'm1',
-                'type': 'manga',
-                'title': 'Frieren',
-                'status': 1,
-                'createdAt': '2024-01-01T00:00:00Z',
-              }),
-              related: [
-                RelatedEntry(id: '103', title: 'Prequel Story', type: 'anime'),
-              ],
-              loading: false,
-              viewMode: RelatedViewMode.grouped,
-              onRetry: () {},
-              onSelectViewMode: (_) {},
-              onOpen: (_) {},
-              onLoadFrom: (_, {force = false}) {},
+            child: SingleChildScrollView(
+              child: StatefulBuilder(
+                builder: (context, update) => RelatedTab(
+                  media: MediaItem.fromJson({
+                    'id': 'm1',
+                    'type': 'manga',
+                    'title': 'Frieren',
+                    'status': 1,
+                    'createdAt': '2024-01-01T00:00:00Z',
+                  }),
+                  related: const [related],
+                  groups: const [
+                    RelationGroup(id: 'g', title: 'Prequels', items: [related]),
+                  ],
+                  timeline: const [
+                    TimelineEntry(
+                      id: '103', title: 'Timeline story', coverUrl: null, year: 2020,
+                      formatDisplay: 'TV', relationType: 'Prequel', isCurrent: false, rawItem: related,
+                    ),
+                  ],
+                  viewMode: mode,
+                  onRetry: () {},
+                  onSelectViewMode: (next) => update(() => mode = next),
+                  onOpen: (item) => opened.add(item.id),
+                  onLoadFrom: (_, {force = false}) {},
+                ),
+              ),
             ),
           ),
         ),
@@ -148,7 +161,23 @@ void main() {
     // 0ms-таймер dio/секций — флаш перед teardown.
     await tester.pump(const Duration(milliseconds: 10));
 
-    // RelatedPanel-контент (детали — в тестах панели); здесь — не падает.
+    await tester.pumpAndSettle();
+    expect(find.text('Prequels'), findsOneWidget);
+    await tester.tap(find.text('Prequel Story'));
+    await tester.tap(find.byTooltip('Хронология'));
+    await tester.pumpAndSettle();
+    expect(mode, RelatedViewMode.timeline);
+    expect(find.text('Prequels'), findsNothing);
+    await tester.tap(find.text('Timeline story'));
+    await tester.tap(find.byTooltip('Сетка'));
+    await tester.pumpAndSettle();
+    expect(mode, RelatedViewMode.grid);
+    expect(find.text('Timeline story'), findsNothing);
+    await tester.tap(find.text('Prequel Story'));
+    await tester.tap(find.byTooltip('По группам'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prequels'), findsOneWidget);
+    expect(opened, ['103', '103', '103']);
     expect(tester.takeException(), isNull);
   });
 

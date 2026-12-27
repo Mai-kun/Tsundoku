@@ -8,10 +8,27 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/update_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/network_activity.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/utils/app_version.dart';
+
+class _LinkPlatform extends Fake implements PlatformService {
+  final opened = <String>[];
+
+  @override
+  Future<void> openExternalUrl(String url) async => opened.add(url);
+}
+
+_LinkPlatform _captureLinks() {
+  final previous = platformService;
+  final platform = _LinkPlatform();
+  platformService = platform;
+  addTearDown(() => platformService = previous);
+  return platform;
+}
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
@@ -643,6 +660,12 @@ void main() {
         matching: find.byType(LinkContextArea),
       );
       expect(tester.widget<LinkContextArea>(commit).url, commitUrl);
+      final platform = _captureLinks();
+      await tester.ensureVisible(commit);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('abcd123'));
+      await tester.pumpAndSettle();
+      expect(platform.opened, [commitUrl]);
       expect(find.textContaining(commitUrl, findRichText: true), findsNothing);
       expect(find.text('Описание релиза отсутствует.'), findsNothing);
     },
@@ -651,6 +674,8 @@ void main() {
   testWidgets(
     'UpdateTab shows the offered release and the five latest distinct stable history entries',
     (tester) async {
+      const releaseUrl =
+          'https://github.com/Mai-kun/Tsundoku/releases/tag/v1.10.0';
       const compareUrl =
           'https://github.com/Mai-kun/Tsundoku/compare/v1.6.0...v1.7.0';
       final adapter = _CapturingAdapter();
@@ -658,6 +683,7 @@ void main() {
         'currentVersion': '1.9.0',
         'latestVersion': 'v1.10.0',
         'isUpdateAvailable': true,
+        'releaseUrl': releaseUrl,
         'releaseTitle': 'Tsundoku v1.10.0',
         'releaseNotes': '### New\n- Update notes',
         'releases': [
@@ -710,6 +736,19 @@ void main() {
         matching: find.byType(LinkContextArea),
       );
       expect(tester.widget<LinkContextArea>(link).url, compareUrl);
+      final platform = _captureLinks();
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      final labels = app.translationsFor(app.Locale.ru).settingsModal.update;
+      final release = find.text(labels.openOnGithub);
+      await tester.ensureVisible(release);
+      await tester.pumpAndSettle();
+      await tester.tap(release);
+      await tester.pumpAndSettle();
+      expect(platform.opened, [compareUrl, releaseUrl]);
+      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
     },
   );
 

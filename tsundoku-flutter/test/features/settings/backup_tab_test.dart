@@ -8,9 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/backup_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
+import 'package:tsundoku_flutter/shared/utils/settings_jsonc_file_types.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart'
-    show uiSettingsProvider;
+    show UiSettingsController, uiSettingsProvider;
 import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -85,6 +87,24 @@ class _FakePlatformService implements PlatformService {
   VoidCallback addWindowGeometryListener(VoidCallback onChanged) => () {};
 }
 
+class _MemoryMirror implements SettingsJsoncFileStore {
+  String? content;
+
+  @override
+  String get path => 'memory://fixture';
+
+  @override
+  Future<String?> read() async => content;
+
+  @override
+  Future<bool> write(String value) async {
+    content = value;
+    return true;
+  }
+}
+
+const _exported = '// Fixture settings\n{"appearance":{"appIcon":"alt"}}';
+
 class _CapturingAdapter implements HttpClientAdapter {
   _CapturingAdapter({this.supportsBatchReset = true, this.restoreStatus = 200});
 
@@ -105,6 +125,18 @@ class _CapturingAdapter implements HttpClientAdapter {
     final path = options.path;
     if (options.method == 'PATCH' && patch != null) return patch!.future;
 
+    if (path == '/api/settings/unified/raw') {
+      return ResponseBody.fromString(_exported, 200);
+    }
+    if (path == '/api/settings/unified/import') {
+      return ResponseBody.fromString(
+        '{"appearance":{"appIcon":"alt"}}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     if (path.contains('/api/settings/backup/export')) {
       final bytes = utf8.encode('dummy-zip-bytes');
       return ResponseBody.fromBytes(
@@ -195,13 +227,18 @@ class _CapturingAdapter implements HttpClientAdapter {
 
 Widget _buildSubject({
   _CapturingAdapter? adapter,
+  _MemoryMirror? mirror,
   bool embedded = false,
   double textScale = 1,
 }) {
   final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5000'))
     ..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
-    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    overrides: [
+      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      if (mirror != null)
+        uiSettingsProvider.overrideWith(() => UiSettingsController(null, mirror)),
+    ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
       builder: (context, child) => MediaQuery(
@@ -339,6 +376,60 @@ void main() {
     expect(csvBtn.variant, ButtonVariant.secondary);
     expect(restoreBtn.variant, ButtonVariant.secondary);
     expect(resetBtn.variant, ButtonVariant.danger);
+  });
+
+  testWidgets('configuration transfer exports raw JSONC and validates imports', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    final mirror = _MemoryMirror();
+    await tester.binding.setSurfaceSize(const Size(1440, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter, mirror: mirror));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(BackupTab)),
+      listen: false,
+    );
+    final t = scope.read(app.tProvider);
+    final labels = t.settingsModal.backup;
+    await tester.tap(find.text(labels.transferExport));
+    await tester.pumpAndSettle();
+    final file = fakePlatform.savedFiles.single;
+    expect(file.suggestedName, 'settings.jsonc');
+    expect(file.atomic, isTrue);
+    expect(utf8.decode(file.bytes), _exported);
+
+    final pick = find.text(labels.transferImport);
+    final initial = scope.read(uiSettingsProvider).appIcon;
+    final writes = adapter.requests.where((r) => r.method != 'GET');
+    await tester.tap(pick);
+    await tester.pumpAndSettle();
+    expect(fakePlatform.pickCalls, 1);
+    expect(writes, isEmpty);
+    fakePlatform.pickedFileToReturn = (
+      name: file.suggestedName,
+      bytes: Uint8List.fromList(utf8.encode('{')),
+    );
+    await tester.tap(pick);
+    await tester.pumpAndSettle();
+    expect(scope.read(toastStoreProvider).last.description, t.errors.invalidJsonc);
+    expect(scope.read(uiSettingsProvider).appIcon, initial);
+    expect(writes, isEmpty);
+    expect(mirror.content, isNull);
+
+    fakePlatform.pickedFileToReturn = (
+      name: file.suggestedName,
+      bytes: file.bytes,
+    );
+    await tester.tap(pick);
+    await tester.pumpAndSettle();
+    expect(writes.single.path, '/api/settings/unified/import');
+    expect(writes.single.method, 'POST');
+    expect(writes.single.data, _exported);
+    expect(scope.read(uiSettingsProvider).appIcon, 'alt');
+    expect(mirror.content, contains('appIcon'));
+    expect(scope.read(toastStoreProvider).last.title, labels.transferImportSuccess);
   });
 
   testWidgets('backup awaits edits without replaying a rejected patch', (

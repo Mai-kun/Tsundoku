@@ -15,6 +15,7 @@ import '../../../shared/ui/selection_tile.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/ui_settings.dart';
+import '../settings_layout.dart';
 
 /// Only the Apply button calls the device settings owner. Picker edits publish
 /// a temporary override, independently of server settings and the app locale.
@@ -253,31 +254,39 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
               header: true,
             ),
             if (guarded) Text(a.replaceWarning, style: text.bodyMedium),
-            _Setting(
-              title: a.brightness,
-              description: prefs.brightness == ThemeMode.system
-                  ? a.effective(value: light ? a.light : a.dark)
-                  : null,
-              control: _choices(prefs.brightness, {
-                ThemeMode.dark: a.dark,
-                ThemeMode.light: a.light,
-                ThemeMode.system: a.system,
-              }, (v) => _edit(prefs.copyWith(brightness: v))),
-            ),
-            _Setting(
-              title: a.surface,
-              description: light && black ? a.rememberBlack : a.darkOnly,
-              control: _choices(
-                light && black ? SurfaceTreatment.neutral : prefs.surface,
-                {
-                  SurfaceTreatment.neutral: a.neutral,
-                  SurfaceTreatment.tinted: a.tinted,
-                  SurfaceTreatment.deepBlack: a.black,
-                },
-                (v) => _edit(prefs.copyWith(surface: v)),
+            SettingsCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: th.gap,
+                children: [
+                  _Setting(
+                    title: a.brightness,
+                    description: prefs.brightness == ThemeMode.system
+                        ? a.effective(value: light ? a.light : a.dark)
+                        : null,
+                    control: _choices(prefs.brightness, {
+                      ThemeMode.dark: a.dark,
+                      ThemeMode.light: a.light,
+                      ThemeMode.system: a.system,
+                    }, (v) => _edit(prefs.copyWith(brightness: v))),
+                  ),
+                  _Setting(
+                    title: a.surface,
+                    description: light && black ? a.rememberBlack : a.darkOnly,
+                    control: _choices(
+                      light && black ? SurfaceTreatment.neutral : prefs.surface,
+                      {
+                        SurfaceTreatment.neutral: a.neutral,
+                        SurfaceTreatment.tinted: a.tinted,
+                        SurfaceTreatment.deepBlack: a.black,
+                      },
+                      (v) => _edit(prefs.copyWith(surface: v)),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Divider(height: Workspace.hairline),
             _Setting(title: a.palette, header: true, description: a.paired),
             _PaletteGrid(
               preferences: prefs,
@@ -294,137 +303,167 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                   CatFlavor.mocha: a.mocha,
                 }, (v) => _edit(prefs.copyWith(flavor: v))),
               ),
-            const Divider(height: Workspace.hairline),
-            _Setting(
-              title: t.settingsModal.appearance.accentColorTitle,
-              description: unavailable
-                  ? a.unavailable
-                  : custom
-                  ? a.paletteDefault
-                  : null,
-              control: _choices(prefs.accentSource, {
-                AccentSource.palette: a.palette,
-                AccentSource.custom: a.custom,
-                if (system != null || unavailable)
-                  AccentSource.system: a.system,
-              }, (v) => _edit(prefs.copyWith(accentSource: v), syncText: true)),
-            ),
-            Row(
-              spacing: Workspace.related,
-              children: [
-                Container(
-                  height: Workspace.icon,
-                  width: Workspace.iconLarge,
-                  decoration: BoxDecoration(
-                    color: th.roles.accent,
-                    borderRadius: BorderRadius.circular(Workspace.radius),
+            SettingsCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: th.gap,
+                children: [
+                  _Setting(
+                    title: t.settingsModal.appearance.accentColorTitle,
+                    description: unavailable
+                        ? a.unavailable
+                        : custom
+                        ? a.paletteDefault
+                        : null,
+                    control: _choices(prefs.accentSource, {
+                      AccentSource.palette: a.palette,
+                      AccentSource.custom: a.custom,
+                      if (system != null || unavailable)
+                        AccentSource.system: a.system,
+                    }, (v) => _edit(prefs.copyWith(accentSource: v), syncText: true)),
                   ),
-                ),
-                Expanded(
-                  child: Text(
-                    a.effectiveColor(value: _code(th.roles.accent)),
-                    style: text.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-            DisclosureButton(
-              key: const ValueKey('appearance-picker'),
-              label: a.picker,
-              expanded: _picker,
-              onPressed: saving
-                  ? null
-                  : () => setState(() => _picker = !_picker),
-            ),
-            if (_picker) ...[
-              _Setting(
-                title: custom ? a.color : a.inactiveColor,
-                description: custom ? a.colorHint : a.switchColorHint,
-                control: Wrap(
-                  spacing: Workspace.related,
-                  runSpacing: Workspace.related,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final seed in _swatches)
-                      _Swatch(
-                        color: seed,
-                        label: a.swatch(value: _code(seed)),
-                        onTap: () => pick(seed),
-                        selected: custom && seed == prefs.customAccent,
-                      ),
-                    SizedBox(
-                      width: MediaQuery.textScalerOf(context).scale(120),
-                      child: Semantics(
-                        label: a.hex,
-                        child: TsundokuTextField(
-                          key: const ValueKey('appearance-hex'),
-                          focusNode: _hexFocus,
-                          controller: _hex,
-                          borderColor: _invalid ? th.roles.error : null,
-                          onChanged: (input) {
-                            final parsed = VisualPreferences.parseHex(input);
-                            _edit(
-                              parsed == null
-                                  ? prefs
-                                  : prefs.copyWith(
-                                      accentSource: AccentSource.custom,
-                                      customAccent: parsed,
-                                    ),
-                            );
-                          },
+                  Row(
+                    spacing: Workspace.related,
+                    children: [
+                      Container(
+                        height: Workspace.icon,
+                        width: Workspace.iconLarge,
+                        decoration: BoxDecoration(
+                          color: th.roles.accent,
+                          borderRadius: BorderRadius.circular(Workspace.radius),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_invalid)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    a.invalid,
-                    style: text.bodyMedium?.copyWith(color: th.roles.error),
-                  ),
-                ),
-              _Mixer(color: prefs.customAccent, onPick: pick, labels: t),
-              Text(a.legacyHint, style: text.bodySmall),
-            ],
-            const Divider(height: Workspace.hairline),
-            _Setting(
-              title: a.artwork,
-              description: a.artworkHint,
-              control: Wrap(
-                spacing: gap,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _DetailSample(prefs: prefs, label: a.artworkSample),
-                  Semantics(
-                    label: a.artwork,
-                    child: Switch(
-                      key: const ValueKey('appearance-artwork'),
-                      value: prefs.artwork,
-                      onChanged: (v) => _edit(prefs.copyWith(artwork: v)),
-                    ),
+                      Expanded(
+                        child: Text(
+                          a.effectiveColor(value: _code(th.roles.accent)),
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const Divider(height: Workspace.hairline),
-            _Setting(
-              title: a.density,
-              control: _choices(prefs.density, {
-                InterfaceDensity.compact: a.compact,
-                InterfaceDensity.standard: a.standard,
-                InterfaceDensity.comfortable: a.comfortable,
-              }, (v) => _edit(prefs.copyWith(density: v))),
+            AnimatedSize(
+              key: const ValueKey('appearance-picker-region'),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : th.motion(Workspace.settle),
+              alignment: Alignment.topCenter,
+              curve: Workspace.curve,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: th.gap,
+                children: [
+                  DisclosureButton(
+                    key: const ValueKey('appearance-picker'),
+                    label: a.picker,
+                    expanded: _picker,
+                    onPressed: saving
+                        ? null
+                        : () => setState(() => _picker = !_picker),
+                  ),
+                  if (_picker) ...[
+                    _Setting(
+                      title: custom ? a.color : a.inactiveColor,
+                      description: custom ? a.colorHint : a.switchColorHint,
+                      control: Wrap(
+                        spacing: Workspace.related,
+                        runSpacing: Workspace.related,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final seed in _swatches)
+                            _Swatch(
+                              color: seed,
+                              label: a.swatch(value: _code(seed)),
+                              onTap: () => pick(seed),
+                              selected: custom && seed == prefs.customAccent,
+                            ),
+                          SizedBox(
+                            width: MediaQuery.textScalerOf(context).scale(120),
+                            child: Semantics(
+                              label: a.hex,
+                              child: TsundokuTextField(
+                                key: const ValueKey('appearance-hex'),
+                                focusNode: _hexFocus,
+                                controller: _hex,
+                                borderColor: _invalid ? th.roles.error : null,
+                                onChanged: (input) {
+                                  final parsed = VisualPreferences.parseHex(input);
+                                  _edit(
+                                    parsed == null
+                                        ? prefs
+                                        : prefs.copyWith(
+                                            accentSource: AccentSource.custom,
+                                            customAccent: parsed,
+                                          ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_invalid)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          a.invalid,
+                          style: text.bodyMedium?.copyWith(color: th.roles.error),
+                        ),
+                      ),
+                    _Mixer(color: prefs.customAccent, onPick: pick, labels: t),
+                    Text(a.legacyHint, style: text.bodySmall),
+                  ],
+                ],
+              ),
             ),
-            _Setting(
-              title: a.motion,
-              description: a.motionHint,
-              control: _choices(prefs.motion, {
-                MotionPreference.system: a.system,
-                MotionPreference.reduced: a.reduced,
-              }, (v) => _edit(prefs.copyWith(motion: v))),
+            SettingsCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: th.gap,
+                children: [
+                  _Setting(
+                    title: a.artwork,
+                    description: a.artworkHint,
+                    control: Wrap(
+                      spacing: gap,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _DetailSample(prefs: prefs, label: a.artworkSample),
+                        Semantics(
+                          label: a.artwork,
+                          child: Switch(
+                            key: const ValueKey('appearance-artwork'),
+                            value: prefs.artwork,
+                            onChanged: (v) => _edit(prefs.copyWith(artwork: v)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _Setting(
+                    title: a.density,
+                    control: _choices(prefs.density, {
+                      InterfaceDensity.compact: a.compact,
+                      InterfaceDensity.standard: a.standard,
+                      InterfaceDensity.comfortable: a.comfortable,
+                    }, (v) => _edit(prefs.copyWith(density: v))),
+                  ),
+                  _Setting(
+                    title: a.motion,
+                    description: a.motionHint,
+                    control: _choices(prefs.motion, {
+                      MotionPreference.system: a.system,
+                      MotionPreference.reduced: a.reduced,
+                    }, (v) => _edit(prefs.copyWith(motion: v))),
+                  ),
+                ],
+              ),
             ),
             if (_draft != null || _status == _SaveState.saved)
               Semantics(

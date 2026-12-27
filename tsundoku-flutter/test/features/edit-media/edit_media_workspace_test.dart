@@ -20,6 +20,8 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 class StubAdapter implements HttpClientAdapter {
+  bool rejectCreate = false;
+  final creates = <RequestOptions>[];
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -28,6 +30,8 @@ class StubAdapter implements HttpClientAdapter {
   ) async {
     final path = options.uri.path;
     if (options.method == 'POST' && path.contains('/api/media')) {
+      creates.add(options);
+      if (rejectCreate) return ResponseBody.fromString('', 400);
       return ResponseBody.fromString(
         jsonEncode(<String, Object?>{
           'id': 'm-new',
@@ -402,6 +406,47 @@ void main() {
       matching: find.byType(TextField),
     );
     expect(tester.widget<TextField>(titleField).focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('dismiss submission error keeps the draft for explicit retry', (
+    tester,
+  ) async {
+    final adapter = StubAdapter()..rejectCreate = true;
+    final created = <String>[];
+    var closed = 0;
+    await pumpWorkspace(
+      tester,
+      api: TsundokuApi(
+        Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
+          ..httpClientAdapter = adapter,
+      ),
+      onCreated: (m) => created.add(m.id),
+      onClose: () => closed++,
+    );
+    final title = find.descendant(
+      of: find.widgetWithText(TsundokuTextField, 'Например, The Witcher 3'),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(title, 'Draft title');
+    await tester.tap(find.text('Добавить'));
+    await tester.pumpAndSettle();
+    final dismiss = find.ancestor(
+      of: find.byIcon(LucideIcons.x),
+      matching: find.bySubtype<TextButton>(),
+    );
+    expect(created, isEmpty);
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
+    expect(dismiss, findsNothing);
+    expect(closed, 0);
+    expect(find.text('Draft title'), findsOneWidget);
+    expect(adapter.creates, hasLength(1));
+    adapter.rejectCreate = false;
+    await tester.tap(find.text('Добавить'));
+    await tester.pumpAndSettle();
+    expect(created, ['m-new']);
+    expect(adapter.creates, hasLength(2));
+    expect(adapter.creates.last.data, containsPair('title', 'Draft title'));
   });
 
   testWidgets('create: POST payload с типом game', (tester) async {

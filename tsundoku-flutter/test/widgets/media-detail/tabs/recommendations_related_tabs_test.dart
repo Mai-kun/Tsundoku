@@ -148,9 +148,11 @@ void main() {
     expect(refreshes.single.queryParameters['forceRefresh'], true);
     expect(find.text('Cached movie'), findsNothing);
     expect(find.text('Updated movie'), findsOneWidget);
-    container.read(offlineModeProvider.notifier).refresh(
-      const OfflineModeResponse(offlineMode: true, hasDatabases: false),
-    );
+    container
+        .read(offlineModeProvider.notifier)
+        .refresh(
+          const OfflineModeResponse(offlineMode: true, hasDatabases: false),
+        );
     await tester.pumpAndSettle();
     expect(refresh, findsNothing);
     expect(find.text(t.recoFlow.offline), findsOneWidget);

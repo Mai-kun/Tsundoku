@@ -515,13 +515,22 @@ void main() {
     expect(find.text(proxy.passwordStoredHint), findsNothing);
     await tester.tap(test);
     await tester.pumpAndSettle();
-    expect(adapter.requests.last.data, containsPair('useStoredPassword', false));
-    expect(adapter.requests.last.data, containsPair('password', 'fixture-password'));
+    expect(
+      adapter.requests.last.data,
+      containsPair('useStoredPassword', false),
+    );
+    expect(
+      adapter.requests.last.data,
+      containsPair('password', 'fixture-password'),
+    );
 
     refuse('PUT');
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(fields.at(2)).controller!.text, 'fixture-password');
+    expect(
+      tester.widget<TextField>(fields.at(2)).controller!.text,
+      'fixture-password',
+    );
     expect(tester.widget<ElevatedButton>(button).onPressed, isNotNull);
     adapter.pending.clear();
     await tester.tap(save);

@@ -146,9 +146,7 @@ void main() {
     );
   });
 
-  testWidgets('cancel discards only the targeted record draft', (
-    tester,
-  ) async {
+  testWidgets('cancel discards only the targeted record draft', (tester) async {
     final writes = <String>[];
     await pumpRecords(tester, onWrite: writes.add);
     Finder fields(Finder panel) =>
@@ -165,7 +163,10 @@ void main() {
     await tester.tap(cancel(quotes));
     await tester.pumpAndSettle();
     expect(fields(quotes), findsNothing);
-    expect(tester.widget<TextField>(fields(notes)).controller!.text, 'New note');
+    expect(
+      tester.widget<TextField>(fields(notes)).controller!.text,
+      'New note',
+    );
     await tester.tap(cancel(notes));
     await tester.pumpAndSettle();
     expect(find.text('Saved note'), findsOneWidget);
@@ -192,10 +193,16 @@ void main() {
     final initial = tester.getSize(quotes).width;
     await adjust(ui.SemanticsAction.increase);
     expect(tester.getSize(quotes).width, closeTo(initial + 24, .01));
-    expect(container.read(uiSettingsProvider).quotesNotesRatio, greaterThan(.5));
+    expect(
+      container.read(uiSettingsProvider).quotesNotesRatio,
+      greaterThan(.5),
+    );
     await adjust(ui.SemanticsAction.decrease);
     expect(tester.getSize(quotes).width, closeTo(initial, .01));
-    expect(container.read(uiSettingsProvider).quotesNotesRatio, closeTo(.5, .001));
+    expect(
+      container.read(uiSettingsProvider).quotesNotesRatio,
+      closeTo(.5, .001),
+    );
   });
 
   testWidgets('touch record actions retain a minimum target at narrow width', (

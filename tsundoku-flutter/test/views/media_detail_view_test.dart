@@ -1134,10 +1134,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.descendant(
-      of: find.byType(DetailTabs),
-      matching: find.text(t.detail.tabEpisodes),
-    ));
+    await tap(
+      find.descendant(
+        of: find.byType(DetailTabs),
+        matching: find.text(t.detail.tabEpisodes),
+      ),
+    );
     final markAll = label(t.episodes.markAll);
     final toggle = action(t.detail.markWatched);
     final undo = action(t.detail.unwatchAction);

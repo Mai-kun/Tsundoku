@@ -2332,20 +2332,38 @@ class _JobCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-              const SizedBox(width: 12), // gap-3
-              Text(
-                failed
-                    ? t.backgroundJobs.progressPercentFailed(
-                        percent: _percentText,
-                      )
-                    : '$_percentText%',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: th.textMuted,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(width: Workspace.related),
+              Flexible(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Workspace.tight,
+                    children: [
+                      Text(
+                        failed
+                            ? t.backgroundJobs.progressPercentFailed(
+                                percent: _percentText,
+                              )
+                            : '$_percentText%',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: th.textMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                      if (cancellable && cancellation == null)
+                        TextButton(
+                          onPressed: onCancel,
+                          child: Text(t.activity.cancel),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              if (cancellable && cancellation == null)
-                TextButton(onPressed: onCancel, child: Text(t.activity.cancel)),
             ],
           ),
           if (cancellation case final request?)

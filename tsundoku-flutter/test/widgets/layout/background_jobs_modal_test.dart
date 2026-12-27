@@ -270,6 +270,30 @@ void main() {
       expect(find.text('Нет активных задач'), findsOneWidget);
     });
 
+    testWidgets(
+      'narrow job header keeps fractional progress and cancel reachable',
+      (tester) async {
+        setupApi();
+        final controller = container.read(jobsClientProvider.notifier);
+        controller.applyJson(
+          jsonEncode({
+            'jobId': 'narrow',
+            'title': 'A long job updating a large collection',
+            'progressPercent': 42.375,
+            'currentStep': 'Loading',
+            'status': 'Running',
+            'startedAt': '2024-01-01T00:00:00Z',
+          }),
+        );
+        await pumpModal(tester, size: const Size(360, 800));
+        await tester.pumpAndSettle();
+        expect(find.text('42.375%'), findsOneWidget);
+        expect(find.text('Отменить задачу').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        controller.reset();
+      },
+    );
+
     testWidgets('queue offers retry only after confirming active status', (
       tester,
     ) async {

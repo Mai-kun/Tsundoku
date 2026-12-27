@@ -52,6 +52,15 @@ void main() {
     expect(find.byIcon(LucideIcons.play), findsNothing);
   });
 
+  testWidgets('invalid trailer metadata does not offer playback', (
+    tester,
+  ) async {
+    await pumpWithTrailer(tester, 'not a video id');
+    expect(find.text('Трейлер не найден'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.play), findsNothing);
+    expect(find.byIcon(LucideIcons.arrowUpRight), findsNothing);
+  });
+
   testWidgets('с трейлером: Play-кнопка + подпись «Трейлер»', (tester) async {
     await pumpWithTrailer(tester, 'dQw4w9WgXcQ');
 

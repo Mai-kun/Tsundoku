@@ -50,29 +50,20 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final videoId = widget.trailerVideoId;
+    final videoId = widget.trailerVideoId?.trim();
 
-    if (videoId == null || videoId.isEmpty) {
-      return Container(
-        // aspect-video w-full, min-h-[190px]; panel-line/40.
-        constraints: const BoxConstraints(minHeight: 190),
-        padding: const EdgeInsets.all(Workspace.inset),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: th.borderSubtle), // white/5
-          color: th.bgSurface, // /[0.40]
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(LucideIcons.film, size: 26, color: th.textMuted),
-            const SizedBox(height: 8), // mb-2
-            Text(
+    if (videoId == null || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(videoId)) {
+      return Row(
+        children: [
+          Icon(LucideIcons.film, size: Workspace.iconSmall, color: th.textMuted),
+          const SizedBox(width: Workspace.related),
+          Expanded(
+            child: Text(
               t.detail.trailerNotFound,
-              style: TextStyle(fontSize: 14, color: th.textMuted),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.textMuted),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
@@ -83,7 +74,6 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: th.borderSubtle), // white/10
         color: Colors.black.withAlpha(153), // bg-black/60
       ),
       child: AspectRatio(
@@ -127,15 +117,8 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                           child: InkWell(
                             onTap: () => _openExternal(videoId),
                             borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: Colors.white.withAlpha(38),
-                                ),
-                              ),
+                            child: SizedBox.square(
+                              dimension: th.target(context),
                               child: const Icon(
                                 LucideIcons.arrowUpRight,
                                 size: 15,

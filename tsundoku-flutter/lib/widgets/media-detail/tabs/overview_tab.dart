@@ -317,7 +317,11 @@ class OverviewTab extends ConsumerWidget {
           achievementsStored: media.achievementsJson?.isNotEmpty ?? false,
         ),
       records,
-      if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
+      if ((media.trailerVideoId?.trim().isNotEmpty ?? false) ||
+          (!waitingForDetail &&
+              (media.type == MediaType.movie ||
+                  media.type == MediaType.tvshow ||
+                  media.type == MediaType.game)))
         TrailerSection(
           trailerVideoId: media.trailerVideoId,
           title: media.title,

@@ -49,8 +49,6 @@ enum _MoreAction {
   relink,
   activity,
   cycles,
-  refresh,
-  fill,
   check,
 }
 
@@ -429,12 +427,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   void _runMoreAction(_MoreAction value) {
     switch (value) {
-      case _MoreAction.refresh:
-        if (!widget.refreshBusy) unawaited(widget.onRefreshMetadata());
-      case _MoreAction.fill:
-        if (!widget.refreshBusy && !widget.fillMissingBusy) {
-          widget.onFillMissing();
-        }
       case _MoreAction.check:
         if (_isOngoing) unawaited(_handleAutoRefresh());
       case _MoreAction.covers:
@@ -1200,14 +1192,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               options: [
                 PopoverOption(value: 'covers', label: t.coversModal.openCovers),
                 PopoverOption(value: 'lists', label: t.views.listAddTo),
-                if (!widget.refreshBusy) ...[
-                  PopoverOption(
-                    value: 'refresh',
-                    label: t.detail.updateMetadata,
-                  ),
-                  if (!widget.fillMissingBusy)
-                    PopoverOption(value: 'fill', label: t.detail.fillMissing),
-                ],
                 if (_isOngoing && !_autoRefreshBusy)
                   PopoverOption(
                     value: 'check',
@@ -1286,6 +1270,22 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 label: t.detailModal.edit,
                 onTap: widget.onStartEdit,
               ),
+              _ActionRow(
+                th: th,
+                icon: LucideIcons.refreshCw,
+                label: t.detail.updateMetadata,
+                onTap: widget.refreshBusy || widget.fillMissingBusy
+                    ? null
+                    : () => unawaited(widget.onRefreshMetadata()),
+              ),
+              _ActionRow(
+                th: th,
+                icon: LucideIcons.sparkles,
+                label: t.detail.fillMissing,
+                onTap: widget.refreshBusy || widget.fillMissingBusy
+                    ? null
+                    : widget.onFillMissing,
+              ),
               if (widget.onGroupTitles case final groupTitles?)
                 _ActionRow(
                   th: th,
@@ -1293,6 +1293,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   label: t.franchiseNavigation.manualGrouping,
                   onTap: groupTitles,
                 ),
+              const SizedBox(height: Workspace.field),
               // A one-second hold confirms deletion without an additional dialog.
               _HoldDeleteButton(
                 th: th,
@@ -2206,7 +2207,7 @@ class _ActionRow extends StatelessWidget {
   final TsundokuTheme th;
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _ActionRow({
     required this.th,
@@ -2230,12 +2231,12 @@ class _ActionRow extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: th.textPrimary,
+                  color: onTap == null ? th.textMuted : th.textPrimary,
                 ),
               ),
             ),

@@ -179,14 +179,6 @@ void main() {
     return container;
   }
 
-  Future<void> openDetailActions(WidgetTester tester) async {
-    final more = find.byKey(const ValueKey('detail-actions-more'));
-    await tester.ensureVisible(more);
-    await tester.pumpAndSettle();
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('detail actions open repeat history for this work', (
     tester,
   ) async {
@@ -2303,8 +2295,10 @@ void main() {
       handler: (options) => jsonBody(mediaPayload({'isCustomEdited': true})),
     );
 
-    await openDetailActions(tester);
-    await tester.tap(find.text('Обновить метаданные'));
+    final action = find.text('Обновить метаданные');
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
@@ -2337,7 +2331,6 @@ void main() {
       },
     );
 
-    await openDetailActions(tester);
     final action = find.text('Дополнить данные…');
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();

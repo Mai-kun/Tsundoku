@@ -1573,7 +1573,6 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: TsundokuSegmentedControl<String>(
-                  animateSelection: false,
                   fontSize: 12,
                   value: _endpointRuleMode,
                   options: [

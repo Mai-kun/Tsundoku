@@ -276,7 +276,14 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                     : CrossAxisAlignment.center,
                 spacing: gap,
                 children: [
-                  Flexible(child: search),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: stack ? constraints.maxWidth : 288,
+                      ),
+                      child: search,
+                    ),
+                  ),
                   // Reserve search space only when both controls share a row.
                   ConstrainedBox(
                     constraints: BoxConstraints(

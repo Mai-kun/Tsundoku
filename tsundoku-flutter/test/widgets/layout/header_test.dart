@@ -118,7 +118,7 @@ void main() {
       if (width == 768) {
         expect(button.width, inInclusiveRange(224, 319));
       } else {
-        expect(button.width, inInclusiveRange(320, 360));
+        expect(button.width, 432);
       }
       expect(button.center.dy, adjacent.center.dy);
       expect(adjacent.left - button.right, Workspace.related);

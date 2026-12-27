@@ -83,6 +83,7 @@ void main() {
       final group = tester.getRect(filters.first);
       final status = tester.getRect(filters.last);
       final search = tester.getRect(field);
+      expect(search.width, 288);
       expect(status.left - group.right, Workspace.tight);
       expect(search.left - status.right, Workspace.related);
       expect(tester.getRect(sort).left - search.right, Workspace.tight);

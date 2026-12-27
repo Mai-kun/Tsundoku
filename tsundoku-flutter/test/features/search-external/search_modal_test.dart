@@ -34,6 +34,7 @@ class _FakeSearchAdapter implements HttpClientAdapter {
   final partialTypes = <String, String>{};
   final cancelledTypes = <String>{};
   final pendingTypes = <String, Completer<void>>{};
+  final pendingDetails = <String, Completer<Map<String, dynamic>>>{};
   bool enableAniList = true;
 
   _FakeSearchAdapter({
@@ -140,6 +141,9 @@ class _FakeSearchAdapter implements HttpClientAdapter {
     }
 
     if (path.contains('/api/external/details')) {
+      if (pendingDetails[options.queryParameters['id']] case final pending?) {
+        return _jsonResponse(await pending.future);
+      }
       return _jsonResponse(searchResults.isNotEmpty ? searchResults.first : {});
     }
 
@@ -1595,6 +1599,72 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ссылка'), findsOneWidget);
+  });
+
+  testWidgets('source-less manga retains its target after hydration', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final details = Completer<Map<String, dynamic>>();
+    final adapter = _FakeSearchAdapter(
+      searchResults: [
+        {
+          'externalId': 'shared',
+          'type': 'manga',
+          'title': 'Story A',
+          'author': 'Writer A',
+          'chapters': 10,
+          'volumes': 1,
+        },
+        {'externalId': 'shared', 'type': 'manga', 'title': 'Story B'},
+      ],
+    )..pendingDetails['shared'] = details;
+    await tester.pumpWidget(
+      _buildSubject(
+        adapter: adapter,
+        initialQuery: 'Story',
+        initialType: 'manga',
+        debounceMs: 10,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final list = find.byKey(const ValueKey('search-cat-manga'));
+    final inspector = find.byKey(const ValueKey('omni-search-inspector'));
+    final second = find.descendant(of: list, matching: find.text('Story B'));
+    final preview = find.descendant(
+      of: inspector,
+      matching: find.text('Story B'),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(second));
+    await tester.pump();
+    await mouse.moveTo(tester.getCenter(inspector));
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    details.complete({
+      'externalId': 'shared',
+      'type': 'manga',
+      'title': 'Story B',
+      'author': 'Writer B',
+      'chapters': 20,
+      'volumes': 2,
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: list, matching: find.text('Writer B')),
+      findsOneWidget,
+    );
+    expect(preview, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: inspector, matching: find.text('Story A')),
+      findsOneWidget,
+    );
+    await mouse.removePointer();
   });
 
   testWidgets('search hydrates incomplete manga results without a hover', (

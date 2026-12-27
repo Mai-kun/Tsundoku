@@ -26,12 +26,10 @@ class SearchResultSurface extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
+        animationDuration: theme.motion(Workspace.quick),
         color: selected ? theme.roles.selected : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Workspace.radius),
-          side: selected
-              ? BorderSide(color: theme.roles.ring, width: Workspace.focusWidth)
-              : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: ExcludeFocus(
@@ -112,7 +110,7 @@ class _InspectorContent extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
+          spacing: Workspace.related,
           children: [
             Center(
               child: SizedBox.fromSize(
@@ -160,10 +158,9 @@ class _InspectorContent extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   if (data.source case final source?)
-                    TsundokuBadge(size: BadgeSize.xs, child: Text(source)),
+                    TsundokuBadge(child: Text(source)),
                   if (data.rating case final rating?)
                     TsundokuBadge(
-                      size: BadgeSize.xs,
                       tone: BadgeTone.warning,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

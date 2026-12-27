@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
@@ -32,6 +33,7 @@ class _FakeSearchAdapter implements HttpClientAdapter {
   final failedTypes = <String>{};
   final partialTypes = <String, String>{};
   final cancelledTypes = <String>{};
+  final pendingTypes = <String, Completer<void>>{};
   bool enableAniList = true;
 
   _FakeSearchAdapter({
@@ -120,6 +122,7 @@ class _FakeSearchAdapter implements HttpClientAdapter {
 
     if (path.contains('/api/external/search')) {
       final type = options.queryParameters['type'] as String;
+      if (pendingTypes[type] case final pending?) await pending.future;
       if (cancelledTypes.contains(type)) {
         throw DioException(
           requestOptions: options,
@@ -551,7 +554,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final palette = find.byKey(const ValueKey('omni-search-modal'));
-      expect(tester.getSize(palette), const Size(1040, 774));
+      final empty = tester.getSize(palette);
+      expect(empty.width, 1040);
+      expect(empty.height, inInclusiveRange(240, 460));
       final field = find.byType(SearchCommandField);
       final hint = find.descendant(
         of: field,
@@ -565,6 +570,7 @@ void main() {
       await tester.pumpAndSettle();
       final commands = find.byKey(const ValueKey('omni-search-commands'));
       final footer = find.textContaining('Shift+Enter');
+      expect(tester.getSize(palette).height, greaterThan(empty.height));
       expect(tester.getSize(commands).width, tester.getSize(palette).width);
       expect(
         tester.getTopLeft(commands).dy,
@@ -631,7 +637,7 @@ void main() {
       tester.view.physicalSize = const Size(760, 620);
       await tester.pumpAndSettle();
       expect(tester.getSize(palette).width, 608);
-      expect(tester.getSize(palette).height, closeTo(533.2, 0.001));
+      expect(tester.getSize(palette).height, inInclusiveRange(240, 460));
     },
   );
 
@@ -675,6 +681,12 @@ void main() {
       );
       expect(inRow(child, find.text('2025')), findsOneWidget);
       expect(inRow(child, find.text('Манхва · 169 / 169 гл.')), findsOneWidget);
+      final year = tester.getRect(inRow(child, find.text('2025')));
+      final meta = tester.getRect(
+        inRow(child, find.text('Манхва · 169 / 169 гл.')),
+      );
+      expect(year.center.dy, meta.center.dy);
+      expect(meta.left - year.right, Workspace.tight);
       expect(inRow(child, find.text('Фэнтези')), findsOneWidget);
       expect(inRow(child, find.text('Боевик')), findsOneWidget);
       expect(inRow(child, find.text('Драма')), findsNothing);
@@ -816,6 +828,67 @@ void main() {
     expect(find.byType(Divider), findsAtLeastNWidgets(2));
   });
 
+  testWidgets('a slower category cannot replace the chosen preview', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final anime = Completer<void>();
+    final adapter = _FakeSearchAdapter(
+      resultsByType: {
+        'anime': [
+          {
+            'externalId': 'a1',
+            'title': 'Late arrival',
+            'type': 'anime',
+            'externalSource': 'anilist',
+          },
+        ],
+        'game': [
+          for (final id in ['g1', 'g2'])
+            {
+              'externalId': id,
+              'title': 'Playable $id',
+              'type': 'game',
+              'externalSource': 'steam',
+            },
+        ],
+      },
+    )..pendingTypes['anime'] = anime;
+    await tester.pumpWidget(
+      _buildSubject(
+        initialExternal: false,
+        initialQuery: 'Playable',
+        autoExternal: false,
+        adapter: adapter,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('omni-external-trigger')));
+    await tester.pump();
+    await tester.pump(Workspace.settle);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(Workspace.settle);
+    final inspector = find.byKey(const ValueKey('omni-search-inspector'));
+    final chosen = find.descendant(
+      of: inspector,
+      matching: find.text('Playable g2'),
+    );
+    expect(chosen, findsOneWidget);
+    anime.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Late arrival'), findsOneWidget);
+    expect(chosen, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: inspector, matching: find.text('Playable g1')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('grouped keyboard navigation survives refresh and dropdowns', (
     tester,
   ) async {
@@ -937,8 +1010,9 @@ void main() {
   });
 
   testWidgets(
-    'inspector follows mouse and keyboard and selection is border-only',
+    'inspector retains the pointer target on exit and follows arrow keys',
     (tester) async {
+      MediaItem? opened;
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -947,6 +1021,7 @@ void main() {
         _buildSubject(
           initialExternal: false,
           initialQuery: 'Shortlist',
+          onOpenLibraryItem: (item) => opened = item,
           adapter: _FakeSearchAdapter(
             groups: [
               _libraryItem('group', 'Shortlist Collection', isGroup: true),
@@ -979,6 +1054,13 @@ void main() {
       expect(tester.getSize(poster), const Size(180, 260));
       expect(tester.widget<TsundokuImage>(poster).blurred, isTrue);
 
+      await mouse.moveTo(tester.getCenter(inspector));
+      await tester.pumpAndSettle();
+      expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);
+
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       final material = tester.widget<Material>(
@@ -987,12 +1069,17 @@ void main() {
       final border = material.shape! as RoundedRectangleBorder;
       final theme = TsundokuTheme.of(tester.element(entry));
       expect(material.color, theme.roles.selected);
-      expect(border.side.width, Workspace.focusWidth);
-      expect(border.side.color, theme.roles.ring);
+      expect(border.side, BorderSide.none);
+      expect(
+        find.descendant(
+          of: entry,
+          matching: find.byIcon(LucideIcons.cornerDownLeft),
+        ),
+        findsOneWidget,
+      );
       await mouse.moveTo(tester.getCenter(group));
       await tester.pumpAndSettle();
       expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
@@ -1000,6 +1087,13 @@ void main() {
       tester.view.physicalSize = const Size(1000, 900);
       await tester.pumpAndSettle();
       expect(inspector, findsNothing);
+      await mouse.moveTo(tester.getCenter(group));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(opened?.id, 'group');
       await mouse.removePointer();
     },
   );

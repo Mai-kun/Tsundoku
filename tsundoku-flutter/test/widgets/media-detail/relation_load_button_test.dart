@@ -7,6 +7,8 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/relation_grid.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/relation_load_button.dart';
 
 class _RelationApi extends TsundokuApi {
@@ -33,6 +35,46 @@ class _RelationApi extends TsundokuApi {
 }
 
 void main() {
+  testWidgets('relation cards stay aligned and open by click and keyboard', (
+    tester,
+  ) async {
+    final opened = <int>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(_RelationApi())],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: RelationGrid(
+                children: [
+                  for (var i = 0; i < 2; i++)
+                    RelationCard(
+                      title: i == 0 ? 'Title' : 'Long title ' * 10,
+                      cover: null,
+                      subtitle: 'Source $i',
+                      onOpen: () => opened.add(i),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = find.text('Source 0');
+    final second = find.text('Source 1');
+    expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+    await tester.tap(first);
+    Focus.of(tester.element(second)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(opened, [0, 1]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('related load wraps, supports Enter and locks during a request', (
     tester,
   ) async {
@@ -92,8 +134,8 @@ void main() {
     await tester.pump();
     expect(find.text(t.common.loading), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    final button = find.bySubtype<OutlinedButton>();
-    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    final button = find.bySubtype<TsundokuButton>();
+    expect(tester.widget<TsundokuButton>(button).onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
 }

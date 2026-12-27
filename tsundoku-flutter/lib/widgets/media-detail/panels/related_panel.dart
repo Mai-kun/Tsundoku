@@ -9,9 +9,11 @@ import '../../../shared/api/api.dart' show errorMessage;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/ui/button.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../detail_formatters.dart';
 import '../detail_types.dart';
+import '../relation_grid.dart';
 import '../relation_load_button.dart';
 
 class RelatedPanel extends ConsumerStatefulWidget {
@@ -77,13 +79,8 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          t.detail.relatedTitle.toUpperCase(),
-          style: TextStyle(
-            fontSize: 14, // text-sm
-            fontWeight: FontWeight.w700, // font-bold
-            letterSpacing: 0.6, // tracking-wider
-            color: th.textPrimary,
-          ),
+          t.detail.relatedTitle,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 4),
         Text(
@@ -121,7 +118,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                 ),
             ],
           ),
-        const SizedBox(height: 24), // space-y-6
+        const SizedBox(height: Workspace.field),
         if (widget.loading)
           _loadingGrid(th)
         else if (widget.error != null)
@@ -208,66 +205,57 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     );
   }
 
-  Widget _responsiveGrid(
-    BuildContext context,
-    List<Widget> Function(double cardWidth) buildItems,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final screenWidth = MediaQuery.sizeOf(context).width;
-        final availableWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : screenWidth;
-        final columns = screenWidth >= 1280
-            ? 5
-            : screenWidth >= 960
-            ? 4
-            : screenWidth >= 640
-            ? 3
-            : 2;
-        const gap = 12.0; // gap-3
-        final cardWidth = ((availableWidth - gap * (columns - 1)) / columns)
-            .clamp(120.0, double.infinity)
-            .floorToDouble();
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: buildItems(cardWidth),
-        );
-      },
-    );
-  }
-
   Widget _cardGrid(
     BuildContext context,
     List<RelatedEntry> entries,
     TsundokuTheme th,
   ) {
-    return _responsiveGrid(
-      context,
-      (cardWidth) => [
+    final t = ref.watch(tProvider);
+    return RelationGrid(
+      children: [
         for (final rel in entries)
-          SizedBox(
-            width: cardWidth,
-            child: _RelatedCard(
-              rel: rel,
-              th: th,
-              onOpen: () => widget.onOpen(rel),
+          RelationCard(
+            title: rel.title,
+            cover: rel.coverUrl,
+            onOpen: () => widget.onOpen(rel),
+            subtitle: rel.relationType ??
+                formatMediaDisplayType(rel.type, rel.format, t),
+            trailing: rel.year == null ? null : Text(
+              '${rel.year}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.textMuted),
             ),
+            badges: rel.localItem == null ?
+              null :
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Workspace.tight,
+                children: [
+                  MediaStatusBadge(
+                    id: 'related-status-${rel.id}',
+                    status: rel.localItem!.status,
+                    onSelect: (_) => widget.onOpen(rel),
+                  ),
+                  if ((rel.localItem!.score ?? 0) > 0)
+                    CircleAvatar(
+                      radius: Workspace.field,
+                      backgroundColor: th.accent,
+                      child: Text(
+                        '${rel.localItem!.score}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: th.roles.onAccent),
+                      ),
+                    ),
+                ],
+              ),
           ),
       ],
     );
   }
 
   Widget _loadingGrid(TsundokuTheme th) {
-    return _responsiveGrid(
-      context,
-      (cardWidth) => [
+    return RelationGrid(
+      children: [
         for (var idx = 0; idx < 5; idx++)
-          SizedBox(
-            width: cardWidth,
-            child: Column(
+          Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
@@ -290,7 +278,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                   ),
                 ),
               ],
-            ),
           ),
       ],
     );
@@ -302,7 +289,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
       padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: th.danger),
         color: th.bgSurface,
       ),
       child: Column(
@@ -319,7 +305,8 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
             ),
           ),
           const SizedBox(height: 12), // gap-3
-          OutlinedButton(
+          TsundokuButton(
+            size: ButtonSize.sm,
             onPressed: widget.onRetry,
             child: Text(t.mediaDetailUi.relations.retry),
           ),
@@ -329,14 +316,8 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   }
 
   Widget _emptyBlock(Translations t, TsundokuTheme th) {
-    return Container(
-      padding: const EdgeInsets.all(32), // p-8
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        color: th.bgSurface, // panel-line
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             t.detail.relatedEmpty,
@@ -368,167 +349,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                 widget.onLoadFrom(source, force: force),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RelatedCard extends ConsumerWidget {
-  final RelatedEntry rel;
-  final TsundokuTheme th;
-  final VoidCallback onOpen;
-
-  const _RelatedCard({
-    required this.rel,
-    required this.th,
-    required this.onOpen,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final th = this.th;
-    final t = ref.watch(tProvider);
-    return GestureDetector(
-      onTap: onOpen,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: th.borderSubtle),
-          color: th.bgOverlay,
-        ),
-        child: AspectRatio(
-          aspectRatio: 2 / 3, // aspect-[2/3]
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (rel.coverUrl != null && rel.coverUrl!.isNotEmpty)
-                TsundokuImage(imageUrl: rel.coverUrl, fit: BoxFit.cover)
-              else
-                Container(
-                  color: th.bgSurface, // color-field
-                  child: Center(
-                    child: Icon(
-                      LucideIcons.image,
-                      size: 32,
-                      color: th.textMuted,
-                    ),
-                  ),
-                ),
-              if (rel.localItem != null)
-                Positioned(
-                  top: 10, // top-2.5
-                  left: 10,
-                  child: Row(
-                    children: [
-                      MediaStatusBadge(
-                        id: 'related-status-${rel.id}',
-                        status: rel.localItem!.status,
-                        onSelect: (_) => onOpen(),
-                      ),
-                      if (rel.localItem!.score != null &&
-                          rel.localItem!.score! > 0)
-                        Transform.translate(
-                          offset: const Offset(-8, 0), // -ml-2 (#27)
-                          child: Tooltip(
-                            message: '${rel.localItem!.score}',
-                            child: Container(
-                              width: 28, // h-7 w-7
-                              height: 28,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: th.accent, // score-bg
-                                border: Border.all(color: th.borderStrong),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '${rel.localItem!.score}',
-                                  style: TextStyle(
-                                    fontSize: 12, // text-xs
-                                    fontWeight: FontWeight.w900, // font-black
-                                    color: th.roles.onAccent,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Container(
-                  padding: const EdgeInsets.all(Workspace.related),
-                  color: th.bgSurface,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        rel.title,
-                        maxLines: 2, // line-clamp-2
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14, // text-sm
-                          height: 1.375, // leading-snug
-                          fontWeight: FontWeight.w700, // font-bold
-                          color: th.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: Workspace.related), // mt-1.5
-                      Row(
-                        children: [
-                          if (rel.relationType != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ), // px-2 py-0.5
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: th.textMuted,
-                                ), // border-accent/40
-                                color: th.borderStrong, // bg-accent/25
-                              ),
-                              child: Text(
-                                rel.relationType!,
-                                style: TextStyle(
-                                  fontSize: 11, // text-[11px]
-                                  fontWeight: FontWeight.w600, // font-semibold
-                                  color: th.roles.link,
-                                ),
-                              ),
-                            )
-                          else
-                            Text(
-                              formatMediaDisplayType(rel.type, rel.format, t),
-                              style: TextStyle(
-                                fontSize: 11, // text-[11px]
-                                color: th.textPrimary,
-                              ),
-                            ),
-                          const Spacer(),
-                          if (rel.year != null)
-                            Text(
-                              '${rel.year}',
-                              style: TextStyle(
-                                fontSize: 11, // text-[11px]
-                                fontWeight: FontWeight.w500, // font-medium
-                                color: th.textPrimary,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

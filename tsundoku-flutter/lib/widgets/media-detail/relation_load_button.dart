@@ -8,6 +8,7 @@ import '../../shared/api/api.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
+import '../../shared/ui/button.dart';
 import '../../shared/ui/popover_menu.dart';
 import 'relation_sources.dart';
 
@@ -139,8 +140,7 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Workspace.radius),
-                    border: Border.all(color: th.roles.input),
-                    color: th.bgSurface,
+                    color: ctx.isOpen ? th.roles.selected : th.bgCard,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -170,20 +170,13 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
             ),
           ),
         ),
-        OutlinedButton.icon(
+        TsundokuButton(
+          size: ButtonSize.sm,
+          loading: widget.loading,
           onPressed: widget.loading || _selected.isEmpty
               ? null
               : () => widget.onLoad(_selected, force: true),
-          icon: widget.loading
-              ? SizedBox.square(
-                  dimension: Workspace.iconSmall,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: th.roles.link,
-                  ),
-                )
-              : null,
-          label: Text(widget.loading ? t.common.loading : label),
+          child: Text(widget.loading ? t.common.loading : label),
         ),
       ],
     );

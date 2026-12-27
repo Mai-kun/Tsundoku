@@ -523,6 +523,43 @@ void main() {
     );
   });
 
+  testWidgets('clearing settings search dismisses results without navigation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_buildTestSubject());
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('settings-header-search'));
+    final scope = ProviderScope.containerOf(tester.element(search), listen: false);
+    final t = scope.read(tProvider);
+    final labels = t.settingsModal.sections;
+    final option = find.text(settingsSearchResultLabel(SettingsTab.importTab, t));
+    final clear = find.byTooltip(labels.clearSearch);
+    final view = tester.state<SettingsViewState>(find.byType(SettingsView));
+    final original = view.activeTab;
+    expect(clear, findsNothing);
+    await tester.enterText(search, 'Goodreads');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(labels.noSettingsFound), findsNothing);
+    expect(option, findsOneWidget);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(option, findsNothing);
+    expect(clear, findsNothing);
+    expect(view.activeTab, original);
+    await tester.enterText(search, 'zzzz-unknown-setting');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(labels.noSettingsFound), findsOneWidget);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(labels.noSettingsFound), findsNothing);
+    expect(clear, findsNothing);
+    expect(view.activeTab, original);
+  });
+
   testWidgets('search takes the user to the reading pace within General', (
     tester,
   ) async {

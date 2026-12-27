@@ -12,6 +12,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
+import 'package:tsundoku_flutter/shared/ui/image_lightbox.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -21,6 +22,8 @@ import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
+
+import '../widgets/media-detail/detail_file_fixture.dart';
 
 class _GroupAdapter implements HttpClientAdapter {
   _GroupAdapter({
@@ -45,6 +48,8 @@ class _GroupAdapter implements HttpClientAdapter {
   final String secondSynopsis;
   final requests = <RequestOptions>[];
   final recommendations = ['book-3', 'book-4'];
+  bool failDetails = false;
+  bool includeGallery = false;
   int progress = 30;
   String primary = 'book-1';
   String? customCover;
@@ -116,6 +121,13 @@ class _GroupAdapter implements HttpClientAdapter {
         },
       );
     }
+    if (options.path == '/api/media/book-1/files/file-1/download' &&
+        options.method == 'GET') {
+      return ResponseBody.fromBytes([2, 4, 8], 200);
+    }
+    if (failDetails && options.path.endsWith('/details')) {
+      return ResponseBody.fromString('', 400);
+    }
     final response = options.path.endsWith('/details') ? details : null;
     return ResponseBody.fromString(
       jsonEncode(response),
@@ -144,6 +156,19 @@ class _GroupAdapter implements HttpClientAdapter {
       'authors': ['An Author'],
     },
     'userRatingOverride': 10,
+    if (includeGallery)
+      'gallery': [
+        {
+          'mediaId': 'book-2',
+          'memberTitle': _secondTitle,
+          'image': {
+            'id': 'art',
+            'thumbUrl': '/qa/thumbnail.jpg',
+            'originalUrl': '/qa/original.jpg',
+            'addedAt': '2026-01-01T00:00:00Z',
+          },
+        },
+      ],
     'pooledCovers': [
       {
         'mediaId': 'book-1',
@@ -333,7 +358,12 @@ Future<void> _pumpGroup(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: adapter.includeGallery
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [child!, const ImageLightbox()],
+                )
+              : child!,
         ),
         home: Scaffold(
           body: FranchiseGroupDetailView(
@@ -350,6 +380,66 @@ Future<void> _pumpGroup(
 }
 
 void main() {
+  testWidgets('download member attachment targets its owner and exact file', (
+    tester,
+  ) async {
+    final platform = DetailFileFixture();
+    final adapter = _GroupAdapter();
+    await _pumpGroup(tester, adapter);
+    final download = find.descendant(
+      of: find.byType(DetailFileRow),
+      matching: find.byIcon(LucideIcons.download),
+    );
+    await tester.ensureVisible(download);
+    await tester.pumpAndSettle();
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    final route = adapter.requests
+        .where((r) => r.path.contains('/files/'))
+        .single;
+    expect(route.method, 'GET');
+    expect(route.path, '/api/media/book-1/files/file-1/download');
+    expect(platform.savedName, 'manual.pdf');
+    expect(platform.savedBytes, [2, 4, 8]);
+  });
+
+  testWidgets('retry franchise retrieval and open the original gallery image', (
+    tester,
+  ) async {
+    final adapter = _GroupAdapter()
+      ..failDetails = true
+      ..includeGallery = true;
+    final t = translationsFor(Locale.en);
+    await _pumpGroup(tester, adapter);
+    expect(find.text(t.franchise.loadingFailed), findsOneWidget);
+    adapter.failDetails = false;
+    await tester.tap(find.text(t.common.retry));
+    await tester.pumpAndSettle();
+    expect(find.text(t.franchise.loadingFailed), findsNothing);
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/details')),
+      hasLength(2),
+    );
+    await tester.tap(find.text(t.detail.tabGallery));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is TsundokuImage && w.src == '/qa/thumbnail.jpg',
+      ),
+    );
+    await tester.pumpAndSettle();
+    final viewer = find.descendant(
+      of: find.byType(ImageLightbox),
+      matching: find.byType(TsundokuImage),
+    );
+    expect(tester.widget<TsundokuImage>(viewer).imageUrl, '/qa/original.jpg');
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(viewer, findsNothing);
+    expect(adapter.requests.every((r) => r.method == 'GET'), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'member text and sources wrap above the next record at double scale',
     (tester) async {

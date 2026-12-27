@@ -40,14 +40,11 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
       padding: EdgeInsets.all(theme.padding),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Workspace.panelRadius),
-        border: Border.all(
-          color: widget.dragging
-              ? theme.roles.ring
-              : onEmptyTap != null && _hovered
-              ? theme.borderHover
-              : theme.borderSubtle,
-        ),
-        color: widget.dragging ? theme.roles.selected : theme.bgSurface,
+        color: widget.dragging
+            ? theme.roles.selected
+            : onEmptyTap != null && _hovered
+            ? theme.bgHover
+            : theme.bgSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

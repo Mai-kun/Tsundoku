@@ -429,7 +429,7 @@ class _TimelineRow extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(Workspace.panelRadius),
               onTap: isCurrent || item.rawItem == null ? null : onOpen,
-              child: Container(
+              child: Ink(
                 padding: const EdgeInsets.all(Workspace.field),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12), // rounded-xl

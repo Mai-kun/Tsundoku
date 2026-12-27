@@ -13,48 +13,21 @@ enum BadgeTone { neutral, accent, info, success, warning, danger }
 /// `"xs" | "sm"`.
 enum BadgeSize { xs, sm }
 
-/// Resolves border, background, and text colors for each tone.
-({Color border, Color background, Color text}) _toneColors(
-  BadgeTone tone,
-  TsundokuTheme th,
-) {
+/// Resolves background, and text colors for each tone.
+({Color background, Color text}) _toneColors(BadgeTone tone, TsundokuTheme th) {
   switch (tone) {
     case BadgeTone.neutral:
-      return (
-        border: th.borderSubtle,
-        background: th.bgHover,
-        text: th.textSecondary,
-      );
+      return (background: th.bgHover, text: th.textSecondary);
     case BadgeTone.accent:
-      return (
-        border: th.accentBright.withValues(alpha: 0.3),
-        background: th.roles.selected,
-        text: th.accentSoft,
-      );
+      return (background: th.roles.selected, text: th.accentSoft);
     case BadgeTone.info:
-      return (
-        border: th.roles.info.withValues(alpha: 0.3),
-        background: th.bgCard,
-        text: th.roles.info,
-      );
+      return (background: th.bgCard, text: th.roles.info);
     case BadgeTone.success:
-      return (
-        border: th.success.withValues(alpha: 0.3),
-        background: th.bgCard,
-        text: th.success,
-      );
+      return (background: th.bgCard, text: th.success);
     case BadgeTone.warning:
-      return (
-        border: th.warning.withValues(alpha: 0.3),
-        background: th.bgCard,
-        text: th.warningText,
-      );
+      return (background: th.bgCard, text: th.warningText);
     case BadgeTone.danger:
-      return (
-        border: th.danger.withValues(alpha: 0.3),
-        background: th.dangerSoft,
-        text: th.dangerText,
-      );
+      return (background: th.dangerSoft, text: th.dangerText);
   }
 }
 
@@ -72,7 +45,7 @@ EdgeInsetsGeometry _sizePadding(BadgeSize size) {
 
 double _sizeFont(BadgeSize size) => size == BadgeSize.xs ? 10 : 12;
 
-/// `<span class="inline-flex items-center whitespace-nowrap border font-medium">`.
+/// `<span class="inline-flex items-center whitespace-nowrap font-medium">`.
 class TsundokuBadge extends StatelessWidget {
   final BadgeTone tone;
   final BadgeSize size;
@@ -102,7 +75,6 @@ class TsundokuBadge extends StatelessWidget {
     return Container(
       padding: padding ?? _sizePadding(size),
       decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
         borderRadius: BorderRadius.circular(
           borderRadius ?? TsundokuPalette.radiusSelector,
         ),

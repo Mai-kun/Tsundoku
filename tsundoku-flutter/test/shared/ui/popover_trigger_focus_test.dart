@@ -4,6 +4,54 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 
 void main() {
+  testWidgets('menu fades both ways and closing options stop accepting taps', (
+    tester,
+  ) async {
+    final chosen = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: TsundokuPopoverMenu<int>(
+              id: 'motion',
+              label: 'Motion',
+              selected: 1,
+              options: const [PopoverOption(value: 1, label: 'Choice')],
+              onSelect: chosen.add,
+              trigger: (_, _) => const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final item = find.text('Choice');
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: item, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 45));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+    final center = tester.getCenter(item);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 45));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.tapAt(center);
+    expect(chosen, isEmpty);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+    expect(chosen, [1]);
+    expect(item, findsNothing);
+  });
+
   for (final replace in [false, true]) {
     testWidgets('one popover tab stop and focus return, replace=$replace', (
       tester,

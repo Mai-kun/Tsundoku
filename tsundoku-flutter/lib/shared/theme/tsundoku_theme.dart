@@ -107,7 +107,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
       if (states.contains(WidgetState.focused)) {
         return BorderSide(width: 2, color: r.onAccent);
       }
-      return BorderSide(color: r.edge);
+      return BorderSide.none;
     }),
   );
   final outlined = buttons.copyWith(
@@ -115,13 +115,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
       if (states.contains(WidgetState.focused)) {
         return BorderSide(width: 2, color: r.ring);
       }
-      return BorderSide(
-        color:
-            states.contains(WidgetState.hovered) &&
-                !states.contains(WidgetState.disabled)
-            ? r.input
-            : r.line,
-      );
+      return BorderSide(color: r.line);
     }),
   );
 
@@ -131,7 +125,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
       return r.focusOverlay;
     }
     if (states.contains(WidgetState.pressed)) return r.selected;
-    return states.contains(WidgetState.hovered) ? r.subtle : Colors.transparent;
+    return Colors.transparent;
   });
   final toggle = WidgetStateProperty.resolveWith<Color>((states) {
     if (states.contains(WidgetState.disabled)) return r.disabled;
@@ -259,16 +253,17 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
         if (states.contains(WidgetState.focused)) {
           return BorderSide(color: r.ring, width: 2);
         }
-        if (states.contains(WidgetState.hovered)) {
-          return BorderSide(color: r.edge, width: 2);
-        }
-        return BorderSide(color: toggle.resolve(states), width: 2);
+        if (states.contains(WidgetState.selected)) return BorderSide.none;
+        return BorderSide(color: toggle.resolve(states), width: 1.5);
       }),
     ),
     radioTheme: RadioThemeData(fillColor: toggle, overlayColor: stateLayer),
     switchTheme: SwitchThemeData(
       overlayColor: stateLayer,
-      trackOutlineColor: toggle,
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.focused) ? r.ring : Colors.transparent,
+      ),
       thumbColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return r.disabled;
         return states.contains(WidgetState.selected) ? r.onAccent : r.input;

@@ -196,12 +196,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
             },
           )
         : switch (widget.variant) {
-            ButtonVariant.outline => BorderSide(
-              color: activeHover ? th.borderStrong : th.borderSubtle,
-            ),
-            ButtonVariant.primary when enabled => BorderSide(
-              color: local ? th.roles.localEdge : th.roles.edge,
-            ),
+            ButtonVariant.outline => BorderSide(color: th.borderSubtle),
             _ => BorderSide.none,
           };
 
@@ -244,7 +239,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
       onExit: (_) => _setHovered(false),
       child: Material(
         color: effectiveBg,
-        animationDuration: Duration.zero,
+        animationDuration: th.motion(Workspace.quick),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(geometry.radius),
           side: borderSide,

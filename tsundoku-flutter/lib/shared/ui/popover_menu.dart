@@ -228,7 +228,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
     if (TsundokuTheme.of(context).reducedMotion) {
       _animController.value = 1;
     } else {
-      _animController.forward(from: 0);
+      _animController.forward();
     }
     if (!hover) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -243,7 +243,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
     _cancelPendingClose();
     PopoverCoordinator.instance.unregister(_hide);
     if (!mounted) return;
-    if (_isOpen || _portalController.isShowing) {
+    if (_isOpen) {
       if (!_openedByHover &&
           _menuFocus.hasFocus &&
           _triggerFocus.canRequestFocus &&
@@ -258,9 +258,20 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
         }
       }
       _focusedChild = null;
-      _animController.reset();
       setState(() => _isOpen = false);
-      if (_portalController.isShowing) _portalController.hide();
+      void finish() {
+        if (mounted && !_isOpen && _portalController.isShowing) {
+          _portalController.hide();
+        }
+      }
+
+      if (TsundokuTheme.of(context).reducedMotion ||
+          _animController.isDismissed) {
+        _animController.reset();
+        finish();
+      } else {
+        _animController.reverse().then((_) => finish());
+      }
     }
   }
 
@@ -437,37 +448,45 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
           end: Offset.zero,
         ).animate(_fadeAnim);
 
-        return CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            const SingleActivator(LogicalKeyboardKey.escape): _hide,
-          },
-          child: FocusScope(
-            node: _menuFocus,
-            autofocus: !_openedByHover,
-            child: TapRegion(
-              groupId: widget.id,
-              onTapOutside: (_) => _hide(),
-              child: CustomSingleChildLayout(
-                delegate: _PopoverLayoutDelegate(
-                  triggerRect: triggerRect,
-                  placement: widget.placement,
-                  matchTriggerWidth: widget.matchTriggerWidth,
-                ),
-                child: FadeTransition(
-                  opacity: _fadeAnim,
-                  child: SlideTransition(
-                    position: slideAnim,
-                    child: ScaleTransition(
-                      scale: _scaleAnim,
-                      alignment: scaleAlignment,
-                      child: MouseRegion(
-                        onEnter: (_) {
-                          if (widget.openOnHover) _cancelPendingClose();
-                        },
-                        onExit: (_) {
-                          if (widget.openOnHover) _scheduleClose();
-                        },
-                        child: TsundokuScrollBarrier(child: menu),
+        return ExcludeSemantics(
+          excluding: !_isOpen,
+          child: IgnorePointer(
+            ignoring: !_isOpen,
+            child: CallbackShortcuts(
+              bindings: <ShortcutActivator, VoidCallback>{
+                const SingleActivator(LogicalKeyboardKey.escape): _hide,
+              },
+              child: FocusScope(
+                node: _menuFocus,
+                canRequestFocus: _isOpen,
+                descendantsAreFocusable: _isOpen,
+                autofocus: _isOpen && !_openedByHover,
+                child: TapRegion(
+                  groupId: widget.id,
+                  onTapOutside: (_) => _hide(),
+                  child: CustomSingleChildLayout(
+                    delegate: _PopoverLayoutDelegate(
+                      triggerRect: triggerRect,
+                      placement: widget.placement,
+                      matchTriggerWidth: widget.matchTriggerWidth,
+                    ),
+                    child: FadeTransition(
+                      opacity: _fadeAnim,
+                      child: SlideTransition(
+                        position: slideAnim,
+                        child: ScaleTransition(
+                          scale: _scaleAnim,
+                          alignment: scaleAlignment,
+                          child: MouseRegion(
+                            onEnter: (_) {
+                              if (widget.openOnHover) _cancelPendingClose();
+                            },
+                            onExit: (_) {
+                              if (widget.openOnHover) _scheduleClose();
+                            },
+                            child: TsundokuScrollBarrier(child: menu),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -608,7 +627,9 @@ class TsundokuSelect<T> extends StatelessWidget {
           ? selectedLabel
           : '$label, $selectedLabel',
       matchTriggerWidth: matchTriggerWidth,
-      trigger: (context, ctx) => Container(
+      trigger: (context, ctx) => AnimatedContainer(
+        duration: th.motion(Workspace.quick),
+        curve: Workspace.curve,
         width: width,
         constraints: BoxConstraints(
           minHeight: (height ?? minHeight).clamp(minHeight, double.infinity),
@@ -618,11 +639,13 @@ class TsundokuSelect<T> extends StatelessWidget {
           vertical: Workspace.tight,
         ),
         decoration: BoxDecoration(
-          color: disabled ? th.roles.subdued : th.bgCard,
+          color: disabled
+              ? th.roles.subdued
+              : ctx.isOpen
+              ? th.roles.selected
+              : th.bgCard,
           borderRadius: BorderRadius.circular(Workspace.radius),
-          border: Border.all(
-            color: !disabled && ctx.isOpen ? th.roles.ring : th.borderSubtle,
-          ),
+          border: Border.all(color: th.borderSubtle),
         ),
         child: Row(
           children: [

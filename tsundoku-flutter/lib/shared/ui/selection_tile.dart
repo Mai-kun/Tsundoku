@@ -187,7 +187,7 @@ class _SelectionSurfaceState extends State<SelectionSurface> {
             : BorderSide(color: roles.line),
         borderRadius: radius,
       ),
-      animationDuration: Duration.zero,
+      animationDuration: TsundokuTheme.of(context).motion(Workspace.quick),
       child: InkWell(
         onTap: widget.onTap,
         onFocusChange: (value) => setState(() => _focused = value),

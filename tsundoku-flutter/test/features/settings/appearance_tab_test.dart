@@ -138,12 +138,16 @@ void main() {
 
     await tester.tap(find.byType(TsundokuSelect<bool>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('В два столбца (рядом)'));
+    await tester.tap(find.text('Друг под другом'));
     await tester.pumpAndSettle();
-
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppearanceTab)),
     );
+    expect(container.read(uiSettingsProvider).quotesNotesSideBySide, isFalse);
+    await tester.tap(find.byType(TsundokuSelect<bool>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('В два столбца (рядом)'));
+    await tester.pumpAndSettle();
     expect(container.read(uiSettingsProvider).quotesNotesSideBySide, isTrue);
     expect(find.text('В два столбца (рядом)'), findsOneWidget);
   });

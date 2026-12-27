@@ -95,7 +95,7 @@ public sealed class AppearanceSettings
     public string Theme { get; set; } = "obsidian";
     public string AccentColor { get; set; } = "indigo";
     public string AppIcon { get; set; } = "default";
-    public bool QuotesNotesSideBySide { get; set; }
+    public bool QuotesNotesSideBySide { get; set; } = true;
     public double QuotesNotesRatio { get; set; } = 0.5;
     public string DefaultCastSize { get; set; } = "large";
     public string DefaultStaffSize { get; set; } = "large";

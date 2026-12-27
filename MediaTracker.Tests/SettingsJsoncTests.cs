@@ -140,6 +140,16 @@ public class SettingsJsoncTests : IDisposable
         (await harness.Store.PatchAsync(duplicate.RootElement, merge: true)).IsFailure.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("{}", true)]
+    [InlineData("""{ "quotesNotesSideBySide": false }""", false)]
+    public void QuotesNotesAppearance_DefaultsOnlyIfAbsent(string appearance, bool expected)
+    {
+        var config = JsonSerializer.Deserialize(
+            $$"""{ "appearance": {{appearance}} }""", UnifiedSettingsJsonContext.Default.TsundokuSettingsConfig)!;
+        config.Appearance.QuotesNotesSideBySide.Should().Be(expected);
+    }
+
     [Fact]
     public void QuotesNotesAppearance_RoundTripsInJsonc()
     {

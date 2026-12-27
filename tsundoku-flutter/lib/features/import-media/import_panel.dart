@@ -1700,7 +1700,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         TsundokuSegmentedControl<String>(
           enabled: !_busy,
           adaptive: true,
-          animateSelection: false,
           value: _steamMode,
           options: [
             SegmentedOption(
@@ -1880,7 +1879,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         // 1. Mode switcher: Collector vs File
         TsundokuSegmentedControl<String>(
           enabled: !_busy,
-          animateSelection: false,
           adaptive: true,
           value: _mangalibMode,
           options: [
@@ -2492,7 +2490,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 TsundokuSegmentedControl<String>(
                   enabled: !_busy,
                   adaptive: true,
-                  animateSelection: false,
                   value: _listMode,
                   options: [
                     SegmentedOption(value: 'new', label: t.importModal.newList),

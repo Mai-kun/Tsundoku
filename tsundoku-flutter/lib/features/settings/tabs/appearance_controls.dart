@@ -520,7 +520,6 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
     equalWidth: true,
     adaptive: true,
     itemHeight: TsundokuTheme.of(context).target(context),
-    animateSelection: false,
     showCheckmark: true,
     options: [
       for (final option in options.entries)

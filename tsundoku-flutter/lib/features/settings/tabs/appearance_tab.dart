@@ -64,7 +64,6 @@ class AppearanceTab extends ConsumerWidget {
               TsundokuSegmentedControl<Locale>(
                 value: currentLocale,
                 adaptive: true,
-                animateSelection: false,
                 itemHeight: theme.target(context),
                 options: [
                   for (final (locale, label) in [

@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
@@ -644,14 +645,40 @@ void main() {
       expect(find.text('Через прокси'), findsOneWidget);
       expect(find.text('Проверить связь'), findsOneWidget);
 
-      // The local provider category changes on the first frame.
+      // Filtered data updates immediately while the active segment travels.
+      final marker = find.descendant(
+        of: find.byType(TsundokuSegmentedControl<String>),
+        matching: find.byType(AnimatedPositioned),
+      );
+      final initial = tester.getTopLeft(marker).dx;
       await tester.tap(find.text('Веб-парсеры сайтов'));
       await tester.pump();
 
       // Now MangaLib should be visible, AniList hidden
       expect(find.text('MangaLib'), findsOneWidget);
       expect(find.text('AniList'), findsNothing);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final moving = tester.getTopLeft(marker).dx;
       await tester.pumpAndSettle();
+      expect(moving, greaterThan(initial));
+      expect(moving, lessThan(tester.getTopLeft(marker).dx));
+
+      final labels = app.translationsFor(app.Locale.ru);
+      final all = labels.settingsModal.sources.filterAll;
+      await tester.tap(find.text(all));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(labels.types.game));
+      await tester.pumpAndSettle();
+      expect(find.text('MangaLib'), findsNothing);
+      await tester.tap(find.text(labels.types.game));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(all));
+      await tester.pumpAndSettle();
+      expect(find.text('MangaLib'), findsOneWidget);
+      await tester.tap(find.text('Официальные API'));
+      await tester.pumpAndSettle();
+      expect(find.text('AniList'), findsOneWidget);
     },
   );
 

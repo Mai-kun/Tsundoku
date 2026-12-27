@@ -334,6 +334,48 @@ void main() {
     },
   );
 
+  testWidgets('device preview groups persist together and honor reduced motion', (
+    tester,
+  ) async {
+    final recorder = await _mount(tester);
+    final scope = _container(tester);
+    final labels = scope.read(app.tProvider).appearance;
+    Future<void> choose<T>(String label) async {
+      final option = find.descendant(
+        of: find.byType(TsundokuSegmentedControl<T>),
+        matching: find.text(label),
+      );
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
+    await choose<SurfaceTreatment>(labels.black);
+    await choose<ThemeMode>(labels.light);
+    expect(find.text(labels.rememberBlack), findsOneWidget);
+    expect(scope.read(visualPreviewProvider)?.surface, SurfaceTreatment.deepBlack);
+    await choose<ThemeMode>(labels.dark);
+    await choose<InterfaceDensity>(labels.comfortable);
+    await _tap(tester, 'artwork');
+    await choose<MotionPreference>(labels.reduced);
+    final region = find.byKey(const ValueKey('appearance-picker-region'));
+    expect(tester.widget<AnimatedSize>(region).duration, Duration.zero);
+    expect(recorder.attempts, 0);
+    await _tap(tester, 'apply');
+    expect(recorder.attempts, 1);
+    final stored = (await SharedPreferences.getInstance()).getString(_key);
+    expect(stored, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _mount(tester, stored: stored);
+    final saved = _container(tester).read(uiSettingsProvider).visualPreferences;
+    expect(saved.artwork, isTrue);
+    expect(saved.surface, SurfaceTreatment.deepBlack);
+    expect(saved.motion, MotionPreference.reduced);
+    expect(saved.density, InterfaceDensity.comfortable);
+    expect(saved.brightness, ThemeMode.dark);
+  });
+
   testWidgets('failed Apply offers a retry without confirming failed edits', (
     tester,
   ) async {

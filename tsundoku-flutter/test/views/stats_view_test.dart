@@ -140,6 +140,10 @@ Future<void> pumpStatsView(
   );
 }
 
+// Measure each segment's actual hit area independently of the animated pill.
+Finder _segment(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(InkWell));
+
 void main() {
   testWidgets('large labels stack and the content below remains reachable', (
     tester,
@@ -161,14 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    Rect button(String label) => tester.getRect(
-      find
-          .ancestor(
-            of: find.text(label),
-            matching: find.byType(AnimatedContainer),
-          )
-          .first,
-    );
+    Rect button(String label) => tester.getRect(_segment(label));
 
     final summary = button('Сводка');
     final taste = button('Профиль вкуса');
@@ -310,30 +307,10 @@ void main() {
         closeTo(tester.getRect(ratingCard).height, 0.5),
       );
 
-      final summaryBtn = find
-          .ancestor(
-            of: find.text('Сводка'),
-            matching: find.byType(AnimatedContainer),
-          )
-          .first;
-      final tasteBtn = find
-          .ancestor(
-            of: find.text('Профиль вкуса'),
-            matching: find.byType(AnimatedContainer),
-          )
-          .first;
-      final completedBtn = find
-          .ancestor(
-            of: find.text('✓ Только завершённые'),
-            matching: find.byType(AnimatedContainer),
-          )
-          .first;
-      final allBtn = find
-          .ancestor(
-            of: find.text('Все с прогрессом'),
-            matching: find.byType(AnimatedContainer),
-          )
-          .first;
+      final summaryBtn = _segment('Сводка');
+      final tasteBtn = _segment('Профиль вкуса');
+      final completedBtn = _segment('✓ Только завершённые');
+      final allBtn = _segment('Все с прогрессом');
 
       final summaryRect = tester.getRect(summaryBtn);
       final tasteRect = tester.getRect(tasteBtn);

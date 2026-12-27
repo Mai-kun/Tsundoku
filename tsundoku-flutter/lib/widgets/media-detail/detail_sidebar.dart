@@ -874,7 +874,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
               right: right,
               left: safe.left + Workspace.related,
               top: above ? top : math.max(top, anchor.bottom),
-              bottom: above ? math.max(bottom, size.height - anchor.top) : bottom,
+              bottom: above
+                  ? math.max(bottom, size.height - anchor.top)
+                  : bottom,
             ),
             child: ExcludeSemantics(
               excluding: inactive,

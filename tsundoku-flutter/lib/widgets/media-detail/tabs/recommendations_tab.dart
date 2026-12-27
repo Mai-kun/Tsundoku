@@ -142,7 +142,8 @@ class RecommendationsTab extends ConsumerWidget {
 
     return RelationSection(
       title: t.detail.tabRecommendations,
-      controls: controls ??
+      controls:
+          controls ??
           (items.isEmpty
               ? RelationActions(message: t.detail.noRecommendations)
               : null),

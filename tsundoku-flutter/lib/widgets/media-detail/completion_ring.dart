@@ -66,10 +66,7 @@ class ProgressLayout extends StatelessWidget {
                 width: stacked ? width : summaryWidth,
                 child: row.summary,
               ),
-              SizedBox(
-                width: stacked ? width : remaining,
-                child: row.details,
-              ),
+              SizedBox(width: stacked ? width : remaining, child: row.details),
             ],
           ],
         );

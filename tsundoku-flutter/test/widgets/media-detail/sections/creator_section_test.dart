@@ -257,7 +257,10 @@ void main() {
     final photos = find.byIcon(LucideIcons.user);
     final first = tester.getRect(photos.first);
     expect(tester.getRect(photos.at(1)).top, first.top);
-    expect(tester.getRect(find.text('Artist 0')).top, greaterThan(first.bottom));
+    expect(
+      tester.getRect(find.text('Artist 0')).top,
+      greaterThan(first.bottom),
+    );
     await tester.tap(find.byIcon(LucideIcons.list));
     await tester.pumpAndSettle();
     expect(

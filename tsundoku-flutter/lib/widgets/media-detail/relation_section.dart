@@ -88,9 +88,8 @@ class RelationActions extends StatelessWidget {
             liveRegion: true,
             child: Text(
               message!,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: error ? th.dangerText : th.textMuted,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: error ? th.dangerText : th.textMuted),
             ),
           ),
       ],

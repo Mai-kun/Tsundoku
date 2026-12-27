@@ -324,9 +324,9 @@ void main() {
         }
         return switch (request.uri.path) {
           '/api/settings/sources' => jsonBody([
-              {...recSource, 'id': 'kitsu', 'name': 'Kitsu'},
-              recSource,
-            ]),
+            {...recSource, 'id': 'kitsu', 'name': 'Kitsu'},
+            recSource,
+          ]),
           '/api/media/m1' => jsonBody(mediaPayload(linked)),
           _ => jsonBody([]),
         };
@@ -336,9 +336,11 @@ void main() {
       );
       addTearDown(container.dispose);
       void offline(bool value) {
-        container.read(offlineModeProvider.notifier).refresh(
-          OfflineModeResponse(offlineMode: value, hasDatabases: false),
-        );
+        container
+            .read(offlineModeProvider.notifier)
+            .refresh(
+              OfflineModeResponse(offlineMode: value, hasDatabases: false),
+            );
       }
 
       offline(true);

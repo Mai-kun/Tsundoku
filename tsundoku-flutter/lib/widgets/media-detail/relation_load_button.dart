@@ -88,7 +88,8 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
           );
         }
         final sources = snapshot.requireData;
-        if (sources.isEmpty) return RelationActions(message: labels.unavailable);
+        if (sources.isEmpty)
+          return RelationActions(message: labels.unavailable);
         return _controls(context, t, sources);
       },
     );
@@ -133,7 +134,9 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
               placement: PopoverPlacement.bottomEnd,
               trigger: (context, ctx) => Container(
                 constraints: BoxConstraints(minHeight: th.target(context)),
-                padding: const EdgeInsets.symmetric(horizontal: Workspace.field),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Workspace.field,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(Workspace.radius),
                   color: ctx.isOpen ? th.roles.selected : th.bgCard,

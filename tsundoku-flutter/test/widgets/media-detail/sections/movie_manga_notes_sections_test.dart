@@ -122,6 +122,7 @@ void main() {
         'createdAt': '2024-01-01T00:00:00Z',
         'finishedAt': null,
       });
+      final deltas = <int>[];
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -140,7 +141,7 @@ void main() {
                   value: 4,
                   percent: 3.3,
                   error: null,
-                  onStep: (_) {},
+                  onStep: deltas.add,
                 ),
               ),
             ),
@@ -154,6 +155,11 @@ void main() {
       expect(find.textContaining('/ 120'), findsOneWidget);
       expect(find.text('5'), findsOneWidget); // pace чип 5
       expect(find.text('50'), findsNothing); // не книжные темпы
+      await tester.tap(find.text('+1'));
+      await tester.tap(find.text('3'));
+      await tester.pumpAndSettle();
+      expect(deltas, [1]);
+      expect(find.textContaining('(39 дн.)'), findsOneWidget);
     });
   });
 

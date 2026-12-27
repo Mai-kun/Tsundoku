@@ -23,6 +23,7 @@ void main() {
     int? totalChapters,
     required int value,
     required double percent,
+    ValueChanged<int>? onStep,
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -47,7 +48,7 @@ void main() {
                 value: value,
                 percent: percent,
                 error: null,
-                onStep: (_) {},
+                onStep: onStep ?? (_) {},
               ),
             ),
           ),
@@ -61,8 +62,10 @@ void main() {
   testWidgets('книга: label «Страницы», темп страниц [10/20/30/50]', (
     tester,
   ) async {
+    final deltas = <int>[];
     await pumpBook(
       tester,
+      onStep: deltas.add,
       totalPages: 320,
       currentPage: 40,
       value: 40,
@@ -76,6 +79,15 @@ void main() {
     ); // round(12.5) = 13 (как Math.round)
     // paceDefault 20 → чип 20 активен; чипы 10/20/30/50 присутствуют.
     expect(find.text('50'), findsOneWidget);
+    await tester.tap(find.text('+1'));
+    await tester.tap(find.text('+5'));
+    await tester.tap(find.text('-1'));
+    await tester.pumpAndSettle();
+    expect(deltas, [1,5,-1]);
+    await tester.tap(find.text('50'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(6 дн.)'), findsOneWidget);
+    expect(deltas, [1,5,-1]);
   });
 
   testWidgets('новелла: label «Главы», total из totalChapters', (tester) async {

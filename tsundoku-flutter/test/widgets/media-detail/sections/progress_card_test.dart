@@ -483,8 +483,12 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
 
-    // Оценка при темпе 1: 10 дней → caption finishAt присутствует.
     expect(find.textContaining('закончите'), findsOneWidget);
+    expect(find.textContaining('(8 дн.)'), findsOneWidget);
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(3 дн.)'), findsOneWidget);
+    expect(find.textContaining('(8 дн.)'), findsNothing);
 
     // Pace-чипы компактные (не растянуты на всю ширину) и лежат на одной горизонтальной оси.
     final chip1Rect = tester.getRect(find.text('1'));

@@ -871,7 +871,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
           alignment: above ? Alignment.bottomRight : Alignment.topRight,
           child: Padding(
             padding: EdgeInsets.only(
-              right: right,
+              right: right.toDouble(),
               left: safe.left + Workspace.related,
               top: above ? top : math.max(top, anchor.bottom),
               bottom: above

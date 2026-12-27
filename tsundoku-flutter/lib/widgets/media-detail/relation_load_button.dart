@@ -88,8 +88,9 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
           );
         }
         final sources = snapshot.requireData;
-        if (sources.isEmpty)
+        if (sources.isEmpty) {
           return RelationActions(message: labels.unavailable);
+        }
         return _controls(context, t, sources);
       },
     );

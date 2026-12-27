@@ -300,8 +300,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: th.borderSubtle),
-        color: th.bgSurface, // panel-line
+        color: th.bgSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

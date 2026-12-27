@@ -330,8 +330,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
       padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: th.borderSubtle),
-        color: th.bgSurface, // panel-line
+        color: th.bgSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

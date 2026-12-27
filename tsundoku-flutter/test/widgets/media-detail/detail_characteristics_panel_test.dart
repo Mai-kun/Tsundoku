@@ -47,7 +47,7 @@ void main() {
   });
 
   testWidgets(
-    'genre chips use padded outlines and the facts divider has breathing room',
+    'genre chips keep padding without outlines and the facts divider has breathing room',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
 
@@ -75,7 +75,7 @@ void main() {
           ),
         );
         final decoration = box.decoration! as BoxDecoration;
-        expect(decoration.border, isNotNull);
+        expect(decoration.border, isNull);
         expect(decoration.color, isNull);
         expect(
           box.padding,

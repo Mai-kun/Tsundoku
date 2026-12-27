@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -406,10 +407,12 @@ void main() {
     await tester.tap(find.text(group.label!));
     await tester.pumpAndSettle();
     expect(adapter.seen.any((request) => request.path == '/api/media'), isTrue);
-    await tester.tap(find.text('Отмена'));
+    final close = find.byTooltip(container.read(tProvider).common.close);
+    expect(close.hitTestable(), findsOneWidget);
+    await tester.tap(close);
     await tester.pumpAndSettle();
     expect(created, isEmpty);
-    expect(find.text('Отмена'), findsNothing);
+    expect(close, findsNothing);
     expect(adapter.seen.where((request) => request.method != 'GET'), isEmpty);
   });
 

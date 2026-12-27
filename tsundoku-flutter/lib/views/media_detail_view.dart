@@ -1543,9 +1543,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           localItem: local,
         ),
         recommendation: true,
-        loadDetails:
-            !ref.read(offlineModeProvider).isOffline &&
-            source?.id.toLowerCase() == rec.source.toLowerCase(),
+        loadDetails: source?.id.toLowerCase() == rec.source.toLowerCase(),
       ),
     );
   }
@@ -1560,13 +1558,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       return;
     }
 
+    final fetchDetails =
+        loadDetails && !ref.read(offlineModeProvider).isOffline;
     setState(() {
       _previewRelatedItem = rel;
       _previewRecommendation = recommendation;
       _previewStatus = MediaStatus.planned;
-      _previewRelatedLoading = loadDetails;
+      _previewRelatedLoading = fetchDetails;
     });
-    if (!loadDetails) return;
+    if (!fetchDetails) return;
 
     try {
       final details = await ref
@@ -1648,12 +1648,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       RelatedEntry itemDetails = rel;
       List<ExternalEpisode>? fetchedEpisodes;
       try {
-        final fetched = await api.getExternalDetails(
-          rel.type,
-          rel.id,
-          rel.title,
-          source: rel.externalSource ?? 'AniList',
-        );
+        final fetched = ref.read(offlineModeProvider).isOffline
+            ? null
+            : await api.getExternalDetails(
+                rel.type,
+                rel.id,
+                rel.title,
+                source: rel.externalSource ?? 'AniList',
+              );
         if (fetched != null) {
           fetchedEpisodes = fetched.episodes;
           itemDetails = RelatedEntry(

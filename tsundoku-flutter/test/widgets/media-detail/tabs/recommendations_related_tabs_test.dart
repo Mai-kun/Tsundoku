@@ -3,12 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/offline_mode.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/panels/related_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/related_tab.dart';
@@ -16,29 +21,157 @@ import 'package:tsundoku_flutter/widgets/media-detail/tabs/recommendations_tab.d
 
 /// Тесты `RecommendationsTab.svelte` + `RelatedTab.svelte`.
 class HttpClientAdapterStub implements HttpClientAdapter {
+  final FutureOr<ResponseBody> Function(RequestOptions request)? handler;
+
+  HttpClientAdapterStub([this.handler]);
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    return ResponseBody.fromString(
-      jsonEncode([]),
-      200,
-      headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      },
-    );
+    return handler?.call(options) ?? jsonBody([]);
   }
 
   @override
   void close({bool force = false}) {}
 }
 
+ResponseBody jsonBody(Object? payload, [int status = 200]) =>
+    ResponseBody.fromString(
+      jsonEncode(payload),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
+
+  testWidgets(
+    'related respects offline mode and keeps cached cards through retry',
+    (tester) async {
+      final requests = <RequestOptions>[];
+      final failed = Completer<ResponseBody>();
+      final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+      dio.httpClientAdapter = HttpClientAdapterStub((request) {
+        if (request.uri.path == '/api/external/relations') {
+          requests.add(request);
+          if (requests.length == 2) return failed.future;
+          return jsonBody([
+            {
+              'relationType': 'SEQUEL',
+              'media': {
+                'title': 'Sequel ${requests.length}',
+                'type': 'manga',
+                'externalSource': 'anilist',
+                'externalId': '41',
+              },
+            },
+          ]);
+        }
+        return switch (request.uri.path) {
+          '/api/settings/sources' => jsonBody([
+            {
+              'id': 'anilist',
+              'name': 'AniList',
+              'description': '',
+              'mediaTypes': ['manga'],
+              'requiresApiKey': false,
+              'optionalApiKey': false,
+              'isConfigured': true,
+              'hasKey': false,
+              'isEnabled': true,
+              'isScraper': false,
+            },
+          ]),
+          '/api/media/m1' => jsonBody({
+            'id': 'm1',
+            'type': 'manga',
+            'title': 'First',
+            'status': 1,
+            'createdAt': '2024-01-01T00:00:00Z',
+            'externalSource': 'anilist',
+            'externalId': '40',
+          }),
+          _ => jsonBody([]),
+        };
+      });
+      final container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      );
+      addTearDown(container.dispose);
+      void offline(bool value) {
+        container.read(offlineModeProvider.notifier).refresh(
+          OfflineModeResponse(offlineMode: value, hasDatabases: false),
+        );
+      }
+
+      offline(true);
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTsundokuTheme(),
+            home: Material(
+              child: MediaDetailView(
+                mediaId: 'm1',
+                refreshKey: 0,
+                onBack: () {},
+                onUpdate: () {},
+                onDelete: (_) async {},
+                onEdit: (_) {},
+                initialSubTab: SubTab.related,
+                onOpenRelated: (_) {},
+                onSearch: (_) {},
+                onOpenLists: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final t = container.read(tProvider);
+      final labels = t.mediaDetailUi.relations;
+      expect(requests, isEmpty);
+      expect(find.text(labels.loadRelated), findsNothing);
+      offline(false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(labels.loadRelated));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(requests.single.queryParameters['source'], 'anilist');
+      expect(requests.single.queryParameters['refresh'], true);
+      expect(find.text('Sequel 1'), findsOneWidget);
+      await tester.tap(find.text(labels.loadRelated));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(requests, hasLength(2));
+      expect(find.text(t.common.loading), findsOneWidget);
+      expect(find.text('Sequel 1'), findsOneWidget);
+      failed.complete(jsonBody({}, 503));
+      await tester.pumpAndSettle();
+      expect(find.text('Sequel 1'), findsOneWidget);
+      await tester.tap(find.text(labels.retry));
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(3));
+      expect(find.text('Sequel 3'), findsOneWidget);
+      expect(find.text('Sequel 1'), findsNothing);
+      offline(true);
+      await tester.pumpAndSettle();
+      expect(find.text(labels.loadRelated), findsNothing);
+      expect(find.text('Sequel 3'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 16));
+    },
+  );
 
   testWidgets('recommendations: пусто → «Рекомендации отсутствуют»', (
     tester,

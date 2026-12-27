@@ -237,7 +237,9 @@ Widget _buildSubject({
     overrides: [
       apiClientProvider.overrideWithValue(TsundokuApi(dio)),
       if (mirror != null)
-        uiSettingsProvider.overrideWith(() => UiSettingsController(null, mirror)),
+        uiSettingsProvider.overrideWith(
+          () => UiSettingsController(null, mirror),
+        ),
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
@@ -378,59 +380,66 @@ void main() {
     expect(resetBtn.variant, ButtonVariant.danger);
   });
 
-  testWidgets('configuration transfer exports raw JSONC and validates imports', (
-    tester,
-  ) async {
-    final adapter = _CapturingAdapter();
-    final mirror = _MemoryMirror();
-    await tester.binding.setSurfaceSize(const Size(1440, 1800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter, mirror: mirror));
-    await tester.pumpAndSettle();
-    final scope = ProviderScope.containerOf(
-      tester.element(find.byType(BackupTab)),
-      listen: false,
-    );
-    final t = scope.read(app.tProvider);
-    final labels = t.settingsModal.backup;
-    await tester.tap(find.text(labels.transferExport));
-    await tester.pumpAndSettle();
-    final file = fakePlatform.savedFiles.single;
-    expect(file.suggestedName, 'settings.jsonc');
-    expect(file.atomic, isTrue);
-    expect(utf8.decode(file.bytes), _exported);
+  testWidgets(
+    'configuration transfer exports raw JSONC and validates imports',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      final mirror = _MemoryMirror();
+      await tester.binding.setSurfaceSize(const Size(1440, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter, mirror: mirror));
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(BackupTab)),
+        listen: false,
+      );
+      final t = scope.read(app.tProvider);
+      final labels = t.settingsModal.backup;
+      await tester.tap(find.text(labels.transferExport));
+      await tester.pumpAndSettle();
+      final file = fakePlatform.savedFiles.single;
+      expect(file.suggestedName, 'settings.jsonc');
+      expect(file.atomic, isTrue);
+      expect(utf8.decode(file.bytes), _exported);
 
-    final pick = find.text(labels.transferImport);
-    final initial = scope.read(uiSettingsProvider).appIcon;
-    final writes = adapter.requests.where((r) => r.method != 'GET');
-    await tester.tap(pick);
-    await tester.pumpAndSettle();
-    expect(fakePlatform.pickCalls, 1);
-    expect(writes, isEmpty);
-    fakePlatform.pickedFileToReturn = (
-      name: file.suggestedName,
-      bytes: Uint8List.fromList(utf8.encode('{')),
-    );
-    await tester.tap(pick);
-    await tester.pumpAndSettle();
-    expect(scope.read(toastStoreProvider).last.description, t.errors.invalidJsonc);
-    expect(scope.read(uiSettingsProvider).appIcon, initial);
-    expect(writes, isEmpty);
-    expect(mirror.content, isNull);
+      final pick = find.text(labels.transferImport);
+      final initial = scope.read(uiSettingsProvider).appIcon;
+      final writes = adapter.requests.where((r) => r.method != 'GET');
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      expect(fakePlatform.pickCalls, 1);
+      expect(writes, isEmpty);
+      fakePlatform.pickedFileToReturn = (
+        name: file.suggestedName,
+        bytes: Uint8List.fromList(utf8.encode('{')),
+      );
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      expect(
+        scope.read(toastStoreProvider).last.description,
+        t.errors.invalidJsonc,
+      );
+      expect(scope.read(uiSettingsProvider).appIcon, initial);
+      expect(writes, isEmpty);
+      expect(mirror.content, isNull);
 
-    fakePlatform.pickedFileToReturn = (
-      name: file.suggestedName,
-      bytes: file.bytes,
-    );
-    await tester.tap(pick);
-    await tester.pumpAndSettle();
-    expect(writes.single.path, '/api/settings/unified/import');
-    expect(writes.single.method, 'POST');
-    expect(writes.single.data, _exported);
-    expect(scope.read(uiSettingsProvider).appIcon, 'alt');
-    expect(mirror.content, contains('appIcon'));
-    expect(scope.read(toastStoreProvider).last.title, labels.transferImportSuccess);
-  });
+      fakePlatform.pickedFileToReturn = (
+        name: file.suggestedName,
+        bytes: file.bytes,
+      );
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      expect(writes.single.path, '/api/settings/unified/import');
+      expect(writes.single.method, 'POST');
+      expect(writes.single.data, _exported);
+      expect(scope.read(uiSettingsProvider).appIcon, 'alt');
+      expect(mirror.content, contains('appIcon'));
+      expect(
+        scope.read(toastStoreProvider).last.title,
+        labels.transferImportSuccess,
+      );
+    },
+  );
 
   testWidgets('backup awaits edits without replaying a rejected patch', (
     tester,

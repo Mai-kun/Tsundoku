@@ -255,7 +255,9 @@ Widget _buildSubject({_CapturingAdapter? adapter}) {
 
 void main() {
   for (final section in ['source-priority', 'navigation-categories']) {
-    testWidgets('retry $section without changing saved settings', (tester) async {
+    testWidgets('retry $section without changing saved settings', (
+      tester,
+    ) async {
       final t = app.translationsFor(app.Locale.ru);
       final path = '/api/settings/$section';
       final adapter = _CapturingAdapter();
@@ -290,63 +292,64 @@ void main() {
     });
   }
 
-  testWidgets('custom navigation category cancels then saves selected options', (
-    tester,
-  ) async {
-    final t = app.translationsFor(app.Locale.ru);
-    final labels = t.settingsModal.search.navCategories;
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 3200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
-    Future<void> tap(Finder control) async {
-      await tester.ensureVisible(control);
+  testWidgets(
+    'custom navigation category cancels then saves selected options',
+    (tester) async {
+      final t = app.translationsFor(app.Locale.ru);
+      final labels = t.settingsModal.search.navCategories;
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 3200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
       await tester.pumpAndSettle();
-      await tester.tap(control);
-      await tester.pumpAndSettle();
-    }
+      Future<void> tap(Finder control) async {
+        await tester.ensureVisible(control);
+        await tester.pumpAndSettle();
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
 
-    Finder select(String id) => find.byWidgetPredicate(
-      (w) => w is TsundokuSelect<String> && w.id == id,
-    );
-    final open = find.text(labels.customOpen);
-    final fields = find.byType(TextField);
-    final writes = adapter.requests.where((r) => r.method != 'GET');
-    await tap(open);
-    expect(fields, findsNWidgets(2));
-    await tester.enterText(fields.first, 'Discard');
-    await tap(find.text(labels.cancel));
-    expect(fields, findsNothing);
-    expect(writes, isEmpty);
+      Finder select(String id) => find.byWidgetPredicate(
+        (w) => w is TsundokuSelect<String> && w.id == id,
+      );
+      final open = find.text(labels.customOpen);
+      final fields = find.byType(TextField);
+      final writes = adapter.requests.where((r) => r.method != 'GET');
+      await tap(open);
+      expect(fields, findsNWidgets(2));
+      await tester.enterText(fields.first, 'Discard');
+      await tap(find.text(labels.cancel));
+      expect(fields, findsNothing);
+      expect(writes, isEmpty);
 
-    await tap(open);
-    await tester.enterText(fields.first, 'Local Co-op');
-    await tester.enterText(fields.last, 'local');
-    await tap(select('promoted-icon'));
-    await tap(find.text('gamepad'));
-    await tap(select('promoted-parent'));
-    await tap(find.text(t.types.game).last);
-    expect(find.text(labels.kindGenre), findsOneWidget);
-    await tap(select('promoted-kind'));
-    await tap(find.text(labels.kindTag));
-    await tap(find.text(labels.addBtn));
-    expect(fields, findsNothing);
-    expect(find.text('Local Co-op'), findsOneWidget);
-    expect(find.text('tag: local'), findsOneWidget);
-    expect(writes.single.method, 'PUT');
-    expect(writes.single.path, '/api/settings/navigation-categories');
-    final categories = (writes.single.data as Map)['categories'] as List;
-    expect(categories.first['id'], 'light-novels');
-    expect(categories.last, {
-      'id': 'local-co-op',
-      'label': 'Local Co-op',
-      'icon': 'gamepad',
-      'parentType': 'Game',
-      'matchKind': 'tag',
-      'matchValue': 'local',
-    });
-  });
+      await tap(open);
+      await tester.enterText(fields.first, 'Local Co-op');
+      await tester.enterText(fields.last, 'local');
+      await tap(select('promoted-icon'));
+      await tap(find.text('gamepad'));
+      await tap(select('promoted-parent'));
+      await tap(find.text(t.types.game).last);
+      expect(find.text(labels.kindGenre), findsOneWidget);
+      await tap(select('promoted-kind'));
+      await tap(find.text(labels.kindTag));
+      await tap(find.text(labels.addBtn));
+      expect(fields, findsNothing);
+      expect(find.text('Local Co-op'), findsOneWidget);
+      expect(find.text('tag: local'), findsOneWidget);
+      expect(writes.single.method, 'PUT');
+      expect(writes.single.path, '/api/settings/navigation-categories');
+      final categories = (writes.single.data as Map)['categories'] as List;
+      expect(categories.first['id'], 'light-novels');
+      expect(categories.last, {
+        'id': 'local-co-op',
+        'label': 'Local Co-op',
+        'icon': 'gamepad',
+        'parentType': 'Game',
+        'matchKind': 'tag',
+        'matchValue': 'local',
+      });
+    },
+  );
 
   testWidgets(
     'a failed category order read can be retried before making changes',

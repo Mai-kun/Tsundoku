@@ -532,10 +532,15 @@ void main() {
     await tester.pumpWidget(_buildTestSubject());
     await tester.pumpAndSettle();
     final search = find.byKey(const ValueKey('settings-header-search'));
-    final scope = ProviderScope.containerOf(tester.element(search), listen: false);
+    final scope = ProviderScope.containerOf(
+      tester.element(search),
+      listen: false,
+    );
     final t = scope.read(tProvider);
     final labels = t.settingsModal.sections;
-    final option = find.text(settingsSearchResultLabel(SettingsTab.importTab, t));
+    final option = find.text(
+      settingsSearchResultLabel(SettingsTab.importTab, t),
+    );
     final clear = find.byTooltip(labels.clearSearch);
     final view = tester.state<SettingsViewState>(find.byType(SettingsView));
     final original = view.activeTab;

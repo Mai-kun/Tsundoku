@@ -216,7 +216,10 @@ void main() {
   });
 
   final category = find.byType(CategoryFieldsModule);
-  final fields = find.descendant(of: category, matching: find.byType(TextField));
+  final fields = find.descendant(
+    of: category,
+    matching: find.byType(TextField),
+  );
   Future<void> enter(WidgetTester tester, Finder field, String value) async {
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();

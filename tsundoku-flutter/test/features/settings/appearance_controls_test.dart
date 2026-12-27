@@ -115,50 +115,56 @@ void main() {
     expect(index.match('палитра контраст'), contains(SettingsTab.appearance));
   });
 
-  testWidgets('preset and RGB sliders update independent channels before Apply', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1080, 1000));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final recorder = await _mount(tester);
-    final scope = _container(tester);
-    final labels = scope.read(app.tProvider).appearance;
-    await _tap(tester, 'picker');
-    final swatch = find.byTooltip(labels.swatch(value: '#3579DA'));
-    await tester.ensureVisible(swatch);
-    await tester.pumpAndSettle();
-    await tester.tap(swatch);
-    await tester.pumpAndSettle();
-    VisualPreferences draft() => scope.read(visualPreviewProvider)!;
-    expect(draft().accentSource, AccentSource.custom);
-    expect(draft().customHex, '#3579DA');
+  testWidgets(
+    'preset and RGB sliders update independent channels before Apply',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1080, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final recorder = await _mount(tester);
+      final scope = _container(tester);
+      final labels = scope.read(app.tProvider).appearance;
+      await _tap(tester, 'picker');
+      final swatch = find.byTooltip(labels.swatch(value: '#3579DA'));
+      await tester.ensureVisible(swatch);
+      await tester.pumpAndSettle();
+      await tester.tap(swatch);
+      await tester.pumpAndSettle();
+      VisualPreferences draft() => scope.read(visualPreviewProvider)!;
+      expect(draft().accentSource, AccentSource.custom);
+      expect(draft().customHex, '#3579DA');
 
-    for (var channel = 0; channel < 3; channel++) {
-      final slider = find.byType(Slider).at(channel);
-      await tester.ensureVisible(slider);
-      await tester.pumpAndSettle();
-      final before = draft().customAccent.toARGB32();
-      final rect = tester.getRect(slider);
-      await tester.tapAt(rect.centerLeft + Offset(rect.width * .7, 0));
-      await tester.pumpAndSettle();
-      final after = draft().customAccent.toARGB32();
-      final shift = 16 - 8 * channel;
-      expect(after, isNot(before));
-      expect((before ^ after) & ~(255 << shift), 0);
-      expect((after >> shift) & 255, tester.widget<Slider>(slider).value);
-    }
-    final edited = draft().customHex;
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, edited);
-    expect(recorder.attempts, 0);
-    await _tap(tester, 'apply');
-    expect(recorder.attempts, 1);
-    final stored = (await SharedPreferences.getInstance()).getString(_key);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await _mount(tester, stored: stored);
-    final saved = _container(tester).read(uiSettingsProvider).visualPreferences;
-    expect(saved.accentSource, AccentSource.custom);
-    expect(saved.customHex, edited);
-  });
+      for (var channel = 0; channel < 3; channel++) {
+        final slider = find.byType(Slider).at(channel);
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+        final before = draft().customAccent.toARGB32();
+        final rect = tester.getRect(slider);
+        await tester.tapAt(rect.centerLeft + Offset(rect.width * .7, 0));
+        await tester.pumpAndSettle();
+        final after = draft().customAccent.toARGB32();
+        final shift = 16 - 8 * channel;
+        expect(after, isNot(before));
+        expect((before ^ after) & ~(255 << shift), 0);
+        expect((after >> shift) & 255, tester.widget<Slider>(slider).value);
+      }
+      final edited = draft().customHex;
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        edited,
+      );
+      expect(recorder.attempts, 0);
+      await _tap(tester, 'apply');
+      expect(recorder.attempts, 1);
+      final stored = (await SharedPreferences.getInstance()).getString(_key);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _mount(tester, stored: stored);
+      final saved = _container(tester)
+          .read(uiSettingsProvider)
+          .visualPreferences;
+      expect(saved.accentSource, AccentSource.custom);
+      expect(saved.customHex, edited);
+    },
+  );
 
   testWidgets('localized palette names preserve existing device IDs', (
     tester,

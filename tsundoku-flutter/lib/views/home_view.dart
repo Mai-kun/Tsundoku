@@ -117,7 +117,11 @@ class _HomeViewState extends ConsumerState<HomeView>
   Object? _viewKey;
   List<MediaGridSection> _sections = const [];
   Set<String>? _selection;
-  Set<String>? _eligibleIds;
+  static const _allMatches = ValueKey('selection-all');
+  final _scopes = <Key, Set<String>>{};
+  bool _searching = false;
+  ({Key key, bool clear})? _requestedScope;
+  Object? _filterKey;
   Map<StatusFilter, int> _counts = const {};
   int _shown = 0;
   int _fits = 0;
@@ -361,7 +365,8 @@ class _HomeViewState extends ConsumerState<HomeView>
   Future<void> _loadSearch() async {
     final sequence = ++_searchSequence;
     final query = _search.trim();
-    if (!_hasSearch) return;
+    _searching = _hasSearch;
+    if (!_searching) return;
     bool current() =>
         isCurrentServerData && widget.active && sequence == _searchSequence;
     try {
@@ -379,6 +384,8 @@ class _HomeViewState extends ConsumerState<HomeView>
       }
     } catch (_) {
       // The visible snapshot can still be searched locally.
+    } finally {
+      if (current()) setState(() => _searching = false);
     }
   }
 
@@ -472,7 +479,25 @@ class _HomeViewState extends ConsumerState<HomeView>
         ? settings.homeClampRows
         : _compactCategory;
     final limit = compact ? columns * _compactRows : null;
+    final filterKey = (
+      _search.trim(),
+      _searchType,
+      _searchSource,
+      widget.selectedCategory,
+      promoted,
+      selectedStatus,
+      group,
+      _timeBudget,
+      settings.bookPageMinutes,
+      settings.mangaChapterMinutes,
+      countMembers,
+    );
+    if (_filterKey != filterKey || _loadError != null) {
+      _requestedScope = null;
+      _filterKey = filterKey;
+    }
     final viewKey = (
+      _selection != null,
       _items,
       _partial,
       _search,
@@ -504,10 +529,13 @@ class _HomeViewState extends ConsumerState<HomeView>
         limit,
         countMembers,
       );
-      _eligibleIds = null;
-      if (_selection case final ids? when ids.isNotEmpty) {
-        ids.retainAll(_visibleIndividuals);
-      }
+      _selection?.retainAll(_scopes[_allMatches] ?? const <String>{});
+    }
+    // A click during the initial preview targets the final filtered result,
+    // never just page one. Navigation, filter changes and errors cancel it.
+    if (_requestedScope case final request? when !_loading && !_searching) {
+      _requestedScope = null;
+      if (isCurrentServerData) _applyScope(request.key, clear: request.clear);
     }
 
     final pending =
@@ -572,13 +600,24 @@ class _HomeViewState extends ConsumerState<HomeView>
                   spacing: th.gap,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    _scopeControl(
+                      _allMatches,
+                      t.selectFlow.matches,
+                      showLabel: true,
+                    ),
                     Semantics(
                       liveRegion: true,
-                      child: Text(t.selectFlow.selected(count: ids.length)),
+                      child: Text(
+                        _requestedScope == null
+                            ? t.selectFlow.selected(count: ids.length)
+                            : t.selectFlow.waiting,
+                      ),
                     ),
                     FilledButton(
                       key: const ValueKey('selection-add'),
-                      onPressed: ids.isEmpty ? null : _addSelection,
+                      onPressed: ids.isEmpty || _requestedScope != null
+                          ? null
+                          : _addSelection,
                       child: Text(t.selectFlow.add),
                     ),
                     IconButton(
@@ -655,64 +694,132 @@ class _HomeViewState extends ConsumerState<HomeView>
           ),
           const SliverToBoxAdapter(child: SizedBox(height: Workspace.inset)),
         ],
-        MediaGrid(
-          items: const [],
-          sections: _sections,
-          selectedIds: _selection ?? const {},
-          onToggleSelection: _selection == null ? null : _toggleSelection,
-          loading: _loading,
-          error: _loadError,
-          emptyContent: _sections.isEmpty && !pending && _loadError == null
-              ? _emptyContent(t, th, status, promoted)
-              : null,
-          timeBudget: _timeBudget,
-          onRetry: _refresh,
-          onOpen: widget.onOpen,
-          onProgress: _updateProgress,
-          onProgressCommitted: widget.onMediaChanged,
-          onStatusChange: (item, status) {
-            if (!isCurrentServerData ||
-                !_items.any(
-                  (row) =>
-                      row.id == item.id && row.cycleToken == item.cycleToken,
-                )) {
-              return;
-            }
-            var updated = item.copyWithFields(status: status);
-            if (item.resetsProgressOnStatusChange(status)) {
-              updated = writeCardProgress(updated, 0);
-            }
-            _replaceItem(item.id, updated);
-          },
-          onDelete: _removeItem,
-          onEdit: widget.onEdit,
-          onGroupCreated: widget.onGroupCreated,
-          onEpisodeStep: (item, watched) => ref
-              .read(optimisticProgressProvider.notifier)
-              .reconcile(item.id, watched, cycleToken: item.cycleToken),
+        _SectionChanges(
+          count: _selection?.length,
+          pending: _requestedScope != null,
+          loading: _loading || _searching,
+          failed: _loadError != null,
+          child: MediaGrid(
+            items: const [],
+            sections: _sections,
+            selectedIds: _selection ?? const {},
+            onToggleSelection: _selection == null ? null : _toggleSelection,
+            loading: _loading,
+            error: _loadError,
+            emptyContent: _sections.isEmpty && !pending && _loadError == null
+                ? _emptyContent(t, th, status, promoted)
+                : null,
+            timeBudget: _timeBudget,
+            onRetry: _refresh,
+            onOpen: widget.onOpen,
+            onProgress: _updateProgress,
+            onProgressCommitted: widget.onMediaChanged,
+            onStatusChange: (item, status) {
+              if (!isCurrentServerData ||
+                  !_items.any(
+                    (row) =>
+                        row.id == item.id && row.cycleToken == item.cycleToken,
+                  )) {
+                return;
+              }
+              var updated = item.copyWithFields(status: status);
+              if (item.resetsProgressOnStatusChange(status)) {
+                updated = writeCardProgress(updated, 0);
+              }
+              _replaceItem(item.id, updated);
+            },
+            onDelete: _removeItem,
+            onEdit: widget.onEdit,
+            onGroupCreated: widget.onGroupCreated,
+            onEpisodeStep: (item, watched) => ref
+                .read(optimisticProgressProvider.notifier)
+                .reconcile(item.id, watched, cycleToken: item.cycleToken),
+          ),
         ),
       ],
     );
   }
 
-  // Only allocate the index in selection mode. Include the displayed sections
-  // after filtering and row limits, never the full library or group members.
-  Set<String> get _visibleIndividuals => _eligibleIds ??= {
-    for (final section in _sections)
-      for (final item in section.items)
-        if (!item.isGroup) item.id,
-  };
+  Widget _scopeControl(Key key, String label, {bool showLabel = false}) {
+    final ids = _scopes[key] ?? const <String>{};
+    final selected = _selection!;
+    final waiting = _loading || _searching;
+    bool? checked() {
+      if (ids.isEmpty || selected.isEmpty) return false;
+      if (selected.length == _scopes[_allMatches]?.length) return true;
+      if (key == _allMatches) return null;
+      if (!ids.any(selected.contains)) return false;
+      return selected.length >= ids.length && ids.every(selected.contains)
+          ? true
+          : null;
+    }
+
+    final value = checked();
+    final enabled =
+        _requestedScope == null &&
+        _loadError == null &&
+        (ids.isNotEmpty || waiting);
+    void toggle() {
+      if (!isCurrentServerData ||
+          _selection == null ||
+          _loadError != null ||
+          _requestedScope != null)
+        return;
+      setState(() {
+        if (_loading || _searching) {
+          _requestedScope = (key: key, clear: value == true);
+        } else {
+          _applyScope(key, clear: value == true);
+        }
+      });
+    }
+
+    final checkbox = Checkbox(
+      key: key,
+      tristate: true,
+      value: value,
+      semanticLabel: showLabel ? null : label,
+      onChanged: enabled ? (_) => toggle() : null,
+    );
+    if (!showLabel) return Tooltip(message: label, child: checkbox);
+    return MergeSemantics(
+      child: InkWell(
+        canRequestFocus: false,
+        onTap: enabled ? toggle : null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            checkbox,
+            Flexible(child: Text(label)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _applyScope(Key key, {required bool clear}) {
+    final ids = _scopes[key];
+    final selected = _selection;
+    if (ids == null || selected == null) return;
+    if (clear) {
+      selected.removeAll(ids);
+    } else {
+      selected.addAll(ids);
+    }
+  }
 
   void _endSelection() {
     _selection = null;
-    _eligibleIds = null;
+    _requestedScope = null;
+    _scopes.clear();
   }
 
   void _toggleSelection(String id) {
     final ids = _selection;
     if (!isCurrentServerData ||
         ids == null ||
-        !_visibleIndividuals.contains(id)) {
+        _requestedScope != null ||
+        _scopes[_allMatches]?.contains(id) != true) {
       return;
     }
     setState(() {
@@ -992,6 +1099,19 @@ class _HomeViewState extends ConsumerState<HomeView>
         ? ordered
         : [...ordered, ...sortMediaItems(unknown, settings.sortPriorities)];
 
+    // Index only IDs from the existing snapshot, before the presentation
+    // limit. A consolidated franchise card is never a manual-list ID.
+    void index(Key key, List<MediaItem> items) {
+      if (_selection == null) return;
+      _scopes[key] = {
+        for (final item in items)
+          if (!item.isGroup) item.id,
+      };
+    }
+
+    _scopes.clear();
+    index(_allMatches, results);
+
     List<MediaItem> clamp(List<MediaItem> items) =>
         limit != null && items.length > limit ? items.sublist(0, limit) : items;
     MediaGridSection section(
@@ -1000,6 +1120,8 @@ class _HomeViewState extends ConsumerState<HomeView>
       List<MediaItem> items, {
       bool inProgress = false,
     }) {
+      final scope = ValueKey(('section', key));
+      index(scope, items);
       final stale = inProgress ? items.where(isStaleInProgress).length : 0;
       final count = _partial
           ? null
@@ -1014,9 +1136,12 @@ class _HomeViewState extends ConsumerState<HomeView>
           builder: (context) {
             final type = Theme.of(context).textTheme;
             final th = TsundokuTheme.of(context);
+            context.dependOnInheritedWidgetOfExactType<_SectionChanges>();
             return Row(
               spacing: Workspace.related,
               children: [
+                if (_selection != null && _scopes.containsKey(scope))
+                  _scopeControl(scope, t.selectFlow.section(name: title)),
                 Flexible(
                   child: Semantics(
                     header: true,
@@ -1387,4 +1512,28 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
       ),
     ],
   );
+}
+
+/// Grid headings are cached with the sorted sections. Refresh their checkboxes
+/// without re-sorting the library or invalidating the virtualized grid.
+class _SectionChanges extends InheritedWidget {
+  const _SectionChanges({
+    required this.count,
+    required this.pending,
+    required this.failed,
+    required this.loading,
+    required super.child,
+  });
+
+  final int? count;
+  final bool pending;
+  final bool failed;
+  final bool loading;
+
+  @override
+  bool updateShouldNotify(_SectionChanges oldWidget) =>
+      count != oldWidget.count ||
+      pending != oldWidget.pending ||
+      failed != oldWidget.failed ||
+      loading != oldWidget.loading;
 }

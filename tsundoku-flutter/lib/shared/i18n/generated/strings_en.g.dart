@@ -4877,8 +4877,8 @@ class Translations$selectFlow$en {
 	/// en: 'Selected — {count: int}'
 	String selected({required int count}) => 'Selected — ${count}';
 
-	/// en: 'Select individual titles. Groups are excluded. Filtering out a title clears its selection.'
-	String get individual => 'Select individual titles. Groups are excluded. Filtering out a title clears its selection.';
+	/// en: 'Select individual titles. All matches and section selections respect active filters, including titles beyond the preview. Groups are excluded. Filtering out a title clears its selection.'
+	String get individual => 'Select individual titles. All matches and section selections respect active filters, including titles beyond the preview. Groups are excluded. Filtering out a title clears its selection.';
 
 	/// en: 'Group unavailable for selection — {name: String}'
 	String group({required String name}) => 'Group unavailable for selection — ${name}';
@@ -4909,6 +4909,15 @@ class Translations$selectFlow$en {
 
 	/// en: 'Selection changed. Close this window and review the selected titles.'
 	String get changed => 'Selection changed. Close this window and review the selected titles.';
+
+	/// en: 'All matches'
+	String get matches => 'All matches';
+
+	/// en: 'Select section — {name: String}'
+	String section({required String name}) => 'Select section — ${name}';
+
+	/// en: 'Waiting for all matches…'
+	String get waiting => 'Waiting for all matches…';
 }
 
 // Path: serverConnect
@@ -12255,7 +12264,7 @@ extension on Translations {
 			'searchModal.unsupportedLinkError' => 'Unsupported domain for direct link search.',
 			'selectFlow.select' => 'Select titles',
 			'selectFlow.selected' => ({required int count}) => 'Selected — ${count}',
-			'selectFlow.individual' => 'Select individual titles. Groups are excluded. Filtering out a title clears its selection.',
+			'selectFlow.individual' => 'Select individual titles. All matches and section selections respect active filters, including titles beyond the preview. Groups are excluded. Filtering out a title clears its selection.',
 			'selectFlow.group' => ({required String name}) => 'Group unavailable for selection — ${name}',
 			'selectFlow.add' => 'Add to list',
 			'selectFlow.choose' => 'Choose a manual list',
@@ -12266,6 +12275,9 @@ extension on Translations {
 			'selectFlow.stop' => 'Stop after this title',
 			'selectFlow.stopping' => 'Finishing the current request…',
 			'selectFlow.changed' => 'Selection changed. Close this window and review the selected titles.',
+			'selectFlow.matches' => 'All matches',
+			'selectFlow.section' => ({required String name}) => 'Select section — ${name}',
+			'selectFlow.waiting' => 'Waiting for all matches…',
 			'serverConnect.title' => 'Connect to a Tsundoku server',
 			'serverConnect.subtitle' => 'Choose a saved server or enter its address.',
 			'serverConnect.savedServers' => 'Saved servers',
@@ -12555,11 +12567,11 @@ extension on Translations {
 			'settingsModal.sources.providerDescriptions.mangaupdates' => 'Manga and manhwa catalog and ratings',
 			'settingsModal.sources.providerDescriptions.openlibrary' => 'Book catalog and reader ratings',
 			'settingsModal.sources.providerDescriptions.rawg' => 'Video game catalog and ratings',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.providerDescriptions.shikimori' => 'Anime and manga catalog with community ratings',
 			'settingsModal.sources.providerDescriptions.simkl' => 'Tracking and ratings for anime, films and TV series',
 			'settingsModal.sources.providerDescriptions.sociallib' => 'Combined MangaLib, RanobeLib and AnimeLib catalogs',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.providerDescriptions.steam' => 'PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.',
 			'settingsModal.sources.providerDescriptions.tmdb' => 'Film and television catalog and ratings',
 			'settingsModal.sources.browserSession.active' => 'Session active',
@@ -13069,11 +13081,11 @@ extension on Translations {
 			'stats.taste.traits.rich_imagination' => 'Rich imagination',
 			'stats.taste.traits.sakuga_lover' => 'Sakuga lover',
 			'stats.taste.traits.season_binger' => 'Season binger',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.traits.serial_enthusiast' => 'Serial enthusiast',
 			'stats.taste.traits.stress_free_comfort' => 'Stress-free comfort',
 			'stats.taste.traits.studio_connoisseur' => 'Studio connoisseur',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.traits.tech_and_space' => 'Tech and space',
 			'stats.taste.traits.treasure_hunter' => 'Treasure hunter',
 			'stats.taste.traits.uncompromising_taste' => 'Uncompromising taste',

@@ -2537,7 +2537,7 @@ class _Translations$selectFlow$ru extends Translations$selectFlow$en {
 	// Translations
 	@override String get select => 'Выбрать тайтлы';
 	@override String selected({required int count}) => 'Выбрано — ${count}';
-	@override String get individual => 'Выбирайте отдельные тайтлы. Группы недоступны. Скрытые фильтром тайтлы снимаются с выбора.';
+	@override String get individual => 'Выбирайте отдельные тайтлы. Выбор всех тайтлов и разделов учитывает фильтры и включает тайтлы за пределами предпросмотра. Группы недоступны. Скрытые фильтром тайтлы снимаются с выбора.';
 	@override String group({required String name}) => 'Группу нельзя выбрать — ${name}';
 	@override String get add => 'Добавить в список';
 	@override String get choose => 'Выберите обычный список';
@@ -2548,6 +2548,9 @@ class _Translations$selectFlow$ru extends Translations$selectFlow$en {
 	@override String get stop => 'Остановить после этого тайтла';
 	@override String get stopping => 'Завершаем текущий запрос…';
 	@override String get changed => 'Выбор изменился. Закройте окно и проверьте выбранные тайтлы.';
+	@override String get matches => 'Все по фильтру';
+	@override String section({required String name}) => 'Выбрать раздел — ${name}';
+	@override String get waiting => 'Загружаем все совпадения…';
 }
 
 // Path: serverConnect
@@ -7227,7 +7230,7 @@ extension on TranslationsRu {
 			'searchModal.unsupportedLinkError' => 'Неподдерживаемый домен для прямого поиска по ссылке.',
 			'selectFlow.select' => 'Выбрать тайтлы',
 			'selectFlow.selected' => ({required int count}) => 'Выбрано — ${count}',
-			'selectFlow.individual' => 'Выбирайте отдельные тайтлы. Группы недоступны. Скрытые фильтром тайтлы снимаются с выбора.',
+			'selectFlow.individual' => 'Выбирайте отдельные тайтлы. Выбор всех тайтлов и разделов учитывает фильтры и включает тайтлы за пределами предпросмотра. Группы недоступны. Скрытые фильтром тайтлы снимаются с выбора.',
 			'selectFlow.group' => ({required String name}) => 'Группу нельзя выбрать — ${name}',
 			'selectFlow.add' => 'Добавить в список',
 			'selectFlow.choose' => 'Выберите обычный список',
@@ -7238,6 +7241,9 @@ extension on TranslationsRu {
 			'selectFlow.stop' => 'Остановить после этого тайтла',
 			'selectFlow.stopping' => 'Завершаем текущий запрос…',
 			'selectFlow.changed' => 'Выбор изменился. Закройте окно и проверьте выбранные тайтлы.',
+			'selectFlow.matches' => 'Все по фильтру',
+			'selectFlow.section' => ({required String name}) => 'Выбрать раздел — ${name}',
+			'selectFlow.waiting' => 'Загружаем все совпадения…',
 			'serverConnect.title' => 'Подключение к серверу Tsundoku',
 			'serverConnect.subtitle' => 'Выберите сохранённый сервер или укажите его адрес.',
 			'serverConnect.savedServers' => 'Сохранённые серверы',
@@ -7562,11 +7568,11 @@ extension on TranslationsRu {
 			'settingsModal.sources.kindApi' => 'Официальные API',
 			'settingsModal.sources.kindScrapers' => 'Веб-парсеры сайтов',
 			'settingsModal.sources.noKeyRequired' => 'Ключ не требуется',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.offline.activeBadge' => '✓ Активно (0.3 мс)',
 			'settingsModal.sources.offline.confirmDeleteBtn' => 'Удалить',
 			'settingsModal.sources.offline.dbDisableTitle' => 'Отключить эту базу из поиска',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.offline.dbEnableTitle' => 'Включить эту базу в поиск',
 			'settingsModal.sources.offline.deleteDumpBtn' => 'Удалить исходный файл',
 			'settingsModal.sources.offline.deleteDumpConfirm' => ({required String file}) => 'Удалить исходный дамп «${file}»? База .db останется рабочей, но для переиндексации понадобится снова скачать дамп.',
@@ -8076,11 +8082,11 @@ extension on TranslationsRu {
 			'timeBudget.emptyHint' => ({required String timeLabel}) => 'За ${timeLabel} не нашлось подходящих тайтлов. Выберите больше времени или добавьте более короткие тайтлы.',
 			'timeBudget.emptyTitle' => 'Ничего не подошло',
 			'timeBudget.filterTitle' => 'Сколько есть времени?',
+			_ => null,
+		} ?? switch (path) {
 			'timeBudget.options.all' => 'Все',
 			'timeBudget.options.h1' => '1 ч',
 			'timeBudget.options.h1_5' => '1.5 ч',
-			_ => null,
-		} ?? switch (path) {
 			'timeBudget.options.h2_plus' => '2 ч+',
 			'timeBudget.options.m15' => '15 м',
 			'timeBudget.options.m30' => '30 м',

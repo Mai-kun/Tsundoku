@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
@@ -26,7 +27,7 @@ import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
 class StubAdapter implements HttpClientAdapter {
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   final List<RequestOptions> seen = <RequestOptions>[];
   StubAdapter(this.handler);
 
@@ -86,6 +87,7 @@ void main() {
     Size size = const Size(1440, 900),
     ThemeData? theme,
     double textScale = 1,
+    bool sharedLibrary = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -107,6 +109,9 @@ void main() {
               slivers: [
                 HomeView(
                   selectedCategory: category,
+                  loadLibraryCards: sharedLibrary
+                      ? container.read(omniLibraryProvider.notifier).loadCards
+                      : null,
                   onClearCategory: clearCategory,
                   refreshKey: 0,
                   onOpen: (item) => openedId = item.id,
@@ -119,6 +124,12 @@ void main() {
         ),
       ),
     );
+    if (sharedLibrary) {
+      // The next page is deliberately blocked, with a live loading animation.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return;
+    }
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
   }
 
@@ -271,6 +282,165 @@ void main() {
       expect(openedId, isEmpty);
       expect(api.writes, isEmpty);
     });
+
+    testWidgets('category, status and individual scopes share one set of IDs', (
+      tester,
+    ) async {
+      final settings = container.read(uiSettingsProvider.notifier);
+      await settings.setDefaultGroupBy('type');
+      await pumpHome(tester, listsChanged: () {});
+      await press(tester, 'library-select');
+      final all = find.byKey(const ValueKey('selection-all'));
+      final section = find.byWidgetPredicate(
+        (w) =>
+            w is Checkbox &&
+            w.semanticLabel?.startsWith('Выбрать раздел') == true,
+      );
+      expect(tester.widget<Checkbox>(section).value, false);
+      await press(tester, 'Alpha');
+      expect(tester.widget<Checkbox>(section).value, isNull);
+      expect(tester.widget<Checkbox>(all).value, isNull);
+      await tester.tap(section);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(section).value, true);
+      expect(find.text('Выбрано — 2'), findsOneWidget);
+      await settings.setDefaultGroupBy('status');
+      await tester.pumpAndSettle();
+      final active = find.byKey(
+        const ValueKey<(String, Key)>((
+          'section',
+          ValueKey(MediaStatus.inProgress),
+        )),
+      );
+      await tester.tap(active);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(active).value, false);
+      expect(find.text('Выбрано — 1'), findsOneWidget);
+      await press(tester, 'selection-add');
+      await press(tester, 'selection-list-Manual');
+      expect(api.writes, [('Manual', 'Beta')]);
+      await press(tester, 'selection-close');
+    });
+
+    testWidgets(
+      'all matches on a filtered category ignores groups and other statuses',
+      (tester) async {
+        await container.read(uiSettingsProvider.notifier).setStatusFilter('1');
+        await pumpHome(
+          tester,
+          category: 'book',
+          listsChanged: () {},
+          size: const Size(390, 900),
+        );
+        await press(tester, 'library-select');
+        await press(tester, 'selection-all');
+        expect(find.text('Выбрано — 1'), findsOneWidget);
+        await press(tester, 'selection-all');
+        expect(find.text('Выбрано — 0'), findsOneWidget);
+        await press(tester, 'selection-all');
+        await press(tester, 'selection-add');
+        await press(tester, 'selection-list-Manual');
+        expect(api.writes, [('Manual', 'Alpha')]);
+        await press(tester, 'selection-close');
+      },
+    );
+
+    testWidgets(
+      'a queued clear stays a clear when the final page adds a match',
+      (tester) async {
+        final resume = Completer<void>();
+        api.dio.httpClientAdapter = StubAdapter((options) async {
+          if (options.path != '/api/media') return jsonBody([]);
+          final last = options.queryParameters['offset'].toString() == '500';
+          if (last) await resume.future;
+          return jsonBody([
+            for (var i = 0; i < (last ? 1 : TsundokuApi.libraryPageSize); i++)
+              {
+                'id': last ? 'last' : 'Alpha',
+                'title': last ? 'last' : 'Alpha',
+                'type': 'book',
+                'status': 1,
+                'createdAt': '2026-01-01T00:00:00Z',
+              },
+          ])..headers['x-total-count'] = ['501'];
+        });
+        await pumpHome(tester, listsChanged: () {}, sharedLibrary: true);
+        for (final key in ['library-select', 'Alpha', 'selection-all']) {
+          await tester.tap(find.byKey(ValueKey(key)).last);
+          await tester.pump();
+        }
+        expect(find.text('Загружаем все совпадения…'), findsOneWidget);
+        resume.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Выбрано — 0'), findsOneWidget);
+      },
+    );
+
+    for (final changeFilter in [false, true]) {
+      testWidgets(
+        'selection waits for overlapping pages beyond the row limit, filter change=$changeFilter',
+        (tester) async {
+          const page = TsundokuApi.libraryPageSize;
+          const total = 10 * page + 1;
+          final resume = Completer<void>();
+          final offsets = <int>[];
+          api.dio.httpClientAdapter = StubAdapter((options) async {
+            if (options.path != '/api/media') return jsonBody([]);
+            final offset = int.parse(
+              options.queryParameters['offset']?.toString() ?? '0',
+            );
+            offsets.add(offset);
+            if (offset == page) await resume.future;
+            return jsonBody([
+              for (var i = offset; i < offset + page && i < total; i++)
+                {
+                  'id': i == page ? '0' : i.toString(),
+                  'title': 'Book $i',
+                  'type': i == 1 ? 'game' : 'book',
+                  'status': i.isEven ? 1 : 0,
+                  'createdAt': '2026-01-01T00:00:00Z',
+                },
+            ])..headers['x-total-count'] = ['$total'];
+          });
+          await pumpHome(tester, listsChanged: () {}, sharedLibrary: true);
+          await tester.tap(find.byKey(const ValueKey('library-select')));
+          await tester.pump();
+          await tester.tap(find.byKey(const ValueKey('selection-all')));
+          await tester.pump();
+          expect(find.text('Загружаем все совпадения…'), findsOneWidget);
+          if (changeFilter) {
+            await container
+                .read(uiSettingsProvider.notifier)
+                .setStatusFilter('1');
+            await tester.pump();
+          }
+          resume.complete();
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Выбрано — ${changeFilter ? 0 : total - 1}'),
+            findsOneWidget,
+          );
+          if (!changeFilter) {
+            await container
+                .read(uiSettingsProvider.notifier)
+                .setDefaultGroupBy('type');
+            await tester.pumpAndSettle();
+            final books = find.byKey(
+              const ValueKey<(String, Key)>((
+                'section',
+                ValueKey(('type', 'book')),
+              )),
+            );
+            await tester.tap(books);
+            await tester.pumpAndSettle();
+            expect(find.text('Выбрано — 1'), findsOneWidget);
+          }
+          expect(offsets, [for (var i = 0; i < total; i += page) i]);
+          expect(find.byType(MediaCard).evaluate().length, lessThan(100));
+          expect(api.writes, isEmpty);
+        },
+      );
+    }
 
     testWidgets('excludes groups and drops only IDs hidden by filters', (
       tester,

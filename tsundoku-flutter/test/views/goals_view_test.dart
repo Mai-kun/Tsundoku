@@ -257,7 +257,9 @@ void main() {
     await tester.tap(find.text('${year + 2}'));
     await tester.pumpAndSettle();
     expect(requests.last, year + 2);
-    await tester.tap(find.text('${year + 2}'));
+    final selectedYear = find.widgetWithText(ChoiceChip, '${year + 2}');
+    expect(tester.widget<ChoiceChip>(selectedYear).selected, isTrue);
+    await tester.tap(selectedYear);
     await tester.pumpAndSettle();
     expect(find.byType(YearPicker), findsOneWidget);
   });

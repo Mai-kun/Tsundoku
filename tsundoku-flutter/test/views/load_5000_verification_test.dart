@@ -613,8 +613,10 @@ void main() {
       'Книги',
       'Все',
     ]) {
-      await tester.tap(find.text(catLabel).first);
+      final category = find.widgetWithText(ChoiceChip, catLabel);
+      await tester.tap(category);
       await tester.pump();
+      expect(tester.widget<ChoiceChip>(category).selected, isTrue);
     }
     await tester.pumpAndSettle();
     genreBarSw.stop();

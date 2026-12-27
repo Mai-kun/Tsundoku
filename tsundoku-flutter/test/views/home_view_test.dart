@@ -654,7 +654,14 @@ void main() {
     );
     addTearDown(container.dispose);
     await pumpHome(tester);
-    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.tap(
+      find
+          .ancestor(
+            of: find.byIcon(LucideIcons.clock3),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 м'));
     await tester.pumpAndSettle();
@@ -718,7 +725,14 @@ void main() {
     tester,
   ) async {
     await pumpHome(tester, category: 'game');
-    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.tap(
+      find
+          .ancestor(
+            of: find.byIcon(LucideIcons.clock3),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 м'));
     await tester.pumpAndSettle();
@@ -928,7 +942,14 @@ void main() {
         );
         expect(tester.getRect(finder).right, lessThanOrEqualTo(288));
       }
-      await tester.tap(find.byIcon(LucideIcons.clock3));
+      await tester.tap(
+        find
+            .ancestor(
+              of: find.byIcon(LucideIcons.clock3),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(TsundokuTextField), findsNWidgets(2));

@@ -8,9 +8,9 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
 import '../../../shared/types/models.dart';
-import '../../../shared/ui/button.dart';
-import '../relation_grid.dart';
 import '../detail_types.dart';
+import '../relation_grid.dart';
+import '../relation_section.dart';
 
 String recommendationType(MediaDetail media) =>
     media.isAnime == true ? 'anime' : media.type.wire;
@@ -62,6 +62,7 @@ class RecommendationActions extends ConsumerWidget {
   final bool sourcesFailed;
   final VoidCallback onRetrySources;
   final bool requested;
+  final bool empty;
   final bool loading;
   final bool failed;
   final ValueChanged<String> onLoad;
@@ -74,6 +75,7 @@ class RecommendationActions extends ConsumerWidget {
     required this.sourcesFailed,
     required this.onRetrySources,
     required this.requested,
+    required this.empty,
     required this.loading,
     required this.failed,
     required this.onLoad,
@@ -84,47 +86,39 @@ class RecommendationActions extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final labels = t.recoFlow;
     final source = availableRecommendationSource(media, sources);
-    final muted = TextStyle(color: TsundokuTheme.of(context).textMuted);
     if (ref.watch(offlineModeProvider).isOffline) {
-      return Text(labels.offline, style: muted);
+      return RelationActions(message: labels.offline);
     }
-    if (sourcesPending) return Text(t.common.loading, style: muted);
+    if (sourcesPending) return RelationActions(message: t.common.loading);
     if (sourcesFailed) {
-      return Wrap(
-        spacing: Workspace.related,
-        runSpacing: Workspace.related,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(labels.sourcesFailed, style: muted),
-          TsundokuButton(
-            size: ButtonSize.sm,
-            onPressed: onRetrySources,
-            child: Text(t.common.retry),
-          ),
-        ],
+      return RelationActions(
+        label: t.common.retry,
+        onPressed: onRetrySources,
+        message: labels.sourcesFailed,
+        error: true,
       );
     }
-    if (source == null) return Text(labels.unavailable, style: muted);
-    return Wrap(
-      spacing: Workspace.related,
-      runSpacing: Workspace.related,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        TsundokuButton(
-          size: ButtonSize.sm,
-          loading: loading,
-          onPressed: () => onLoad(source.id),
-          child: Text(
-            requested
-                ? labels.refresh(source: source.name)
-                : labels.load(source: source.name),
-          ),
-        ),
-        if (failed)
-          Semantics(liveRegion: true, child: Text(labels.failed, style: muted))
-        else if (!loading && !requested)
-          Text(labels.notLoaded, style: muted),
-      ],
+    if (source == null) return RelationActions(message: labels.unavailable);
+    String? message;
+    if (!loading) {
+      if (failed) {
+        message = labels.failed;
+      } else if (!requested) {
+        message = labels.notLoaded;
+      } else if (empty) {
+        message = t.detail.noRecommendations;
+      }
+    }
+    return RelationActions(
+      label: loading
+          ? t.common.loading
+          : requested
+          ? labels.refresh(source: source.name)
+          : labels.load(source: source.name),
+      loading: loading,
+      onPressed: () => onLoad(source.id),
+      error: failed,
+      message: message,
     );
   }
 }
@@ -132,14 +126,12 @@ class RecommendationActions extends ConsumerWidget {
 class RecommendationsTab extends ConsumerWidget {
   final List<RecommendationItem> items;
   final Widget? controls;
-  final bool showEmpty;
   final ValueChanged<RecommendationItem>? onOpen;
 
   const RecommendationsTab({
     super.key,
     required this.items,
     this.controls,
-    this.showEmpty = true,
     this.onOpen,
   });
 
@@ -148,23 +140,13 @@ class RecommendationsTab extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (controls != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Workspace.field),
-            child: controls,
-          ),
-        if (items.isNotEmpty)
-          _cards(th)
-        else if (showEmpty)
-          Text(
-            t.detail.noRecommendations,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: th.textMuted),
-          ),
-      ],
+    return RelationSection(
+      title: t.detail.tabRecommendations,
+      controls: controls ??
+          (items.isEmpty
+              ? RelationActions(message: t.detail.noRecommendations)
+              : null),
+      results: items.isNotEmpty ? _cards(th) : null,
     );
   }
 

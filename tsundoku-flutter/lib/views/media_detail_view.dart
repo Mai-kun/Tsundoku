@@ -4563,6 +4563,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
               unawaited(st._loadSources());
             },
             requested: requested,
+            empty: rows.isEmpty,
             loading: st._recommendationsLoading,
             failed: st._recommendationsFailed,
             onLoad: (source) => unawaited(
@@ -4574,10 +4575,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             ),
           ),
           onOpen: (rec) => st._openRecommendation(media, rec),
-          showEmpty:
-              requested &&
-              !st._recommendationsLoading &&
-              !st._recommendationsFailed,
           items: [
             for (final r in rows)
               RecommendationItem(

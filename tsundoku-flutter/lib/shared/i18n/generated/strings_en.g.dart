@@ -7601,8 +7601,14 @@ class Translations$mediaDetailUi$relations$en {
 	/// en: 'Try again'
 	String get retry => 'Try again';
 
-	/// en: 'Click the button below to load related titles.'
-	String get loadHint => 'Click the button below to load related titles.';
+	/// en: 'No related titles found.'
+	String get empty => 'No related titles found.';
+
+	/// en: 'Go online to load related titles.'
+	String get offline => 'Go online to load related titles.';
+
+	/// en: 'No enabled source provides related titles for this work.'
+	String get unavailable => 'No enabled source provides related titles for this work.';
 }
 
 // Path: mediaDetailUi.relink
@@ -12032,7 +12038,9 @@ extension on Translations {
 			'mediaDetailUi.relations.relatedSource' => 'Related source',
 			'mediaDetailUi.relations.sourceValue' => ({required String name}) => 'Source: ${name}',
 			'mediaDetailUi.relations.retry' => 'Try again',
-			'mediaDetailUi.relations.loadHint' => 'Click the button below to load related titles.',
+			'mediaDetailUi.relations.empty' => 'No related titles found.',
+			'mediaDetailUi.relations.offline' => 'Go online to load related titles.',
+			'mediaDetailUi.relations.unavailable' => 'No enabled source provides related titles for this work.',
 			'mediaDetailUi.relink.hint' => 'Find the same title in another provider and attach it to this record.',
 			'mediaDetailUi.relink.titlePlaceholder' => 'Title name…',
 			'mediaDetailUi.relink.searchProvider' => 'Search in provider',
@@ -12051,10 +12059,10 @@ extension on Translations {
 			'mediaDetailUi.fillMissing.chapterCount' => 'Chapter Count',
 			'mediaDetailUi.fillMissing.chapters' => ({required int count}) => '${count} ch.',
 			'mediaDetailUi.fillMissing.cast' => 'Cast',
-			'mediaDetailUi.fillMissing.preview' => 'Preview missing fields',
-			'mediaDetailUi.fillMissing.checking' => 'Checking source...',
 			_ => null,
 		} ?? switch (path) {
+			'mediaDetailUi.fillMissing.preview' => 'Preview missing fields',
+			'mediaDetailUi.fillMissing.checking' => 'Checking source...',
 			'mediaDetailUi.fillMissing.allFilled' => '✓ All main fields are already filled.',
 			'mediaDetailUi.fillMissing.noSourceData' => 'no data in source',
 			'mediaDetailUi.fillMissing.willFill' => 'will fill',
@@ -12565,10 +12573,10 @@ extension on Translations {
 			'settingsModal.sources.providerDescriptions.mangadex' => 'Manga and manhwa chapters, volumes and ratings',
 			'settingsModal.sources.providerDescriptions.mangalib' => 'Manga catalog and reader',
 			'settingsModal.sources.providerDescriptions.mangaupdates' => 'Manga and manhwa catalog and ratings',
-			'settingsModal.sources.providerDescriptions.openlibrary' => 'Book catalog and reader ratings',
-			'settingsModal.sources.providerDescriptions.rawg' => 'Video game catalog and ratings',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.sources.providerDescriptions.openlibrary' => 'Book catalog and reader ratings',
+			'settingsModal.sources.providerDescriptions.rawg' => 'Video game catalog and ratings',
 			'settingsModal.sources.providerDescriptions.shikimori' => 'Anime and manga catalog with community ratings',
 			'settingsModal.sources.providerDescriptions.simkl' => 'Tracking and ratings for anime, films and TV series',
 			'settingsModal.sources.providerDescriptions.sociallib' => 'Combined MangaLib, RanobeLib and AnimeLib catalogs',
@@ -13079,10 +13087,10 @@ extension on Translations {
 			'stats.taste.traits.psychological_depth' => 'Psychological depth',
 			'stats.taste.traits.pure_enthusiasm' => 'Pure enthusiasm',
 			'stats.taste.traits.rich_imagination' => 'Rich imagination',
-			'stats.taste.traits.sakuga_lover' => 'Sakuga lover',
-			'stats.taste.traits.season_binger' => 'Season binger',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.traits.sakuga_lover' => 'Sakuga lover',
+			'stats.taste.traits.season_binger' => 'Season binger',
 			'stats.taste.traits.serial_enthusiast' => 'Serial enthusiast',
 			'stats.taste.traits.stress_free_comfort' => 'Stress-free comfort',
 			'stats.taste.traits.studio_connoisseur' => 'Studio connoisseur',

@@ -3920,7 +3920,9 @@ class _Translations$mediaDetailUi$relations$ru extends Translations$mediaDetailU
 	@override String get relatedSource => 'Источник связанных';
 	@override String sourceValue({required String name}) => 'Источник: ${name}';
 	@override String get retry => 'Попробовать снова';
-	@override String get loadHint => 'Нажмите кнопку ниже, чтобы загрузить связанные произведения.';
+	@override String get empty => 'Связанные произведения не найдены.';
+	@override String get offline => 'Для загрузки связанных произведений выйдите из автономного режима.';
+	@override String get unavailable => 'Среди включённых источников нет связанных произведений для этого тайтла.';
 }
 
 // Path: mediaDetailUi.relink
@@ -7033,7 +7035,9 @@ extension on TranslationsRu {
 			'mediaDetailUi.relations.relatedSource' => 'Источник связанных',
 			'mediaDetailUi.relations.sourceValue' => ({required String name}) => 'Источник: ${name}',
 			'mediaDetailUi.relations.retry' => 'Попробовать снова',
-			'mediaDetailUi.relations.loadHint' => 'Нажмите кнопку ниже, чтобы загрузить связанные произведения.',
+			'mediaDetailUi.relations.empty' => 'Связанные произведения не найдены.',
+			'mediaDetailUi.relations.offline' => 'Для загрузки связанных произведений выйдите из автономного режима.',
+			'mediaDetailUi.relations.unavailable' => 'Среди включённых источников нет связанных произведений для этого тайтла.',
 			'mediaDetailUi.relink.hint' => 'Найдите тот же тайтл в другом провайдере и привяжите его к этой записи.',
 			'mediaDetailUi.relink.titlePlaceholder' => 'Название тайтла…',
 			'mediaDetailUi.relink.searchProvider' => 'Искать в сервисе',
@@ -7052,10 +7056,10 @@ extension on TranslationsRu {
 			'mediaDetailUi.fillMissing.chapterCount' => 'Количество глав',
 			'mediaDetailUi.fillMissing.chapters' => ({required int count}) => '${count} гл.',
 			'mediaDetailUi.fillMissing.cast' => 'Актёры',
-			'mediaDetailUi.fillMissing.preview' => 'Предпросмотр данных',
-			'mediaDetailUi.fillMissing.checking' => 'Проверка источника...',
 			_ => null,
 		} ?? switch (path) {
+			'mediaDetailUi.fillMissing.preview' => 'Предпросмотр данных',
+			'mediaDetailUi.fillMissing.checking' => 'Проверка источника...',
 			'mediaDetailUi.fillMissing.allFilled' => '✓ Все основные поля тайтла уже заполнены.',
 			'mediaDetailUi.fillMissing.noSourceData' => 'нет данных в источнике',
 			'mediaDetailUi.fillMissing.willFill' => 'будет заполнено',
@@ -7566,10 +7570,10 @@ extension on TranslationsRu {
 			'settingsModal.sources.keyMissing' => 'Ключ не задан',
 			'settingsModal.sources.keyRequired' => 'Требуется API ключ',
 			'settingsModal.sources.kindApi' => 'Официальные API',
-			'settingsModal.sources.kindScrapers' => 'Веб-парсеры сайтов',
-			'settingsModal.sources.noKeyRequired' => 'Ключ не требуется',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.sources.kindScrapers' => 'Веб-парсеры сайтов',
+			'settingsModal.sources.noKeyRequired' => 'Ключ не требуется',
 			'settingsModal.sources.offline.activeBadge' => '✓ Активно (0.3 мс)',
 			'settingsModal.sources.offline.confirmDeleteBtn' => 'Удалить',
 			'settingsModal.sources.offline.dbDisableTitle' => 'Отключить эту базу из поиска',
@@ -8080,10 +8084,10 @@ extension on TranslationsRu {
 			'timeBudget.applyCustomTime' => 'Применить',
 			'timeBudget.customTimePlaceholder' => 'Время…',
 			'timeBudget.emptyHint' => ({required String timeLabel}) => 'За ${timeLabel} не нашлось подходящих тайтлов. Выберите больше времени или добавьте более короткие тайтлы.',
-			'timeBudget.emptyTitle' => 'Ничего не подошло',
-			'timeBudget.filterTitle' => 'Сколько есть времени?',
 			_ => null,
 		} ?? switch (path) {
+			'timeBudget.emptyTitle' => 'Ничего не подошло',
+			'timeBudget.filterTitle' => 'Сколько есть времени?',
 			'timeBudget.options.all' => 'Все',
 			'timeBudget.options.h1' => '1 ч',
 			'timeBudget.options.h1_5' => '1.5 ч',

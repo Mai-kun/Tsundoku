@@ -61,6 +61,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final int? scoreValue;
   final bool ratingOpen;
   final bool ratingBusy;
+  final bool waitingForDetail;
   final Object? ratingError;
   final VoidCallback onRatingOpen;
   final VoidCallback onRatingClose;
@@ -112,6 +113,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
     required this.scoreValue,
     required this.ratingOpen,
     this.ratingBusy = false,
+    this.waitingForDetail = false,
     this.ratingError,
     required this.onRatingOpen,
     required this.onRatingClose,
@@ -169,8 +171,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
   late final AnimationController _ratingMotion;
   bool _ratingPinned = false;
 
+  bool get _canRate => !widget.waitingForDetail && !widget.ratingBusy;
+
   void _pinRating() {
-    if (widget.ratingBusy) return;
+    if (!_canRate) return;
     if (_ratingPinned && widget.ratingOpen) {
       widget.onRatingHide();
       return;
@@ -180,7 +184,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
   }
 
   void _enterRating() {
-    if (!widget.ratingBusy) widget.onRatingOpen();
+    if (_canRate) widget.onRatingOpen();
   }
 
   void _leaveRating() {
@@ -230,6 +234,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
   void _dismissRating() {
     _ratingPinned = false;
     _ratingPortal.hide();
+    _ratingMotion.reset();
     widget.onRatingHide();
   }
 
@@ -847,6 +852,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
           (size.width - 288).clamp(0.0, size.width),
         );
         final inset = offset.clamp(0.0, size.height);
+        final inactive = !widget.ratingOpen || !_canRate;
         return Align(
           alignment: above ? Alignment.bottomRight : Alignment.topRight,
           child: Padding(
@@ -855,9 +861,13 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
               top: above ? Workspace.related : inset,
               bottom: above ? inset : Workspace.related,
             ),
-            child: IgnorePointer(
-              ignoring: !widget.ratingOpen || widget.ratingBusy,
-              child: TapRegion(
+            child: ExcludeSemantics(
+              excluding: inactive,
+              child: ExcludeFocus(
+                excluding: inactive,
+                child: IgnorePointer(
+                  ignoring: inactive,
+                  child: TapRegion(
                 groupId: _ratingPortal,
                 child: MouseRegion(
                   onEnter: (_) => _enterRating(),
@@ -885,6 +895,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
               ),
             ),
           ),
+        ),
+        ),
         );
       },
       child: TapRegion(
@@ -904,6 +916,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
               key: const ValueKey('personal-rating'),
               iconOnly: true,
               loading: widget.ratingBusy,
+              disabled: widget.waitingForDetail,
               onPressed: _pinRating,
               child: hasScore
                   ? Text(
@@ -924,7 +937,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar>
     final savedMap = _savedDetailedMap;
     return InkWell(
       borderRadius: BorderRadius.circular(Workspace.panelRadius),
-      onTap: widget.ratingBusy ? null : () {
+      onTap: !_canRate ? null : () {
         _ratingPinned = true;
         setState(() {
           _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
@@ -1796,6 +1809,7 @@ class _ScoreButton extends StatelessWidget {
           size: ButtonSize.icon,
           autofocus: state._ratingPinned && (selected || (value == 1 && state.widget.scoreValue == null)),
           onPressed: () {
+            if (!state.widget.ratingOpen || !state._canRate) return;
             unawaited(state.widget.onSetScore(value));
             state.widget.onRatingHide();
           },

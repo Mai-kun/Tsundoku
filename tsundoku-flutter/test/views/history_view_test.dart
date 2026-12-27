@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -196,6 +197,48 @@ Future<void> pumpHistoryView(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('Chronicle intersects media category and started titles', (
+    tester,
+  ) async {
+    final t = translationsFor(Locale.ru);
+    final api = _StubHistoryApi(
+      onGetMedia: () async => [
+        ..._sampleMedia(),
+        _makeItem(
+          id: 'ongoing',
+          title: 'Unfinished',
+          type: MediaType.game,
+          status: MediaStatus.inProgress,
+          startedAt: '2024-05-10T12:00:00Z',
+        ),
+      ],
+    );
+    await pumpHistoryView(tester, api: api);
+    await tester.pumpAndSettle();
+    final started = find.text(t.views.includeInProgress);
+    expect(find.text('Unfinished'), findsNothing);
+    await tester.tap(find.text(t.navigation.game));
+    await tester.pumpAndSettle();
+    expect(find.text('Elden Ring'), findsWidgets);
+    expect(find.text('Sousou no Frieren'), findsNothing);
+    await tester.tap(started);
+    await tester.pumpAndSettle();
+    expect(find.text('Unfinished'), findsWidgets);
+    await tester.tap(find.text(t.navigation.anime));
+    await tester.pumpAndSettle();
+    expect(find.text('Unfinished'), findsNothing);
+    expect(find.text('Elden Ring'), findsNothing);
+    expect(find.text('Sousou no Frieren'), findsWidgets);
+    await tester.tap(find.text(t.status.all));
+    await tester.pumpAndSettle();
+    expect(find.text('Elden Ring'), findsWidgets);
+    expect(find.text('Unfinished'), findsWidgets);
+    await tester.tap(started);
+    await tester.pumpAndSettle();
+    expect(find.text('Unfinished'), findsNothing);
+    expect(find.text('Sousou no Frieren'), findsWidgets);
   });
 
   testWidgets('pages two completions without duplicating work navigation', (
@@ -445,22 +488,57 @@ void main() {
   );
 
   testWidgets('вкладка активность: фильтр по дате и сброс', (tester) async {
-    String? queriedDate;
+    final queries = <String?>[];
     final api = _StubHistoryApi(
       onGetHistoryEvents: (date) async {
-        queriedDate = date;
-        return _sampleEvents();
+        queries.add(date);
+        final events = _sampleEvents();
+        return date == null ? events : [events.first];
       },
     );
-
-    await pumpHistoryView(tester, api: api);
+    final t = translationsFor(Locale.ru);
+    String? opened;
+    await pumpHistoryView(
+      tester,
+      api: api,
+      onOpenMedia: (id) => opened = id,
+    );
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Активность'));
+    await tester.tap(find.text(t.views.tabActivity));
     await tester.pumpAndSettle();
-
-    expect(find.text('Фильтр по дате'), findsOneWidget);
-    expect(queriedDate, isNull);
+    final filter = find.text(t.views.filterByDate);
+    expect(filter, findsOneWidget);
+    expect(queries, [null]);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(DatePickerDialog);
+    final initial = tester.widget<DatePickerDialog>(dialog).initialDate!;
+    final day = initial.day == 15 ? 16 : 15;
+    final date = DateTime(initial.year, initial.month, day);
+    final iso = date.toIso8601String().split('T').first;
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('$day')).hitTestable(),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(queries, [null, iso]);
+    expect(find.text('Sousou no Frieren'), findsNothing);
+    await tester.tap(find.text('Elden Ring'));
+    expect(opened, 'm1');
+    await tester.tap(find.text(iso));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DatePickerDialog>(dialog).initialDate, date);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(queries, [null, iso]);
+    await tester.tap(find.text(t.views.resetDate));
+    await tester.pumpAndSettle();
+    expect(queries, [null, iso, null]);
+    expect(find.text('Sousou no Frieren'), findsOneWidget);
+    expect(filter, findsOneWidget);
+    expect(find.text(t.views.resetDate), findsNothing);
   });
 
   testWidgets('вкладка активность: полная очистка истории', (tester) async {

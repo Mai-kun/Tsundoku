@@ -358,19 +358,20 @@ Future<void> _pumpGroup(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: adapter.includeGallery
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [child!, const ImageLightbox()],
-                )
-              : child!,
+          child: child!,
         ),
         home: Scaffold(
-          body: FranchiseGroupDetailView(
-            franchiseId: 'group-1',
-            onBack: () {},
-            onLibraryChanged: () {},
-            onOpenMember: onOpenMember ?? (_) {},
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              FranchiseGroupDetailView(
+                franchiseId: 'group-1',
+                onBack: () {},
+                onLibraryChanged: () {},
+                onOpenMember: onOpenMember ?? (_) {},
+              ),
+              if (adapter.includeGallery) const ImageLightbox(),
+            ],
           ),
         ),
       ),

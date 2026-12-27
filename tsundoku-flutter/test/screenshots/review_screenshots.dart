@@ -67,20 +67,25 @@ Future<void> _captureReview(
       await snapshot(name);
       return;
     }
-    final p = scrolls.first;
-    p.jumpTo(p.minScrollExtent);
-    await settle(tester);
-    for (int i = 1; ; i++) {
-      await snapshot('$name-${i.toString().padLeft(2, "0")}');
-      if (p.extentAfter < 1) break;
-      expect(i, lessThan(80), reason: 'Unbounded scroll in $name');
-      p.jumpTo(
-        math.min(p.pixels + p.viewportDimension * .9, p.maxScrollExtent),
-      );
+    // A detail sidebar and the main article scroll independently.
+    for (final (index, p) in scrolls.indexed) {
+      if (!(p.context.notificationContext?.mounted ?? false)) continue;
+      final section = index == 0 ? name : '$name-pane-${index + 1}';
+      p.jumpTo(p.minScrollExtent);
       await settle(tester);
+      for (int i = 1; ; i++) {
+        if (index == 0 || i > 1)
+          await snapshot('$section-${i.toString().padLeft(2, "0")}');
+        if (p.extentAfter < 1) break;
+        expect(i, lessThan(80), reason: 'Unbounded scroll in $name');
+        p.jumpTo(
+          math.min(p.pixels + p.viewportDimension * .9, p.maxScrollExtent),
+        );
+        await settle(tester);
+      }
+      p.jumpTo(p.minScrollExtent);
+      await tester.pump();
     }
-    p.jumpTo(p.minScrollExtent);
-    await tester.pump();
   }
 
   final dynamic router = tester.state(

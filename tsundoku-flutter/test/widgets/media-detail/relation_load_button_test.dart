@@ -35,7 +35,75 @@ class _RelationApi extends TsundokuApi {
       ];
 }
 
+class _RetryApi extends _RelationApi {
+  int attempts = 0;
+
+  @override
+  Future<List<SourceInfo>> getSources({bool forceRefresh = false}) async {
+    if (++attempts == 1) throw StateError('provider list unavailable');
+    final template = (await super.getSources()).single;
+    return [
+      for (final name in ['Kitsu', 'AniList'])
+        template.copyWith(
+          id: name.toLowerCase(),
+          name: name,
+          mediaTypes: const ['manga'],
+        ),
+    ];
+  }
+}
+
 void main() {
+  testWidgets('source retry restores selection and requests the chosen provider', (
+    tester,
+  ) async {
+    final t = i18n.translationsFor(i18n.Locale.en);
+    final api = _RetryApi();
+    final calls = <(String, bool)>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          i18n.tProvider.overrideWithValue(t),
+        ],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: RelationLoadButton(
+              media: MediaItem.fromJson({
+                'id': 'm1',
+                'type': 'manga',
+                'title': 'First',
+                'status': 1,
+                'createdAt': '2024-01-01T00:00:00Z',
+                'externalSource': 'anilist',
+              }),
+              kind: 'related',
+              currentSource: null,
+              loading: false,
+              onLoad: (source, {force = false}) => calls.add((source, force)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(t.recoFlow.sourcesFailed), findsOneWidget);
+    expect(calls, isEmpty);
+    await tester.tap(find.text(t.common.retry));
+    await tester.pumpAndSettle();
+    expect(api.attempts, 2);
+    final labels = t.mediaDetailUi.relations;
+    await tester.tap(find.text(labels.sourceValue(name: 'AniList')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kitsu'));
+    await tester.pumpAndSettle();
+    expect(calls, [('kitsu', true)]);
+    expect(find.text(labels.sourceValue(name: 'Kitsu')), findsOneWidget);
+    expect(find.text(t.recoFlow.sourcesFailed), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('relation cards stay aligned and open by click and keyboard', (
     tester,
   ) async {

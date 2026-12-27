@@ -74,8 +74,9 @@ Future<void> _captureReview(
       p.jumpTo(p.minScrollExtent);
       await settle(tester);
       for (int i = 1; ; i++) {
-        if (index == 0 || i > 1)
+        if (index == 0 || i > 1) {
           await snapshot('$section-${i.toString().padLeft(2, "0")}');
+        }
         if (p.extentAfter < 1) break;
         expect(i, lessThan(80), reason: 'Unbounded scroll in $name');
         p.jumpTo(

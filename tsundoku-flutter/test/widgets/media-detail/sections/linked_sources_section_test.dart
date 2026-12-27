@@ -121,8 +121,9 @@ void main() {
           '/linked-sources': (request) {
             if (request.method == 'DELETE') {
               removed.add(request.uri.path);
-              if (removed.length == 1)
+              if (removed.length == 1) {
                 return jsonBody({'detail': 'Unavailable'}, 503);
+              }
               return jsonBody([]);
             }
             return jsonBody([

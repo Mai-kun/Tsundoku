@@ -13,6 +13,7 @@ import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart'
     show serverSessionNavigatorKeyProvider;
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -82,6 +83,7 @@ class _InMemoryConnectionsStorage implements ServerConnectionsStorage {
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
+  final failOnce = <String>{};
   Future<void>? tokenListGate;
   Future<void>? revokeGate;
   Future<void>? policySaveGate;
@@ -115,6 +117,15 @@ class _CapturingAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final path = options.path;
+    if (failOnce.remove('${options.method} $path')) {
+      return ResponseBody.fromString(
+        '{"detail":"fixture unavailable"}',
+        503,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
 
     if (path.contains('/api/settings/auth-policy')) {
       if (options.method == 'PUT') {
@@ -265,6 +276,80 @@ void main() {
 
   tearDown(() {
     platformService = prevPlatform;
+  });
+
+  testWidgets('retry policy and token failures independently before editing', (
+    tester,
+  ) async {
+    final t = app.translationsFor(app.Locale.ru);
+    final adapter = _CapturingAdapter()
+      ..failOnce.addAll({
+        'GET /api/settings/auth-policy',
+        'GET /api/settings/api-tokens',
+      });
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    final retry = find.text(t.common.retry);
+    final create = find.text(t.settingsModal.apiTokens.createButton);
+    expect(retry, findsNWidgets(2));
+    expect(create, findsNothing);
+    await tester.tap(retry.first);
+    await tester.pumpAndSettle();
+    expect(retry, findsOneWidget);
+    expect(adapter.tokenListReads, 1);
+    expect(create, findsNothing);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(adapter.tokenListReads, 2);
+    expect(retry, findsNothing);
+    expect(create.hitTestable(), findsOneWidget);
+    expect(find.text('Home Assistant'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('cancel token drafts and revocation without writing', (
+    tester,
+  ) async {
+    final labels = app.translationsFor(app.Locale.ru).settingsModal.apiTokens;
+    final adapter = _CapturingAdapter();
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    Future<void> tap(Finder control) async {
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text(labels.createButton));
+    final generate = find.ancestor(
+      of: find.text(labels.generateSubmit),
+      matching: find.bySubtype<ElevatedButton>(),
+    );
+    expect(tester.widget<ElevatedButton>(generate).onPressed, isNull);
+    await tester.enterText(find.byType(TextField).first, 'Discard draft');
+    await tester.pumpAndSettle();
+    await tap(find.text(labels.ruleAllowList));
+    await tap(generate);
+    expect(find.text(labels.scopesValidationError), findsOneWidget);
+    await tap(find.text(labels.cancel));
+    expect(find.text(labels.modalTitle), findsNothing);
+    await tap(find.byKey(const ValueKey('edit-token-tok-1')));
+    await tester.enterText(find.byType(TextField).first, 'Discard rename');
+    await tap(find.text(labels.cancel));
+    expect(find.text('Discard rename'), findsNothing);
+    await tap(find.byKey(const ValueKey('revoke-token-tok-1')));
+    expect(find.text(labels.revokeConfirmTitle), findsOneWidget);
+    await tap(find.text(labels.cancel));
+    expect(find.text(labels.revokeConfirmTitle), findsNothing);
+    expect(find.text('Home Assistant'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+    expect(adapter.tokensList.single['name'], 'Home Assistant');
   });
 
   testWidgets('empty token list keeps documentation and creation accessible', (
@@ -634,6 +719,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('В профиле нет API-токена'), findsOneWidget);
+      final labels = app.translationsFor(app.Locale.ru).settingsModal.apiTokens;
+      await tester.tap(find.text(labels.cancel));
+      await tester.pumpAndSettle();
+      expect(find.text(labels.selfLockoutTitle), findsNothing);
+      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+      expect(adapter.authRequirementMode, 'public_ip_only');
+      expect(container.read(apiTokenProvider), isNull);
+      await tester.tap(find.byKey(const ValueKey('auth-policy-always')));
+      await tester.pumpAndSettle();
       final oldNavigator = container.read(serverSessionNavigatorKeyProvider);
       await tester.tap(find.text('Создать токен и привязать к профилю'));
       await tester.pumpAndSettle();

@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/features/lists/create_list_modal.dart';
 import 'package:tsundoku_flutter/features/lists/smart_list_builder.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 
@@ -256,6 +257,25 @@ void main() {
     expect(closed, isTrue);
   });
 
+  testWidgets('cancel list draft leaves the server untouched', (tester) async {
+    final adapter = _CapturingAdapter();
+    var closed = false;
+    await tester.pumpWidget(
+      _buildSubject(
+        isOpen: true,
+        adapter: adapter,
+        onClose: () => closed = true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Unsubmitted');
+    final labels = translationsFor(Locale.ru).views.listModal;
+    await tester.tap(find.text(labels.cancel));
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+    expect(adapter.lastRequest, isNull);
+  });
+
   group('server smart preview', () {
     Future<void> open(
       WidgetTester tester,
@@ -312,6 +332,90 @@ void main() {
       expect(sent['limit'], 510);
       expect(find.text('Сейчас подходит: 501 тайтл'), findsOneWidget);
       await tester.tap(find.text('Сохранить'));
+      await tester.pumpAndSettle();
+      expect(adapter.lastRequest!.method, 'PUT');
+      final payload = adapter.lastBody as Map<String, dynamic>;
+      expect(jsonDecode(payload['smartQueryJson'] as String), sent);
+    });
+
+    testWidgets('entered smart rules match both preview and saved query', (
+      tester,
+    ) async {
+      final adapter = _CapturingAdapter();
+      final t = translationsFor(Locale.ru).views;
+      await open(tester, adapter, rules: '{}');
+      await _waitForPreview(tester);
+      final builder = find.byType(SmartListBuilder);
+      Finder within(Finder child) =>
+          find.descendant(of: builder, matching: child);
+      final fields = within(find.byType(TextField));
+      final menus = within(find.byType(DropdownButtonFormField<String>));
+      Future<void> tap(Finder control) async {
+        await tester.ensureVisible(control);
+        await tester.pumpAndSettle();
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> pick(int index, String label) async {
+        await tap(menus.at(index));
+        await tester.tap(find.text(label).hitTestable().last);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(within(find.byType(FilterChip)).at(6));
+      await pick(0, t.smartReleaseStatusFinished);
+      final unrated = within(find.byType(CheckboxListTile));
+      await tap(unrated);
+      await _waitForPreview(tester);
+      expect(adapter.previews.last.data['onlyUnrated'], isTrue);
+      await tap(unrated);
+      const inputs = [
+        '7',
+        '8.5',
+        '110',
+        '12',
+        '200',
+        '55',
+        '1985',
+        '2005',
+        'Writer',
+        '37',
+      ];
+      expect(fields, findsNWidgets(inputs.length));
+      for (var index = 0; index < inputs.length; index++) {
+        final field = fields.at(index);
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, inputs[index]);
+        await tester.pump();
+      }
+      await pick(1, t.smartSortTitle);
+      await pick(2, t.smartSortAsc);
+      await _waitForPreview(tester);
+      final sent = adapter.previews.last.data as Map<String, dynamic>;
+      final expected = {
+        'statuses': [0],
+        'releaseStatus': 'FINISHED',
+        'onlyUnrated': null,
+        'minScore': 7,
+        'minExternalRating': 8.5,
+        'maxDurationMinutes': 110,
+        'maxEpisodes': 12,
+        'maxPages': 200,
+        'maxChapters': 55,
+        'releaseYearFrom': 1985,
+        'releaseYearTo': 2005,
+        'creatorContains': 'Writer',
+        'sortBy': 'title',
+        'sortOrder': 'asc',
+        'limit': 37,
+      };
+      for (final entry in expected.entries) {
+        expect(sent[entry.key], entry.value, reason: entry.key);
+      }
+      final save = translationsFor(Locale.ru).common.save;
+      await tester.tap(find.widgetWithText(FilledButton, save));
       await tester.pumpAndSettle();
       expect(adapter.lastRequest!.method, 'PUT');
       final payload = adapter.lastBody as Map<String, dynamic>;

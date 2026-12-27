@@ -123,6 +123,23 @@ void main() {
       find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true),
       findsOneWidget,
     );
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true),
+    );
+    await tester.pumpAndSettle();
+    final deletion = adapter.seen.singleWhere((r) => r.method == 'DELETE');
+    expect(deletion.path, '/api/lists/l1/items/m1');
+    expect(
+      find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true),
+      findsNothing,
+    );
+    expect(container.read(toastStoreProvider).single.type, ToastType.success);
+    final writes = adapter.seen.where((r) => r.method != 'GET');
+    expect(writes, hasLength(1));
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(writes, hasLength(1));
   });
 
   testWidgets('toggle: POST add → тост «Добавлено в список»', (tester) async {

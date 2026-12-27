@@ -169,7 +169,9 @@ void main() {
     Future<void> pumpNotes(
       WidgetTester tester, {
       required String? notes,
+      List<String>? writes,
     }) async {
+      var current = notes;
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -178,7 +180,16 @@ void main() {
           child: MaterialApp(
             home: Material(
               child: SingleChildScrollView(
-                child: NotesSection(notes: notes, onSave: (_) async => true),
+                child: StatefulBuilder(
+                  builder: (context, update) => NotesSection(
+                    notes: current,
+                    onSave: (value) async {
+                      writes?.add(value);
+                      update(() => current = value);
+                      return true;
+                    },
+                  ),
+                ),
               ),
             ),
           ),
@@ -216,6 +227,24 @@ void main() {
       await tester.tap(find.byTooltip('Отмена'));
       await tester.pumpAndSettle();
       expect(editor, findsNothing);
+    });
+
+    testWidgets('clearing a saved note restores the empty panel', (
+      tester,
+    ) async {
+      final writes = <String>[];
+      await pumpNotes(tester, notes: 'Saved note', writes: writes);
+      await tester.tap(find.text('Saved note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Сохранить'));
+      await tester.pumpAndSettle();
+
+      expect(writes, ['']);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Saved note'), findsNothing);
+      expect(find.textContaining('У вас пока нет личных заметок'), findsOneWidget);
     });
 
     testWidgets('пусто: плейсхолдер и кнопка добавления в заголовке', (

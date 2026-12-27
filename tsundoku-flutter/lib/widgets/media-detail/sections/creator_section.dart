@@ -353,17 +353,15 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     builder: (context, constraints) {
                       final scale =
                           MediaQuery.textScalerOf(context).scale(14) / 14;
-                      final minWidth = (largeStaff ? 180 : 140) * scale;
-                      final columns =
-                          MediaQuery.sizeOf(context).width >= 640 &&
-                              constraints.maxWidth >=
-                                  minWidth * 2 + Workspace.field
-                          ? 2
-                          : 1;
-                      final width =
-                          (constraints.maxWidth -
-                              Workspace.field * (columns - 1)) /
-                          columns;
+                      // A compact list stays a list even on wide screens.
+                      // Reserve room for a portrait and two short text lines.
+                      final grid =
+                          largeStaff &&
+                          widget.staff.length > 1 &&
+                          constraints.maxWidth >= 2 * 148 * scale + Workspace.field;
+                      final width = grid
+                          ? (constraints.maxWidth - Workspace.field) / 2
+                          : constraints.maxWidth;
                       return Wrap(
                         spacing: Workspace.field,
                         runSpacing: Workspace.related,
@@ -495,7 +493,7 @@ class _StaffCard extends StatelessWidget {
           )
         else
           _placeholder(width, height),
-        SizedBox(width: large ? 12 : 10), // gap-3 / gap-2.5
+        SizedBox(width: large ? Workspace.field : Workspace.related),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

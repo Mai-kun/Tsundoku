@@ -256,6 +256,20 @@ void main() {
     expect(center(0).dy, center(1).dy);
     expect(center(2).dx, center(0).dx);
     expect(center(2).dy - center(0).dy, greaterThan(80));
+
+    tester.view.physicalSize = const Size(360, 900);
+    await tester.pumpAndSettle();
+    expect(center(1).dy, center(0).dy);
+    await tester.tap(find.byIcon(LucideIcons.list));
+    await tester.pumpAndSettle();
+    for (var i = 1; i < 5; i++) {
+      expect(center(i).dx, center(0).dx);
+      expect(center(i).dy, greaterThan(center(i - 1).dy));
+    }
+    await tester.tap(find.byIcon(LucideIcons.layoutGrid));
+    await tester.pumpAndSettle();
+    expect(center(1).dy, center(0).dy);
+
     tester.view.physicalSize = const Size(320, 900);
     await tester.pumpAndSettle();
     expect(center(1).dx, center(0).dx);

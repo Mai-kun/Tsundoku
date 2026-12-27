@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
@@ -262,5 +263,27 @@ void main() {
     expect(puckPos.dy, greaterThan(griffithPos.dy));
     expect(judeauPos.dy, closeTo(puckPos.dy, 2.0));
     expect(judeauPos.dx, greaterThan(puckPos.dx + 100));
+
+    await tester.tap(find.byIcon(LucideIcons.list));
+    await tester.pumpAndSettle();
+    final list = [
+      for (final name in ['Guts', 'Casca', 'Griffith', 'Puck', 'Judeau'])
+        tester.getTopLeft(find.text(name)),
+    ];
+    for (var i = 1; i < list.length; i++) {
+      expect(list[i].dx, list.first.dx);
+      expect(list[i].dy, greaterThan(list[i - 1].dy));
+    }
+    await tester.tap(find.byIcon(LucideIcons.layoutGrid));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Casca')), cascaPos);
+
+    tester.view.physicalSize = const Size(320, 900);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Casca')).dy,
+      greaterThan(tester.getTopLeft(find.text('Guts')).dy),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

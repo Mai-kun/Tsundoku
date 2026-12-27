@@ -15,6 +15,8 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/media_cover_placeholder.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/toast_container.dart';
 
@@ -39,8 +41,8 @@ BacklogDeadlineDto _sampleDeadline() {
   );
 }
 
-CalendarScheduleDto _sampleSchedule() {
-  final now = DateTime.now();
+CalendarScheduleDto _sampleSchedule([DateTime? date]) {
+  final now = date ?? DateTime.now();
   final todayStr = DateFormat('yyyy-MM-dd').format(now);
   final tomorrowStr = DateFormat('yyyy-MM-dd')
       .format(now.add(const Duration(days: 1)));
@@ -431,37 +433,168 @@ void main() {
     expect(openedMediaId, 'item-1');
   });
 
+  testWidgets('calendar retries schedule and resets intersecting filters', (
+    tester,
+  ) async {
+    final t = translationsFor(Locale.ru);
+    final now = DateTime(2024, 2, 14);
+    final schedule = _sampleSchedule(now);
+    var calls = 0;
+    await _pumpCalendarView(
+      tester,
+      now: now,
+      api: _StubCalendarApi(
+        onGetBacklogDeadlines: () async => const [],
+        onGetCalendar: (_, _) async {
+          if (++calls == 1) throw ApiError(503);
+          return schedule;
+        },
+      ),
+    );
+    expect(find.text('Dandadan'), findsNothing);
+    await tester.tap(find.text(t.common.retry));
+    await tester.pumpAndSettle();
+    final titles = [
+      for (final day in schedule.days)
+        for (final item in day.items) item.title,
+    ];
+    void visible(List<String> expected) {
+      for (final title in titles) {
+        expect(
+          find.text(title),
+          expected.contains(title) ? findsOneWidget : findsNothing,
+          reason: title,
+        );
+      }
+    }
+
+    Future<void> choose(String id, String label) async {
+      final trigger = find.byWidgetPredicate(
+        (w) => w is TsundokuSelect<String> && w.id == id,
+      );
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).hitTestable().last);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: trigger, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+
+    visible(titles);
+    await choose('calendar-category', t.navigation.anime);
+    visible(['Dandadan', 'One Piece', 'Chainsaw Man Reze Arc']);
+    await choose('calendar-kind', t.views.calendarFilterOnlyRelease);
+    visible(['Chainsaw Man Reze Arc']);
+    await choose('calendar-kind', t.views.calendarFilterOnlyAirDate);
+    visible(['Dandadan']);
+    await choose('calendar-kind', t.views.calendarFilterOnlyAutoRefresh);
+    visible(['One Piece']);
+    await choose('calendar-kind', t.views.calendarFilterNoAutoRefresh);
+    visible(['Dandadan', 'Chainsaw Man Reze Arc']);
+    await choose('calendar-category', t.types.tvshow);
+    visible([]);
+    await tester.tap(find.text(t.views.calendarReset));
+    await tester.pumpAndSettle();
+    visible(titles);
+    expect(find.text(t.views.calendarReset), findsNothing);
+    expect(calls, 2);
+  });
+
   testWidgets('month navigation next/prev and today button', (tester) async {
-    var fetchedFrom = '';
+    final now = DateTime(2024, 2, 14);
+    final ranges = <(String?, String?)>[];
     final api = _StubCalendarApi(
-      onGetCalendar: (from, to) {
-        fetchedFrom = from ?? '';
-        return Future.value(_sampleSchedule());
+      onGetBacklogDeadlines: () async => const [],
+      onGetCalendar: (from, to) async {
+        ranges.add((from, to));
+        return _sampleSchedule(now);
       },
     );
+    await _pumpCalendarView(tester, api: api, now: now);
 
-    await _pumpCalendarView(tester, api: api);
+    Finder month(int number) {
+      final raw = DateFormat.yMMMM('ru').format(DateTime(2024, number));
+      return find.text(raw[0].toUpperCase() + raw.substring(1));
+    }
 
-    final now = DateTime.now();
-    final currentMonthFormat = DateFormat('LLLL yyyy', 'ru').format(now);
-    expect(
-      find.textContaining(
-        currentMonthFormat[0].toUpperCase() + currentMonthFormat.substring(1),
-      ),
-      findsOneWidget,
-    );
-
-    // Next month button (chevronRight)
+    expect(month(2), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.chevronRight));
     await tester.pumpAndSettle();
-    expect(fetchedFrom.isNotEmpty, isTrue);
+    expect(month(3), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+    await tester.pumpAndSettle();
+    expect(month(2), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+    await tester.pumpAndSettle();
+    expect(month(1), findsOneWidget);
+    await tester.tap(month(1));
+    await tester.pumpAndSettle();
+    expect(month(2), findsOneWidget);
+    expect(ranges, [
+      ('2024-02-01', '2024-02-29'),
+      ('2024-03-01', '2024-03-31'),
+      ('2024-02-01', '2024-02-29'),
+      ('2024-01-01', '2024-01-31'),
+      ('2024-02-01', '2024-02-29'),
+    ]);
+    expect(find.text('Dandadan'), findsOneWidget);
+    expect(find.text('Chainsaw Man Reze Arc'), findsNothing);
+    final allDays = translationsFor(Locale.ru).views.calendarAllDays;
+    await tester.tap(find.textContaining(allDays));
+    await tester.pumpAndSettle();
+    expect(find.text('Chainsaw Man Reze Arc'), findsOneWidget);
+  });
 
-    // "Сегодня" button appears and jumps back
-    final todayBtn = find.text('Сегодня');
-    if (todayBtn.evaluate().isNotEmpty) {
-      await tester.tap(todayBtn);
+  testWidgets('calendar cell mode survives remount and day choice moves', (
+    tester,
+  ) async {
+    final now = DateTime(2024, 2, 14);
+    Future<void> show() async {
+      await _pumpCalendarView(
+        tester,
+        now: now,
+        height: 1040,
+        api: _StubCalendarApi(
+          onGetBacklogDeadlines: () async => const [],
+          onGetCalendar: (_, _) async => _sampleSchedule(now),
+        ),
+      );
+      await tester.tap(find.byIcon(LucideIcons.layoutGrid));
       await tester.pumpAndSettle();
     }
+
+    await show();
+    final grid = find.byKey(const ValueKey('calendar-month-grid'));
+    final posters = find.descendant(
+      of: grid,
+      matching: find.byType(MediaCoverPlaceholder),
+    );
+    final icons = find.descendant(
+      of: grid,
+      matching: find.byIcon(LucideIcons.clapperboard),
+    );
+    expect(posters, findsWidgets);
+    await tester.tap(find.byIcon(LucideIcons.layers));
+    await tester.pumpAndSettle();
+    expect(icons, findsWidgets);
+    expect(posters, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await show();
+    expect(icons, findsWidgets);
+    await tester.tap(find.byIcon(LucideIcons.image).first);
+    await tester.pumpAndSettle();
+    expect(posters, findsWidgets);
+    expect(icons, findsNothing);
+    final pane = find.byKey(const ValueKey('calendar-day-events'));
+    Finder inPane(String title) =>
+        find.descendant(of: pane, matching: find.text(title));
+    expect(inPane('Dandadan'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('calendar-day-2024-02-15')));
+    await tester.pumpAndSettle();
+    expect(inPane('Chainsaw Man Reze Arc'), findsOneWidget);
+    expect(inPane('Dandadan'), findsNothing);
   });
 
   testWidgets('switches between Feed and Grid views and selects a date', (

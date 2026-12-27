@@ -304,9 +304,14 @@ void main() {
     'related respects offline mode and keeps cached cards through retry',
     (tester) async {
       final requests = <RequestOptions>[];
+      final details = <RequestOptions>[];
       final failed = Completer<ResponseBody>();
       final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
       dio.httpClientAdapter = StubAdapter((request) {
+        if (request.uri.path == '/api/external/details') {
+          details.add(request);
+          return jsonBody({});
+        }
         if (request.uri.path == '/api/external/relations') {
           requests.add(request);
           if (requests.length == 2) return failed.future;
@@ -386,6 +391,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(labels.loadRelated), findsNothing);
       expect(find.text('Sequel 4'), findsOneWidget);
+      await tapCard(tester, 'Sequel 4');
+      await tester.pumpAndSettle();
+      final preview = tester.widget<RelatedPreviewModal>(
+        find.byType(RelatedPreviewModal),
+      );
+      expect(preview.item?.title, 'Sequel 4');
+      expect(details, isEmpty);
+      expect(requests, hasLength(4));
       await flushTimers(tester);
     },
   );

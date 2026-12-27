@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -23,6 +24,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart'
     show Workspace;
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
@@ -177,14 +179,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     return container;
-  }
-
-  Future<void> openDetailActions(WidgetTester tester) async {
-    final more = find.byKey(const ValueKey('detail-actions-more'));
-    await tester.ensureVisible(more);
-    await tester.pumpAndSettle();
-    await tester.tap(more);
-    await tester.pumpAndSettle();
   }
 
   testWidgets('detail actions open repeat history for this work', (
@@ -2007,6 +2001,261 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('personal rating survives the desktop pointer crossing', (
+    tester,
+  ) async {
+    final scores = <int?>[];
+    await pumpView(
+      tester,
+      handler: (options) {
+        if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+          scores.add((options.data as Map)['score'] as int?);
+        }
+        return jsonBody(mediaPayload({'score': scores.lastOrNull}));
+      },
+    );
+    final anchor = find.ancestor(
+      of: find.descendant(
+        of: find.byType(DetailSidebar),
+        matching: find.byIcon(LucideIcons.star),
+      ),
+      matching: find.byType(TsundokuButton),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    final rect = tester.getRect(anchor);
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    await mouse.down(rect.center);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    final choice = find.text('7').hitTestable();
+    final target = tester.getCenter(choice);
+    final direction = (target.dy - rect.center.dy).sign;
+    // Pause halfway through the gap between the star and the menu.
+    await mouse.moveTo(
+      rect.center + Offset(0, direction * (rect.height + Workspace.related) / 2),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(choice, findsOneWidget);
+    await mouse.moveTo(target);
+    await mouse.down(target);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(scores, [7]);
+    await flushTimers(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('personal rating clear keeps loaded trailer and notes', (
+    tester,
+  ) async {
+    final writes = <Map>[];
+    final container = await pumpView(
+      tester,
+      handler: (options) {
+        if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+          final data = options.data;
+          writes.add(data is String ? jsonDecode(data) as Map : data as Map);
+        }
+        return jsonBody(mediaPayload({
+          'score': writes.isEmpty ? 7 : null,
+          'notes': 'Current note',
+          'trailerVideoId': 'abcdefghijk',
+          'cycleToken': 'attempt-two',
+        }));
+      },
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(DetailSidebar), matching: find.text('7')),
+    );
+    await tester.pumpAndSettle();
+    final clear = find.text('Сбросить');
+    await tester.ensureVisible(clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(writes.single['clearScore'], isTrue);
+    expect(writes.single['clearDetailedScore'], isTrue);
+    expect(writes.single['cycleToken'], 'attempt-two');
+    final detail = container.read(mediaDetailCacheProvider).peek('m1')!;
+    expect(detail.score, isNull);
+    expect(detail.trailerVideoId, 'abcdefghijk');
+    expect(detail.notes, 'Current note');
+    expect(detail.cycleToken, 'attempt-two');
+    await flushTimers(tester);
+  });
+
+  testWidgets('rate every value by touch and keyboard and reload the work', (
+    tester,
+  ) async {
+    final writes = <int>[];
+    ResponseBody server(RequestOptions options) {
+      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+        final body = options.data as Map;
+        if (body.entries.any((e) => e.key.toString().startsWith('clear') && e.value is! bool)) {
+          return jsonBody({'detail': 'Invalid flag'}, 400);
+        }
+        writes.add(body['score'] as int);
+      }
+      return jsonBody(mediaPayload({'score': writes.lastOrNull}));
+    }
+
+    await pumpView(tester, handler: server);
+    final anchor = find.byKey(const ValueKey('personal-rating'));
+    await tester.tap(anchor);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.text('По критериям'), findsNothing);
+    expect(writes, isEmpty);
+    for (var n = 1; n <= 10; n++) {
+      await tester.tap(anchor);
+      await tester.pumpAndSettle();
+      final choice = find.byKey(ValueKey('personal-rating-$n'));
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      if (n == 10) {
+        Focus.of(tester.element(find.descendant(
+          of: choice,
+          matching: find.text('10'),
+        ))).requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      } else {
+        await tester.tap(choice);
+      }
+      await tester.pumpAndSettle();
+      expect(writes.last, n);
+      expect(find.descendant(of: anchor, matching: find.text('$n')), findsOneWidget);
+      expect(choice, findsNothing);
+    }
+    expect(writes, [1,2,3,4,5,6,7,8,9,10]);
+    await flushTimers(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await pumpView(tester, handler: server);
+    expect(find.descendant(of: anchor, matching: find.text('10')), findsOneWidget);
+    await flushTimers(tester);
+  });
+
+  testWidgets('criteria animate, accept a slider edit and persist the average', (
+    tester,
+  ) async {
+    final writes = <Map>[];
+    await pumpView(tester, handler: (options) {
+      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+        writes.add(options.data as Map);
+      }
+      return jsonBody(mediaPayload({}));
+    });
+    await tester.tap(find.byKey(const ValueKey('personal-rating')));
+    await tester.pumpAndSettle();
+    final popup = find.byKey(const ValueKey('rating-surface'));
+    final initial = tester.getSize(popup);
+    await tester.tap(find.text('По критериям'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final intermediate = tester.getSize(popup);
+    await tester.pumpAndSettle();
+    final expanded = tester.getSize(popup);
+    expect(intermediate.height, greaterThan(initial.height));
+    expect(intermediate.height, lessThan(expanded.height));
+    final slider = find.descendant(of: popup, matching: find.byType(Slider)).first;
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(slider);
+    await tester.tapAt(Offset(bar.right - 4, bar.center.dy));
+    await tester.pumpAndSettle();
+    final save = find.descendant(
+      of: popup,
+      matching: find.textContaining('Сохранить ('),
+    );
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(writes.single['score'], 10);
+    expect(jsonDecode(writes.single['detailedScoreJson'] as String), {'story':10});
+    expect(popup, findsNothing);
+    await flushTimers(tester);
+  });
+
+  testWidgets('clearing one criterion and saving criteria alone retains the score', (
+    tester,
+  ) async {
+    final writes = <Map>[];
+    final container = await pumpView(tester, handler: (options) {
+      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+        writes.add(options.data as Map);
+      }
+      return jsonBody(mediaPayload({
+        'score': 4,
+        'detailedScoreJson': '{"story":7,"visuals":9}',
+      }));
+    });
+    final anchor = find.byKey(const ValueKey('personal-rating'));
+    await tester.tap(anchor);
+    await tester.pumpAndSettle();
+    final popup = find.byKey(const ValueKey('rating-surface'));
+    await tester.tap(find.text('По критериям'));
+    await tester.pumpAndSettle();
+    final clear = find.byKey(const ValueKey('rating-clear-story'));
+    await tester.ensureVisible(clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    final save = find.descendant(of: popup, matching: find.text('Только критерии'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(writes.single['score'], isNull);
+    expect(writes.single['clearScore'], isNot(true));
+    expect(jsonDecode(writes.single['detailedScoreJson'] as String), {'visuals':9});
+    expect(container.read(mediaDetailCacheProvider).peek('m1')!.score, 4);
+    expect(find.descendant(of: anchor, matching: find.text('4')), findsOneWidget);
+    await flushTimers(tester);
+  });
+
+  testWidgets('rating locks until the server responds and recovers after failure', (
+    tester,
+  ) async {
+    final pending = Completer<ResponseBody>();
+    var writes = 0;
+    await pumpView(tester, handler: (options) {
+      if (options.method == 'PUT' && options.uri.path == '/api/media/m1') {
+        if (++writes == 1) return pending.future;
+        return jsonBody(mediaPayload({'score':9}));
+      }
+      return jsonBody(mediaPayload({'score':4}));
+    });
+    final anchor = find.byKey(const ValueKey('personal-rating'));
+    final choice = find.byKey(const ValueKey('personal-rating-9'));
+    await tester.tap(anchor);
+    await tester.pumpAndSettle();
+    await tester.tap(choice);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<TsundokuButton>(anchor).loading, isTrue);
+    await tester.tap(anchor);
+    await tester.pump();
+    expect(choice, findsNothing);
+    expect(writes, 1);
+    pending.complete(jsonBody({'detail':'Synthetic failure'}, 400));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: anchor, matching: find.text('4')), findsOneWidget);
+    await tester.tap(anchor);
+    await tester.pumpAndSettle();
+    await tester.tap(choice);
+    await tester.pumpAndSettle();
+    expect(writes, 2);
+    expect(find.descendant(of: anchor, matching: find.text('9')), findsOneWidget);
+    await flushTimers(tester);
+  });
+
   testWidgets('cover manager opens over the desktop sidebar', (tester) async {
     await pumpView(tester, handler: (_) => jsonBody(mediaPayload({})));
 
@@ -2303,8 +2552,10 @@ void main() {
       handler: (options) => jsonBody(mediaPayload({'isCustomEdited': true})),
     );
 
-    await openDetailActions(tester);
-    await tester.tap(find.text('Обновить метаданные'));
+    final action = find.text('Обновить метаданные');
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
@@ -2337,7 +2588,6 @@ void main() {
       },
     );
 
-    await openDetailActions(tester);
     final action = find.text('Дополнить данные…');
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();

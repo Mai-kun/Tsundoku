@@ -263,8 +263,8 @@ void main() {
     expect(find.text('Характеристики'), findsOneWidget);
     expect(find.text('Начало'), findsOneWidget); // startedLabel
     expect(find.text('Редактировать'), findsOneWidget);
-    expect(find.text('Обновить метаданные'), findsNothing);
-    expect(find.text('Дополнить данные…'), findsNothing);
+    expect(find.text('Обновить метаданные'), findsOneWidget);
+    expect(find.text('Дополнить данные…'), findsOneWidget);
     await openMore(tester);
     expect(find.text('Обновить метаданные'), findsOneWidget);
     expect(find.text('Дополнить данные…'), findsOneWidget);
@@ -281,8 +281,10 @@ void main() {
       );
       expect(find.text('Syncing'), findsOneWidget);
       await openMore(tester);
-      expect(find.text('Обновить метаданные'), findsNothing);
-      expect(find.text('Дополнить данные…'), findsNothing);
+      for (final name in ['Обновить метаданные', 'Дополнить данные…']) {
+        final action = find.widgetWithText(TsundokuButton, name);
+        expect(tester.widget<TsundokuButton>(action).onPressed, isNull);
+      }
       expect(find.text('В списки'), findsOneWidget);
     },
   );

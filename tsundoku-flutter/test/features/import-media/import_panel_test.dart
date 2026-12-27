@@ -1640,7 +1640,12 @@ void main() {
       final title = 'Fixture #$index';
       await tester.enterText(search, title);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(title));
+      final result = find.descendant(
+        of: find.byType(ListView),
+        matching: find.text(title),
+      );
+      expect(result, findsOneWidget);
+      await tester.tap(result);
       await tester.pumpAndSettle();
     }
     await tester.enterText(search, '');

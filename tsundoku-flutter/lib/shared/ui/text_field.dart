@@ -171,8 +171,6 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       borderColor = th.roles.line;
     } else if (_isFocused) {
       borderColor = widget.focusedBorderColor ?? th.roles.ring;
-    } else if (_isHovered) {
-      borderColor = widget.borderColor ?? th.borderStrong;
     } else {
       borderColor = widget.borderColor ?? th.roles.input;
     }
@@ -339,8 +337,8 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
               }
             : null,
         child: AnimatedContainer(
-          duration: Duration.zero,
-          curve: Curves.easeOutCubic,
+          duration: th.motion(Workspace.quick),
+          curve: Workspace.curve,
           width: widget.width,
           height: effectiveHeight?.clamp(
             MediaQuery.textScalerOf(context).scale(textStyle.fontSize ?? 14) *
@@ -356,7 +354,11 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
                 vertical: widget.multiline ? Workspace.related : 0,
               ),
           decoration: BoxDecoration(
-            color: widget.backgroundColor ?? th.bgCanvas,
+            color:
+                widget.backgroundColor ??
+                (widget.enabled && _isHovered && !_isFocused
+                    ? th.roles.subtle
+                    : th.bgCanvas),
             borderRadius: BorderRadius.circular(widget.borderRadius),
           ),
           // A painted border must not consume space reserved for the suffix

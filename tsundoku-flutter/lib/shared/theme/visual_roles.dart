@@ -252,7 +252,8 @@ final class VisualRoles {
       ring: focus,
       icon: glyph,
       localIcon: glyph,
-      input: ink.fit(input, 3),
+      // Start from the subtle divider and increase contrast only as needed.
+      input: ink.fit(line, 3),
       disabled: ink.fit(disabled, 3),
       progress: bar,
       localProgress: bar,

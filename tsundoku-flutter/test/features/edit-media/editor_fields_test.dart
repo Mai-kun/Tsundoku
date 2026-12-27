@@ -13,6 +13,7 @@ import 'package:tsundoku_flutter/features/edit-media/quotes_module.dart';
 import 'package:tsundoku_flutter/features/prefetch-details/media_detail_prefetch.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/navigation_categories.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
@@ -214,6 +215,94 @@ void main() {
     expect(jsonDecode(api.writes.single['tags'] as String), ['A, B', 'C']);
   });
 
+  final category = find.byType(CategoryFieldsModule);
+  final fields = find.descendant(of: category, matching: find.byType(TextField));
+  Future<void> enter(WidgetTester tester, Finder field, String value) async {
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, value);
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller!.text, value);
+  }
+
+  testWidgets('novel format replaces page input and sends chapter totals', (
+    tester,
+  ) async {
+    final api = await _open(tester, MediaType.book, editing: true);
+    final format = find.byWidgetPredicate(
+      (w) => w is TsundokuSelect<String> && w.id == 'book-format-select',
+    );
+    await tester.ensureVisible(format);
+    await tester.tap(format);
+    await tester.pumpAndSettle();
+    final labels = translationsFor(Locale.ru).createModal.fields.bookFormats;
+    await tester.tap(find.text(labels.light_novel).hitTestable().last);
+    await tester.pumpAndSettle();
+    expect(fields, findsNWidgets(3));
+    await enter(tester, fields.at(1), '90');
+    await enter(tester, fields.at(2), '15');
+    await tester.tap(find.byKey(const ValueKey('editor-submit')));
+    await tester.pump();
+    final body = api.writes.single;
+    expect(body['format'], 'light_novel');
+    expect(body['totalChapters'], 90);
+    expect(body['totalVolumes'], 15);
+    expect(body['totalPages'], isNull);
+  });
+
+  testWidgets('anime creation sends the season entered through the form', (
+    tester,
+  ) async {
+    final api = await _open(
+      tester,
+      MediaType.tvshow,
+      viewport: const Size(760, 1200),
+    );
+    final t = translationsFor(Locale.ru);
+    final type = find.byWidgetPredicate(
+      (w) => w is TsundokuSelect<String> && w.id == 'create-type',
+    );
+    await tester.tap(type);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.types.tvshow).hitTestable().last);
+    await tester.pumpAndSettle();
+    final title = find
+        .descendant(
+          of: find.byType(BaseMediaModule),
+          matching: find.byType(TextField),
+        )
+        .first;
+    await enter(tester, title, 'Synthetic anime');
+    await enter(tester, fields.first, 'Studio A');
+    await enter(tester, fields.at(1), 'Channel B');
+    final anime = find.descendant(
+      of: category,
+      matching: find.byType(CheckboxListTile),
+    );
+    await tester.ensureVisible(anime);
+    await tester.tap(anime);
+    await tester.pumpAndSettle();
+    final add = find.text(t.createModal.addSeason);
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await enter(tester, fields.at(2), '3');
+    await enter(tester, fields.at(3), 'Spring');
+    await enter(tester, fields.at(4), '13');
+    await tester.tap(find.byKey(const ValueKey('editor-submit')));
+    await tester.pump();
+    final body = api.writes.single;
+    expect(body['type'], 'tvshow');
+    expect(body['title'], 'Synthetic anime');
+    expect(body['isAnime'], isTrue);
+    expect(body['studio'], 'Studio A');
+    expect(body['network'], 'Channel B');
+    final season = (body['seasons'] as List).single as Map;
+    expect(season['seasonNumber'], 3);
+    expect(season['title'], 'Spring');
+    expect(season['totalEpisodes'], 13);
+  });
+
   for (final type in MediaType.values) {
     testWidgets('F04b ${type.wire} submits common fields in one create', (
       tester,
@@ -302,29 +391,44 @@ void main() {
     ) async {
       final api = await _open(tester, type, editing: true);
       final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
-      final section = tester.widget<CategoryFieldsModule>(
-        find.byType(CategoryFieldsModule),
-      );
-      form.onScoreChange!('');
-      section.onCategoryChange!(
-        section.category.copyWith(
-          hoursPlayed: '0',
-          durationMinutes: '0',
-          isAnime: false,
-          currentVolume: '0',
-          studio: 'Edited',
-          network: 'New network',
-          author: 'Writer',
-        ),
-      );
-      await tester.pump();
+      final score = find
+          .descendant(
+            of: find.byType(BaseMediaModule),
+            matching: find.byType(TextField),
+          )
+          .last;
+      await enter(tester, score, '');
+      final values = switch (type) {
+        MediaType.game => ['Console', '0'],
+        MediaType.book => ['Writer', '350'],
+        MediaType.manga => ['Writer', '45', '0', '11'],
+        MediaType.movie => ['0', 'Edited'],
+        MediaType.tvshow => ['Edited', 'New network'],
+      };
+      for (var i = 0; i < values.length; i++) {
+        await enter(tester, fields.at(i), values[i]);
+      }
+      if (type == MediaType.movie || type == MediaType.tvshow) {
+        final anime = find.descendant(
+          of: category,
+          matching: find.byType(CheckboxListTile),
+        );
+        await tester.ensureVisible(anime);
+        await tester.tap(anime);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('Сохранить'));
       await tester.pump();
       final body = api.writes.single;
       final expected = switch (type) {
-        MediaType.game => {'hoursPlayed': 0},
-        MediaType.book => {'author': 'Writer'},
-        MediaType.manga => {'currentVolume': 0, 'author': 'Writer'},
+        MediaType.game => {'platform': 'Console', 'hoursPlayed': 0},
+        MediaType.book => {'author': 'Writer', 'totalPages': 350},
+        MediaType.manga => {
+          'currentVolume': 0,
+          'author': 'Writer',
+          'totalChapters': 45,
+          'totalVolumes': 11,
+        },
         MediaType.movie => {
           'isAnime': false,
           'studio': 'Edited',

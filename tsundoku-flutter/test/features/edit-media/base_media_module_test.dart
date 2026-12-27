@@ -173,6 +173,7 @@ void main() {
   testWidgets('ввод оценки и дат отдаёт bindable', (tester) async {
     String? score;
     String? started;
+    String? finished;
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -193,7 +194,7 @@ void main() {
                   onScoreChange: (v) => score = v,
                   onStatusChange: (_) {},
                   onStartedAtChange: (v) => started = v,
-                  onFinishedAtChange: (_) {},
+                  onFinishedAtChange: (v) => finished = v,
                 ),
               ),
             ),
@@ -231,6 +232,18 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(started, isNotNull);
+    await tester.tap(datePickers.last);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(DatePickerDialog);
+    final initial = tester.widget<DatePickerDialog>(dialog).initialDate!;
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('17')).hitTestable(),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    final picked = DateTime(initial.year, initial.month, 17);
+    expect(finished, picked.toIso8601String().split('T').first);
   });
 
   testWidgets('выбранные даты отображаются в локализованном формате', (

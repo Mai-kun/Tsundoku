@@ -13,6 +13,8 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
 class StubAdapter implements HttpClientAdapter {
+  final posted = <Map<String, dynamic>>[];
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -20,6 +22,9 @@ class StubAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final path = options.uri.path;
+    if (path == '/api/media/m1/covers' && options.method == 'POST') {
+      posted.add(options.data as Map<String, dynamic>);
+    }
     if (path.contains('/api/media/m1/covers/c1') &&
         options.method == 'DELETE') {
       return ResponseBody.fromString(
@@ -157,6 +162,7 @@ void main() {
   );
 
   testWidgets('новая запись: поле coverUrl + createModeHint', (tester) async {
+    String? entered;
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter();
     await tester.pumpWidget(
@@ -164,7 +170,7 @@ void main() {
         ImagesModule(
           mediaId: null,
           coverUrl: '',
-          onCoverUrlChange: (_) {},
+          onCoverUrlChange: (value) => entered = value,
           title: 'Book',
           covers: const [],
           onCoversChange: (_) {},
@@ -180,6 +186,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('URL'), findsNothing); // create-режим без менеджмента
+    const url = 'https://example.test/cover.jpg';
+    await tester.enterText(find.byType(TextField), url);
+    await tester.pump();
+    expect(entered, url);
   });
 
   testWidgets('существующая запись: URL-поле, чекбокс, дроп-зона', (
@@ -220,7 +230,8 @@ void main() {
     tester,
   ) async {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    dio.httpClientAdapter = StubAdapter();
+    final adapter = StubAdapter();
+    dio.httpClientAdapter = adapter;
     MediaDetail? updated;
     await tester.pumpWidget(
       wrap(
@@ -246,6 +257,11 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
     // URL-поле — первый TextField (multiline).
+    final activate = find.byType(CheckboxListTile);
+    expect(tester.widget<CheckboxListTile>(activate).value, isTrue);
+    await tester.tap(activate);
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(activate).value, isFalse);
     await tester.enterText(
       find.byType(TextField).first,
       'http://x/a.jpg\nhttp://x/b.jpg',
@@ -257,6 +273,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(updated, isNotNull); // POST вернул обновлённый MediaDetail
+    expect(adapter.posted.map((body) => body['url']), [
+      'http://x/a.jpg',
+      'http://x/b.jpg',
+    ]);
+    expect(adapter.posted.map((body) => body['setAsActive']), [false, false]);
     expect(updated!.covers, hasLength(1));
   });
 

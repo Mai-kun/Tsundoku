@@ -241,6 +241,87 @@ void main() {
     expect(find.text('Sousou no Frieren'), findsWidgets);
   });
 
+  testWidgets('Chronicle expands older years and months on demand', (
+    tester,
+  ) async {
+    MediaItem finished(int year, int month) => _makeItem(
+      id: '$year-$month',
+      title: 'Read $year-$month',
+      type: MediaType.book,
+      finishedAt: '$year-0$month-10T12:00:00Z',
+    );
+
+    await pumpHistoryView(
+      tester,
+      api: _StubHistoryApi(
+        onGetMedia: () async => [
+          for (var month = 1; month <= 4; month++) finished(2024, month),
+          finished(2023, 5),
+          finished(2022, 6),
+          // Exercise the large library threshold without extra dated rows.
+          for (var i = 0; i < 115; i++)
+            _makeItem(
+              id: 'later-$i',
+              title: 'Later $i',
+              type: MediaType.book,
+              status: MediaStatus.planned,
+            ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> activate(Finder control) async {
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Read 2024-1'), findsNothing);
+    expect(find.text('Read 2023-5'), findsNothing);
+    expect(find.text('Read 2022-6'), findsNothing);
+    await activate(find.text('+1'));
+    expect(find.text('Read 2024-1'), findsOneWidget);
+    await activate(find.widgetWithText(OutlinedButton, '2023'));
+    expect(find.text('Read 2023-5').hitTestable(), findsOneWidget);
+    await activate(find.byIcon(LucideIcons.chevronDown).last);
+    expect(find.text('Read 2022-6'), findsOneWidget);
+  });
+
+  testWidgets('showing all activity exposes the last event without a refetch', (
+    tester,
+  ) async {
+    var calls = 0;
+    final api = _StubHistoryApi(
+      onGetHistoryEvents: (_) async {
+        calls++;
+        return [
+          for (var i = 0; i < 51; i++)
+            HistoryEvent.fromJson({
+              'id': 'event-$i',
+              'mediaId': 'book-$i',
+              'type': 'Added',
+              'createdAt': '2024-05-01T10:00:00Z',
+              'title': 'Book $i',
+            }),
+        ];
+      },
+    );
+    await pumpHistoryView(tester, api: api);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(translationsFor(Locale.ru).views.tabActivity));
+    await tester.pumpAndSettle();
+    expect(find.text('Book 50'), findsNothing);
+    final more = find.text('+1');
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('Book 50'), findsOneWidget);
+    expect(more, findsNothing);
+    expect(calls, 1);
+  });
+
   testWidgets('pages two completions without duplicating work navigation', (
     tester,
   ) async {

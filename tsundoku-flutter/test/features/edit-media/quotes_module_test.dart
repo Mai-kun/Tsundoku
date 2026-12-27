@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/edit-media/module_card.dart';
 import 'package:tsundoku_flutter/features/edit-media/quotes_module.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
@@ -54,6 +55,27 @@ void main() {
     expect(find.textContaining('нет сохранённых цитат'), findsOneWidget);
     expect(find.text('Добавить цитату'), findsOneWidget);
     expect(commits, isNull); // ничего не добавлено
+  });
+
+  testWidgets('cancel discards unsaved quote and context', (tester) async {
+    final t = translationsFor(Locale.ru).detail;
+    final writes = <List<MediaQuote>>[];
+    await pumpModule(tester, const [], writes.add);
+    await tester.tap(find.text(t.quotesAdd));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.first, 'Discard this');
+    await tester.enterText(fields.last, 'Chapter 4');
+    await tester.tap(find.text(t.quotesCancel));
+    await tester.pumpAndSettle();
+    expect(fields, findsNothing);
+    await tester.tap(find.text(t.quotesAdd));
+    await tester.pumpAndSettle();
+    expect(fields, findsNWidgets(2));
+    for (final field in tester.widgetList<TextField>(fields)) {
+      expect(field.controller!.text, isEmpty);
+    }
+    expect(writes, isEmpty);
   });
 
   testWidgets('add: форма ввода → цитата с context и created', (tester) async {

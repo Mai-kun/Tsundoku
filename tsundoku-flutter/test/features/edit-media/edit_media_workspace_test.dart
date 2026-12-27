@@ -273,6 +273,41 @@ void main() {
     expect(opacity(), 1);
   });
 
+  testWidgets('moving and resizing the main editor survives reopening', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    Future<void> open() =>
+        pumpWorkspace(tester, onCreated: (_) {}, onClose: () {});
+    await open();
+    final main = find.byKey(const ValueKey('main'));
+    WorkspaceRect rect() => tester.widget<WorkspaceWindow>(main).rect;
+    final handles = find.descendant(
+      of: main,
+      matching: find.byWidgetPredicate(
+        (w) => w is GestureDetector && w.onPanStart != null,
+      ),
+    );
+    final before = rect();
+    await tester.drag(handles.first, const Offset(66, 50));
+    await tester.pumpAndSettle();
+    final moved = rect();
+    expect(moved.x, greaterThan(before.x));
+    expect(moved.y, greaterThan(before.y));
+    expect(moved.w, before.w);
+    await tester.drag(handles.last, const Offset(72, 64));
+    await tester.pumpAndSettle();
+    final resized = rect();
+    expect(resized.x, moved.x);
+    expect(resized.y, moved.y);
+    expect(resized.w, greaterThan(moved.w));
+    expect(resized.h, greaterThan(moved.h));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+    expect(rect(), resized);
+  });
+
   testWidgets('loads saved layout on open and clamps it after a resize', (
     tester,
   ) async {

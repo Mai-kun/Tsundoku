@@ -277,15 +277,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // A missing poster also renders its title inside the same card.
+    // Count interactive cards, keeping a separate check on the fallback.
+    Finder card(String title) => find.widgetWithText(InkWell, title);
     expect(find.text('Read 2024-1'), findsNothing);
     expect(find.text('Read 2023-5'), findsNothing);
     expect(find.text('Read 2022-6'), findsNothing);
     await activate(find.text('+1'));
-    expect(find.text('Read 2024-1'), findsOneWidget);
+    expect(find.text('Read 2024-1'), findsNWidgets(2));
+    expect(card('Read 2024-1'), findsOneWidget);
     await activate(find.widgetWithText(OutlinedButton, '2023'));
-    expect(find.text('Read 2023-5').hitTestable(), findsOneWidget);
+    expect(card('Read 2023-5').hitTestable(), findsOneWidget);
     await activate(find.byIcon(LucideIcons.chevronDown).last);
-    expect(find.text('Read 2022-6'), findsOneWidget);
+    expect(card('Read 2022-6'), findsOneWidget);
   });
 
   testWidgets('showing all activity exposes the last event without a refetch', (

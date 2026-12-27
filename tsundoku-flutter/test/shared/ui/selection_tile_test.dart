@@ -20,6 +20,7 @@ void main() {
     VoidCallback onTap, {
     double width = 720,
     double scale = 1,
+    bool equalHeights = false,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -31,6 +32,7 @@ void main() {
               child: SizedBox(
                 width: width,
                 child: SelectionTileGroup(
+                  equalHeights: equalHeights,
                   children: [
                     SelectionTile(
                       title: 'MangaLib',
@@ -61,6 +63,24 @@ void main() {
       ),
     );
   }
+
+  testWidgets('source grids align wrapped labels across partial rows', (
+    tester,
+  ) async {
+    int taps = 0;
+    for (final width in [460.0, 300.0]) {
+      await pumpTiles(tester, () => taps++, width: width, equalHeights: true);
+      expect(tester.getTopLeft(tiles.last).dy, greaterThan(tester.getTopLeft(tiles.first).dy));
+      final height = tester.getSize(tiles.at(1)).height;
+      expect(tester.getSize(tiles.first).height, height);
+      expect(tester.getSize(tiles.last).height, height);
+      expect(tester.takeException(), isNull);
+      await tester.tap(tiles.at(1));
+      await tester.tap(tiles.last);
+      await tester.pumpAndSettle();
+    }
+    expect(taps, 2);
+  });
 
   testWidgets(
     'selection persists through hover, focus and keyboard activation',

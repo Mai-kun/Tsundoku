@@ -206,6 +206,20 @@ class _DetailRecordsLayoutState extends ConsumerState<DetailRecordsLayout> {
             final collapsedNotes = split && right < _minPane;
             return Stack(
               children: [
+                // Paint through the gutter without reparenting live editors.
+                Positioned.fill(
+                  child: split
+                      ? DecoratedBox(
+                          key: const ValueKey('records-surface'),
+                          decoration: BoxDecoration(
+                            color: TsundokuTheme.of(context).bgSurface,
+                            borderRadius: BorderRadius.circular(
+                              Workspace.panelRadius,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
                 IntrinsicHeight(
                   child: Flex(
                     direction: split ? Axis.horizontal : Axis.vertical,
@@ -315,10 +329,7 @@ class _RecordPane extends StatelessWidget {
               message: expandLabel,
               child: Material(
                 color: theme.bgSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: theme.borderSubtle),
-                ),
+                borderRadius: BorderRadius.circular(Workspace.panelRadius),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   splashFactory: NoSplash.splashFactory,
@@ -392,7 +403,13 @@ class _RecordSplitter extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Container(width: 1, color: theme.borderSubtle),
+              VerticalDivider(
+                width: Workspace.hairline,
+                thickness: Workspace.hairline,
+                indent: Workspace.inset,
+                endIndent: Workspace.inset,
+                color: theme.borderSubtle,
+              ),
               Icon(LucideIcons.gripVertical, size: 12, color: theme.textMuted),
             ],
           ),

@@ -17,6 +17,7 @@ void main() {
     'createdAt': '2024-01-01T00:00:00Z',
     'quotesJson': '[{"id":"quote","text":"Something worth quoting","createdAt":"2024-01-01T00:00:00Z"}]',
   });
+  final surface = find.byKey(const ValueKey('records-surface'));
   final splitter = find.byKey(const ValueKey('quotes-notes-splitter'));
   final quotes = find.byType(DetailQuotePanel);
   final notes = find.byType(DetailNotesPanel);
@@ -62,13 +63,22 @@ void main() {
     final container = await pumpRecords(tester);
     final settings = container.read(uiSettingsProvider.notifier);
     expect(tester.getTopLeft(quotes).dy, tester.getTopLeft(notes).dy);
+    final shared = tester.getRect(surface);
+    expect(shared.left, tester.getRect(quotes).left);
+    expect(shared.right, tester.getRect(notes).right);
+    expect(shared.contains(tester.getCenter(splitter)), isTrue);
+    final decoration = tester.widget<DecoratedBox>(surface).decoration;
+    expect((decoration as BoxDecoration).color, isNotNull);
     settings.setQuotesNotesSideBySide(false);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(quotes).dx, tester.getTopLeft(notes).dx);
+    expect(surface, findsNothing);
+    expect(splitter, findsNothing);
     settings.setQuotesNotesSideBySide(true);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(quotes).dy, tester.getTopLeft(notes).dy);
     expect(tester.getSize(quotes).width, closeTo(292, 1));
+    expect(tester.getRect(surface), shared);
 
     await tester.drag(splitter, const Offset(-85, 0));
     await tester.pumpAndSettle();

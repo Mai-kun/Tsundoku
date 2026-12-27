@@ -164,6 +164,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final t = translationsFor(Locale.ru);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(3), 'book');
+    await tester.enterText(fields.at(4), 'Spring reading');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.goals.modal.categoryAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.navigation.book).hitTestable().last);
+    await tester.pumpAndSettle();
+    expect(find.text(t.navigation.book), findsOneWidget);
+
     // Тапаем «Создать цель»
     await tester.tap(find.text('Создать цель'));
     await tester.pumpAndSettle();
@@ -171,8 +182,32 @@ void main() {
     expect(submittedPayload, isNotNull);
     expect(submittedPayload!.title, 'Марафон визуальных новелл');
     expect(submittedPayload!.year, 2026);
+    expect(submittedPayload!.category, 'book');
+    expect(submittedPayload!.icon, 'book');
+    expect(submittedPayload!.description, 'Spring reading');
     expect(submittedPayload!.targetCount, 10);
     expect(closed, isTrue);
+  });
+
+  testWidgets('dismiss custom goal without creating it', (tester) async {
+    var writes = 0;
+    var closed = 0;
+    final api = _StubGoalApi(
+      onCreateGoal: (payload) async {
+        writes++;
+        return _dummyGoal(title: payload.title);
+      },
+    );
+    final t = translationsFor(Locale.ru);
+    await pumpModal(tester, api: api, onClose: () => closed++);
+    await tester.tap(find.text(t.goals.modal.customTab));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Unsubmitted');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(t.common.cancel));
+    await tester.pumpAndSettle();
+    expect(closed, 1);
+    expect(writes, 0);
   });
 
   testWidgets('invalid years and targets never submit or fall back', (

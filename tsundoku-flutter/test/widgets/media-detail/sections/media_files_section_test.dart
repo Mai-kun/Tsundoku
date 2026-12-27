@@ -10,11 +10,30 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/detail_record_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
+
+import '../detail_file_fixture.dart';
+
+class _LocalServer extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState(
+    profiles: [
+      ServerProfile(
+        id: 'local',
+        name: 'Test',
+        url: 'http://127.0.0.1:5150',
+        isLocalAuto: true,
+      ),
+    ],
+    activeProfileId: 'local',
+    isInitialized: true,
+  );
+}
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -69,6 +88,7 @@ void main() {
   Future<ProviderContainer> pumpFiles(
     WidgetTester tester, {
     required List<MediaAttachment> attachments,
+    bool local = false,
     required StubAdapter Function(StubAdapter stub) stubBuilder,
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -78,7 +98,10 @@ void main() {
     final adapter = stubBuilder(StubAdapter((o) => jsonBody([])));
     dio.httpClientAdapter = adapter;
     final container = ProviderContainer(
-      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      overrides: [
+        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+        if (local) serverConnectionsProvider.overrideWith(_LocalServer.new),
+      ],
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -185,6 +208,67 @@ void main() {
     // Иконки: BookOpen для epub, FileText для pdf.
     expect(find.byIcon(LucideIcons.bookOpen), findsOneWidget);
     expect(find.byIcon(LucideIcons.fileText), findsOneWidget);
+  });
+
+  testWidgets('attachment picker cancel then upload targets the title', (
+    tester,
+  ) async {
+    final platform = DetailFileFixture();
+    final adapter = StubAdapter((options) => jsonBody([]));
+    final container = await pumpFiles(
+      tester,
+      attachments: attachments(),
+      stubBuilder: (_) => adapter,
+    );
+    expect(find.byIcon(LucideIcons.eye), findsNothing);
+    final attach = find.byTooltip('Прикрепить файл');
+    await tester.tap(attach);
+    await tester.pumpAndSettle();
+    expect(platform.picks, 1);
+    expect(adapter.seen, isEmpty);
+    platform.nextName = 'story.epub';
+    await tester.tap(attach);
+    await tester.pumpAndSettle();
+    final request = adapter.seen.single;
+    expect(request.method, 'POST');
+    expect(request.uri.path, '/api/media/m1/files');
+    final file = (request.data as FormData).files.single;
+    expect(file.key, 'file');
+    expect(file.value.filename, 'story.epub');
+    expect(file.value.length, 3);
+    expect(container.read(toastStoreProvider).first.title, 'Файл прикреплён');
+  });
+
+  testWidgets('local open and download target different attachments', (
+    tester,
+  ) async {
+    final platform = DetailFileFixture();
+    final adapter = StubAdapter(
+      (options) => options.method == 'GET'
+          ? ResponseBody.fromBytes([13, 27, 8], 200)
+          : jsonBody({}),
+    );
+    final container = await pumpFiles(
+      tester,
+      local: true,
+      attachments: attachments(),
+      stubBuilder: (_) => adapter,
+    );
+    await tester.tap(find.byIcon(LucideIcons.eye).first);
+    await tester.pumpAndSettle();
+    expect(adapter.seen.single.method, 'POST');
+    expect(adapter.seen.single.uri.path, '/api/media/m1/files/f1/open');
+    expect(
+      container.read(toastStoreProvider).first.title,
+      'Файл открыт в системной программе',
+    );
+    await tester.tap(find.byIcon(LucideIcons.download).last);
+    await tester.pumpAndSettle();
+    expect(adapter.seen, hasLength(2));
+    expect(adapter.seen.last.method, 'GET');
+    expect(adapter.seen.last.uri.path, '/api/media/m1/files/f2/download');
+    expect(platform.savedName, 'scan.pdf');
+    expect(platform.savedBytes, [13, 27, 8]);
   });
 
   testWidgets('удаление: confirm (danger) → DELETE → тост', (tester) async {

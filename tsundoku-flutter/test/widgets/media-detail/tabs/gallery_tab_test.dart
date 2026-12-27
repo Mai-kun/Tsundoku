@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +15,8 @@ import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/lightbox.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/gallery_tab.dart';
+
+import '../detail_file_fixture.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -66,6 +69,7 @@ void main() {
     double width = 1440,
     VoidCallback? onChanged,
     List<String>? requests,
+    List<FormData>? uploads,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -73,6 +77,16 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     final adapter = StubAdapter((options) {
       requests?.add('${options.method} ${options.path}');
+      if (options.method == 'POST' && options.path == '/api/media/m1/gallery') {
+        uploads?.add(options.data as FormData);
+        return jsonBody({
+          'id': 'g2',
+          'title': 'New image',
+          'thumbUrl': '/gallery/g2/thumb.webp',
+          'originalUrl': '/gallery/g2/image.webp',
+          'addedAt': '2024-01-02T00:00:00Z',
+        });
+      }
       if (options.path.endsWith('/set-as-cover')) {
         return jsonBody({
           'id': 'm1',
@@ -125,6 +139,52 @@ void main() {
     expect(find.byIcon(LucideIcons.image), findsOneWidget);
     expect(find.textContaining('Загрузить картинку'), findsOneWidget);
     expect(find.textContaining('Ctrl+V'), findsNWidgets(2)); // hint + empty
+  });
+
+  testWidgets('gallery picker and paste upload only outside the lightbox', (
+    tester,
+  ) async {
+    final platform = DetailFileFixture();
+    final uploads = <FormData>[];
+    final requests = <String>[];
+    var changes = 0;
+    final container = await pumpGallery(
+      tester,
+      gallery: gallery(),
+      uploads: uploads,
+      requests: requests,
+      onChanged: () => changes++,
+    );
+    Future<void> paste() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    final upload = find.widgetWithText(OutlinedButton, 'Загрузить картинку');
+    await tester.tap(upload);
+    await tester.pumpAndSettle();
+    expect(platform.picks, 1);
+    expect(requests, isEmpty);
+    platform.nextName = 'review.png';
+    await tester.tap(upload);
+    await tester.pumpAndSettle();
+    expect(uploads.single.files.single.value.filename, 'review.png');
+    expect(uploads.single.files.single.value.length, 3);
+    await paste();
+    expect(platform.pastes, 1);
+    expect(uploads.last.files.single.value.filename, endsWith('.jpg'));
+    expect(uploads.last.files.single.value.length, 2);
+    expect(changes, 2);
+
+    await tester.tap(find.byType(Image));
+    await tester.pumpAndSettle();
+    expect(container.read(lightboxProvider).url, gallery().single.originalUrl);
+    await paste();
+    expect(platform.pastes, 1);
+    expect(requests, List.filled(2, 'POST /api/media/m1/gallery'));
+    expect(changes, 2);
   });
 
   testWidgets('touch actions set a cover without opening the lightbox', (

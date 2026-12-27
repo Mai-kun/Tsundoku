@@ -13,6 +13,8 @@ import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
 
+import 'detail_file_fixture.dart';
+
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
   final List<RequestOptions> seen = <RequestOptions>[];
@@ -277,6 +279,59 @@ void main() {
       );
     },
   );
+
+  testWidgets('cover picker and cancel removal preserve explicit choices', (
+    tester,
+  ) async {
+    final platform = DetailFileFixture();
+    final requests = <RequestOptions>[];
+    var updates = 0;
+    await pumpModal(
+      tester,
+      media: media(
+        covers: coversJson(),
+        coverUrl: coversJson()[0]['thumbUrl'] as String,
+      ),
+      handler: (request) {
+        requests.add(request);
+        return jsonBody(updatedJson());
+      },
+      onUpdate: (_) => updates++,
+    );
+    await tester.tap(find.byIcon(LucideIcons.trash2).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Удалить?'), findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(find.text('Удалить?'), findsNothing);
+    expect(requests, isEmpty);
+    expect(updates, 0);
+
+    await tester.tap(find.text('Файл'));
+    await tester.pumpAndSettle();
+    final picker = find.text('Выберите изображение');
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    expect(platform.picks, 1);
+    expect(requests, isEmpty);
+    platform.nextName = 'cover.png';
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    expect(find.text('cover.png'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    await tester.tap(find.text('Добавить').first);
+    await tester.pumpAndSettle();
+    expect(requests.single.method, 'POST');
+    expect(requests.single.uri.path, '/api/media/m1/covers');
+    final form = requests.single.data as FormData;
+    expect(form.files.single.value.filename, 'cover.png');
+    expect(form.files.single.value.length, 3);
+    expect(form.fields.any((field) => field.key == 'setAsActive'), isFalse);
+    expect(updates, 1);
+    expect(picker, findsOneWidget);
+  });
 
   testWidgets('delete: confirm-оверлей → DELETE covers/c2 + тост + onUpdate', (
     tester,

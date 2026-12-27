@@ -420,7 +420,7 @@ class _SelectableCardState extends State<_SelectableCard> {
           ),
           // Keep the focus stroke on the artwork. Captions and progress
           // reach both edges of the tile and remain part of the tap target.
-          if (_focused || selected)
+          if (enabled && _focused)
             Positioned.fill(
               bottom: widget.caption,
               child: DecoratedBox(
@@ -428,19 +428,22 @@ class _SelectableCardState extends State<_SelectableCard> {
                 decoration: BoxDecoration(
                   borderRadius: radius,
                   border: Border.all(
-                    color: _focused ? th.roles.ring : th.roles.edge,
-                    width: _focused ? Workspace.tight : Workspace.focusWidth,
+                    color: th.roles.ring,
+                    width: Workspace.focusWidth,
                   ),
                 ),
               ),
             ),
           Material(
-            color: enabled ? Colors.transparent : th.bgCanvas.withAlpha(144),
+            type: MaterialType.transparency,
             borderRadius: radius,
             child: InkWell(
               excludeFromSemantics: true,
               borderRadius: radius,
               onFocusChange: (value) => setState(() => _focused = value),
+              // Ink paints over the poster and caption here. The theme's
+              // opaque hover fill is intended for surfaces behind content.
+              hoverColor: th.roles.focusOverlay,
               focusColor: Colors.transparent,
               onTap: onToggle,
               child: Container(

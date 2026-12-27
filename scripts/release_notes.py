@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 
 STABLE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -126,7 +127,7 @@ def main() -> None:
         if args.output:
             args.output.write_text(notes, encoding="utf-8")
         else:
-            print(notes, end="")
+            sys.stdout.buffer.write(notes.encode("utf-8"))
     except subprocess.CalledProcessError as error:
         parser.error(error.stderr.strip())
     except (OSError, ValueError) as error:

@@ -127,6 +127,8 @@ class ReleaseNotesTest(unittest.TestCase):
         self.git("tag", "v1.0.0")
         self.git("tag", "v1.0.1")
 
+        # A Windows runner can default to a legacy code page for redirected stdout.
+        self.env["PYTHONIOENCODING"] = "cp1252"
         result = self.generate("v1.0.1")
 
         self.assertEqual(result.returncode, 0, result.stderr)

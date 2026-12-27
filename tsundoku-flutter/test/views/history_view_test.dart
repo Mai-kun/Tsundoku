@@ -498,11 +498,7 @@ void main() {
     );
     final t = translationsFor(Locale.ru);
     String? opened;
-    await pumpHistoryView(
-      tester,
-      api: api,
-      onOpenMedia: (id) => opened = id,
-    );
+    await pumpHistoryView(tester, api: api, onOpenMedia: (id) => opened = id);
     await tester.pumpAndSettle();
     await tester.tap(find.text(t.views.tabActivity));
     await tester.pumpAndSettle();

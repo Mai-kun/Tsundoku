@@ -8,7 +8,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/offline_mode.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/panels/related_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/related_tab.dart';
@@ -16,12 +20,17 @@ import 'package:tsundoku_flutter/widgets/media-detail/tabs/recommendations_tab.d
 
 /// Тесты `RecommendationsTab.svelte` + `RelatedTab.svelte`.
 class HttpClientAdapterStub implements HttpClientAdapter {
+  final ResponseBody Function(RequestOptions options)? respond;
+
+  HttpClientAdapterStub([this.respond]);
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (respond != null) return respond!(options);
     return ResponseBody.fromString(
       jsonEncode([]),
       200,
@@ -38,6 +47,115 @@ class HttpClientAdapterStub implements HttpClientAdapter {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('recommendation source retry restores refresh of cached cards', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var reads = 0;
+    final refreshes = <RequestOptions>[];
+    ResponseBody reply(Object data, [int status = 200]) =>
+        ResponseBody.fromString(
+          jsonEncode(data),
+          status,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = HttpClientAdapterStub((request) {
+      switch (request.path) {
+        case '/api/settings/sources':
+          if (++reads == 1) return reply({}, 503);
+          return reply([
+            {
+              'id': 'tmdb',
+              'name': 'TMDB',
+              'description': '',
+              'mediaTypes': ['movie'],
+              'requiresApiKey': false,
+              'optionalApiKey': false,
+              'isConfigured': true,
+              'hasKey': false,
+              'isEnabled': true,
+              'isScraper': false,
+            },
+          ]);
+        case '/api/media/m1':
+          return reply({
+            'id': 'm1',
+            'type': 'movie',
+            'title': 'First',
+            'status': 1,
+            'createdAt': '2024-01-01T00:00:00Z',
+            'recommendations': [
+              {'id': '41', 'source': 'TMDB', 'title': 'Cached movie'},
+            ],
+          });
+        case '/api/media/m1/recommendations':
+          refreshes.add(request);
+          return reply([
+            {'id': '42', 'source': 'TMDB', 'title': 'Updated movie'},
+          ]);
+        default:
+          return reply([]);
+      }
+    });
+    final container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: MediaDetailView(
+              mediaId: 'm1',
+              refreshKey: 0,
+              onBack: () {},
+              onUpdate: () {},
+              onDelete: (_) async {},
+              onEdit: (_) {},
+              initialSubTab: SubTab.recommendations,
+              onOpenRelated: (_) {},
+              onSearch: (_) {},
+              onOpenLists: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final t = container.read(tProvider);
+    final refresh = find.text(t.recoFlow.refresh(source: 'TMDB'));
+    expect(find.text(t.recoFlow.sourcesFailed), findsOneWidget);
+    expect(find.text('Cached movie'), findsOneWidget);
+    expect(refresh, findsNothing);
+    await tester.tap(find.text(t.common.retry));
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(refreshes, isEmpty);
+    expect(find.text('Cached movie'), findsOneWidget);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(refreshes.single.method, 'POST');
+    expect(refreshes.single.queryParameters['source'], 'tmdb');
+    expect(refreshes.single.queryParameters['forceRefresh'], true);
+    expect(find.text('Cached movie'), findsNothing);
+    expect(find.text('Updated movie'), findsOneWidget);
+    container.read(offlineModeProvider.notifier).refresh(
+      const OfflineModeResponse(offlineMode: true, hasDatabases: false),
+    );
+    await tester.pumpAndSettle();
+    expect(refresh, findsNothing);
+    expect(find.text(t.recoFlow.offline), findsOneWidget);
+    expect(find.text('Updated movie'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 16));
   });
 
   testWidgets('recommendations: пусто → «Рекомендации отсутствуют»', (

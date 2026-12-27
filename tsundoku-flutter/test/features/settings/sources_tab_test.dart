@@ -453,6 +453,94 @@ void main() {
     },
   );
 
+  testWidgets('proxy retry preserves drafts and separates stored credentials', (
+    tester,
+  ) async {
+    final t = app.translationsFor(app.Locale.en);
+    final proxy = t.settingsModal.sources.proxy;
+    final adapter = _CapturingAdapter();
+    void refuse(String method) {
+      adapter.pending['$method /api/settings/proxy'] = Completer<ResponseBody>()
+        ..complete(
+          ResponseBody.fromString(
+            '{"detail":"fixture unavailable"}',
+            503,
+            headers: {
+              Headers.contentTypeHeader: ['application/json'],
+            },
+          ),
+        );
+    }
+
+    refuse('GET');
+    await tester.binding.setSurfaceSize(const Size(1440, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _buildSubject(
+        adapter: adapter,
+        section: SourcesTabSection.network,
+        locale: app.Locale.en,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final toggle = find.byType(Switch).first;
+    expect(tester.widget<Switch>(toggle).onChanged, isNull);
+    expect(find.text(proxy.saveButton), findsNothing);
+    adapter.pending.clear();
+    await tester.tap(find.text(t.common.retry));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(find.text(proxy.passwordStoredHint), findsOneWidget);
+    final fields = find.byType(TextField);
+    final test = find.text(proxy.testButton);
+    final save = find.text(proxy.saveButton);
+    final button = find.ancestor(
+      of: save,
+      matching: find.bySubtype<ElevatedButton>(),
+    );
+    expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+    await tester.tap(test);
+    await tester.pumpAndSettle();
+    expect(adapter.requests.last.data, containsPair('useStoredPassword', true));
+    expect(adapter.requests.last.data, containsPair('password', null));
+    expect(find.textContaining('OK'), findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    await tester.enterText(fields.at(1), 'fixture-user');
+    await tester.enterText(fields.at(2), 'fixture-password');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.at(2)).obscureText, isTrue);
+    expect(find.text(proxy.passwordStoredHint), findsNothing);
+    await tester.tap(test);
+    await tester.pumpAndSettle();
+    expect(adapter.requests.last.data, containsPair('useStoredPassword', false));
+    expect(adapter.requests.last.data, containsPair('password', 'fixture-password'));
+
+    refuse('PUT');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.at(2)).controller!.text, 'fixture-password');
+    expect(tester.widget<ElevatedButton>(button).onPressed, isNotNull);
+    adapter.pending.clear();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final writes = adapter.requests.where((r) => r.method == 'PUT');
+    expect(writes, hasLength(2));
+    expect(writes.last.data, {
+      'proxyUrl': 'http://127.0.0.1:8080',
+      'enabled': true,
+      'username': 'fixture-user',
+      'password': 'fixture-password',
+      'proxiedSources': ['shikimori'],
+    });
+    expect(writes.first.data, writes.last.data);
+    expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
+    expect(find.text(proxy.passwordStoredHint), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+  });
+
   testWidgets('connection results from a previous proxy draft are ignored', (
     tester,
   ) async {

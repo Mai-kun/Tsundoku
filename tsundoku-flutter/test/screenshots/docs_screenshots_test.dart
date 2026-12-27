@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -18,6 +19,8 @@ import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/background_jobs_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/fill_missing_modal.dart';
+
+part 'review_screenshots.dart';
 
 /// Live jobs client without infinite SSE/periodic timers so `flutter test`
 /// teardown invariants never trip while still pulling real NeedsReview rows.
@@ -42,10 +45,19 @@ void main() {
     return;
   }
 
+  final review = Platform.environment['TSUNDOKU_REVIEW_IDS'];
   setUpAll(() async {
     HttpOverrides.global = null;
     SharedPreferences.setMockInitialValues(<String, Object>{
       'tsundoku_lang': 'ru',
+      if (review != null)
+        'tsundoku_visual_preferences': jsonEncode({
+          'version': 1,
+          'palette':
+              Platform.environment['TSUNDOKU_REVIEW_PALETTE'] ?? 'graphite',
+          'brightness':
+              Platform.environment['TSUNDOKU_REVIEW_BRIGHTNESS'] ?? 'dark',
+        }),
     });
     Future<void> loadFontIfPresent(String family, List<String> paths) async {
       final loader = FontLoader(family);
@@ -222,6 +234,19 @@ void main() {
     await pumpReal(tester);
   }
 
+  if (review != null) {
+    testWidgets('capture review with synthetic library', (tester) async {
+      expect(Uri.parse(baseUrl).host, '127.0.0.1');
+      await _captureReview(
+        tester,
+        baseUrl,
+        outDir,
+        (jsonDecode(review) as Map).cast<String, String>(),
+        (tester) => pumpReal(tester),
+      );
+    }, timeout: const Timeout(Duration(minutes: 25)));
+    return;
+  }
   testWidgets('capture all 31 docs screenshots', (tester) async {
     final t = translationsFor(Locale.ru);
     final prefs = await tester.runAsync(() => SharedPreferences.getInstance());

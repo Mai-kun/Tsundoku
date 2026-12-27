@@ -33,7 +33,7 @@ class _StatsApi extends TsundokuApi {
     requests.add(query!);
     if (requests.length == 1) return (await first.future) as T;
     return <String, dynamic>{
-      'completedWorks': 4,
+      'completedWorks': query['year'] == DateTime.now().year - 1 ? 3 : 4,
       'completedCycles': 6,
       'repeatedCompletions': 2,
       'droppedCycles': 0,
@@ -119,6 +119,16 @@ void main() {
     await tester.tap(find.byTooltip(t.cycleStats.previous));
     await tester.pumpAndSettle();
     expect(api.requests.last, {'year': DateTime.now().year - 1});
+    expect(find.text('${DateTime.now().year - 1}'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    await tester.tap(find.byTooltip(t.cycleStats.next));
+    await tester.pumpAndSettle();
+    expect(find.text('${DateTime.now().year}'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(
+      api.requests.where((r) => r['year'] == DateTime.now().year),
+      isNotEmpty,
+    );
   });
 
   testWidgets('narrow Russian controls survive a profile switch during load', (

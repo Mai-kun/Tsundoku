@@ -83,6 +83,7 @@ void main() {
     WidgetTester tester, {
     String? category,
     VoidCallback? clearCategory,
+    VoidCallback? openStale,
     VoidCallback? listsChanged,
     Size size = const Size(1440, 900),
     ThemeData? theme,
@@ -113,6 +114,7 @@ void main() {
                       ? container.read(omniLibraryProvider.notifier).loadCards
                       : null,
                   onClearCategory: clearCategory,
+                  onOpenStaleBacklog: openStale,
                   refreshKey: 0,
                   onOpen: (item) => openedId = item.id,
                   onMediaChanged: () {},
@@ -544,6 +546,18 @@ void main() {
       expect(find.byKey(const ValueKey('library-select')), findsOneWidget);
       expect(api.writes, isEmpty);
     });
+  });
+
+  testWidgets('stale badge counts only old active titles and opens triage', (
+    tester,
+  ) async {
+    var opens = 0;
+    await pumpHome(tester, openStale: () => opens++);
+    await tester.tap(find.text('1 без активности >180 дн.'));
+    await tester.pump();
+    expect(opens, 1);
+    expect(openedId, isEmpty);
+    expect(adapter.seen.every((request) => request.method == 'GET'), isTrue);
   });
 
   testWidgets('три секции: В процессе / В планах / Завершено с карточками', (

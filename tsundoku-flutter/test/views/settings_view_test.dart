@@ -177,14 +177,45 @@ void main() {
     tester.view.physicalSize = const Size(1200, 620);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final adapter = _CapturingAdapter()..includeProvider = true;
+    final pending = Completer<ResponseBody>();
+    final adapter = _CapturingAdapter()
+      ..includeProvider = true
+      ..offlineDatabases = pending;
     final proxy = translationsFor(Locale.ru).settingsModal.sources.proxy;
     await tester.pumpWidget(_buildTestSubject(adapter: adapter));
     await tester.pumpAndSettle();
     final shortcut = find.text(proxy.perSourceToggle);
     await tester.ensureVisible(shortcut);
     await tester.tap(shortcut);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    pending.complete(
+      ResponseBody.fromString(
+        jsonEncode({
+          'totalIndexedTitles': 10,
+          'offlineDirectoryPath': '/offline',
+          'pendingDumps': [],
+          'databases': [
+            for (var index = 0; index < 10; index++)
+              {
+                'name': 'Fixture $index',
+                'fileName': 'fixture-$index.db',
+                'type': 'manga',
+                'totalTitles': 1,
+                'fileSizeBytes': 4096,
+                'lastModified': '2026-01-01T00:00:00Z',
+                'isActive': true,
+              },
+          ],
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
     await tester.pumpAndSettle();
+    expect(find.text('Fixture 9'), findsOneWidget);
     expect(
       tester.state<SettingsViewState>(find.byType(SettingsView)).activeTab,
       SettingsTab.network,

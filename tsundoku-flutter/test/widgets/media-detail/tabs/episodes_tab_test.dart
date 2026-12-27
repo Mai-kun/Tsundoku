@@ -42,6 +42,7 @@ void main() {
     WidgetTester tester, {
     required List<TvSeason> seasons,
     NextUp? nextUp,
+    Future<void> Function(NextUp)? onWatchNextUp,
     required ({int current, int total}) seriesEpisodes,
     required double percent,
     String sortOrder = 'asc',
@@ -76,7 +77,7 @@ void main() {
                 onToggleSeasonCompleteOf: (_) async {},
                 onToggleEpisodeOf: (_, _) async {},
                 onSetSeasonProgressOf: onSetSeasonProgress ?? (_, _) async {},
-                onWatchNextUp: (_) async {},
+                onWatchNextUp: onWatchNextUp ?? (_) async {},
                 onSetSeriesCounter: (value) async {
                   await onSetSeriesCounter?.call(value);
                 },
@@ -160,13 +161,15 @@ void main() {
           episodes: rows(season('s1', 1, 4, 12)),
         ),
       ],
-      onSetSeriesCounter: (_) async {},
+      onWatchNextUp: (target) async => watched = target,
     );
 
+    expect(watched, isNull);
     await tester.tap(find.textContaining('Следующая серия'));
     await tester.pump();
-    // onWatchNextUp вызван (через замыкание выше — проверяем отсутствие сбоя).
-    expect(watched, isNull); // колбек — чистый прогон без исключений
+    expect(watched?.seasonId, 's1');
+    expect(watched?.seasonNumber, 1);
+    expect(watched?.episodeNumber, 5);
   });
 
   testWidgets('фильтры: «Просмотрены (4)» → только просмотренные ряды', (

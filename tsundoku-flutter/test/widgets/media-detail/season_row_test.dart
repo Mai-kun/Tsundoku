@@ -124,6 +124,28 @@ void main() {
     expect(committedFired, 1);
   });
 
+  testWidgets('decrement writes zero once and stops at the lower bound', (
+    tester,
+  ) async {
+    final writes = <(String, int)>[];
+    await pumpRow(
+      tester,
+      tvSeason: season({'currentEpisode': 1}),
+      onProgress: (id, value) async => writes.add((id, value)),
+    );
+    final minus = find.widgetWithIcon(IconButton, LucideIcons.minus);
+    await tester.tap(minus);
+    await tester.pump();
+    expect(find.text('0 / 10'), findsOneWidget);
+    expect(writes, isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+    expect(writes, [('s1', 0)]);
+    await tester.tap(minus);
+    await tester.pump(const Duration(seconds: 4));
+    expect(writes, [('s1', 0)]);
+    expect(find.text('0 / 10'), findsOneWidget);
+  });
+
   testWidgets('burst +1 +1 +1 → один send с финальным значением', (
     tester,
   ) async {

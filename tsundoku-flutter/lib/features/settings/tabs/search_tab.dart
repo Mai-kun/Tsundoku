@@ -1176,7 +1176,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 ),
               ],
             ),
-            Divider(height: Workspace.inset, color: theme.borderSubtle),
+            const SizedBox(height: Workspace.related),
           ],
           ReorderableListView.builder(
             shrinkWrap: true,
@@ -1285,8 +1285,6 @@ class _RankedRow extends StatelessWidget {
     );
     return Column(
       children: [
-        if (index != 0)
-          Divider(height: Workspace.hairline, color: theme.borderSubtle),
         LayoutBuilder(
           builder: (context, constraints) {
             // Move actions below the name when the scaled label
@@ -1317,7 +1315,9 @@ class _RankedRow extends StatelessWidget {
                   ? SystemMouseCursors.basic
                   : SystemMouseCursors.grab,
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: theme.rowHeight),
+                constraints: BoxConstraints(
+                  minHeight: theme.rowHeight + Workspace.tight,
+                ),
                 child: Row(
                   children: [
                     if (touch) draggable(grip) else grip,
@@ -1331,29 +1331,46 @@ class _RankedRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: Workspace.tight,
+                    if (priority == null)
+                      Expanded(child: label)
+                    else if (constraints.maxWidth >=
+                        3 * target + scale.scale(408)) ...[
+                      Expanded(flex: 3, child: label),
+                      Expanded(
+                        flex: 2,
+                        child: Text(priority!, style: caption),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          availability ?? '',
+                          style: caption,
+                          textAlign: TextAlign.end,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            label,
-                            if (priority case final rank?)
+                      ),
+                    ] else
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: Workspace.tight,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              label,
                               Wrap(
                                 alignment: WrapAlignment.spaceBetween,
                                 spacing: Workspace.related,
                                 children: [
-                                  Text(rank, style: caption),
+                                  Text(priority!, style: caption),
                                   if (availability case final state?)
                                     Text(state, style: caption),
                                 ],
                               ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -222,16 +222,15 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
     final addTooltip = t.searchAliases.add(target: label);
     return SettingsListRow(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         spacing: Workspace.related,
         children: [
           SizedBox(
-            width: MediaQuery.sizeOf(context).width < 400 ? 96 : 116,
-
+            width: MediaQuery.sizeOf(context).width < 400 ? 96 : 136,
             child: Row(
               spacing: Workspace.related,
               children: [
-                Icon(icon, size: 15, color: theme.textMuted),
+                Icon(icon, size: Workspace.iconSmall, color: theme.textMuted),
                 Flexible(
                   child: Tooltip(
                     message: label,

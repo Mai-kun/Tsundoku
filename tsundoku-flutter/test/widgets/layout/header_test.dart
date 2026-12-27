@@ -106,6 +106,29 @@ void main() {
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('search stays compact and aligned with activity on resize', (
+    tester,
+  ) async {
+    final search = find.widgetWithIcon(TsundokuButton, LucideIcons.search);
+    final activity = find.widgetWithIcon(TsundokuButton, LucideIcons.activity);
+    for (final width in [1440.0, 1024.0, 1023.0, 768.0]) {
+      await pumpHeader(tester, size: Size(width, 900), onBack: () {});
+      final button = tester.getRect(search);
+      final adjacent = tester.getRect(activity);
+      if (width == 768) {
+        expect(button.width, inInclusiveRange(224, 319));
+      } else {
+        expect(button.width, inInclusiveRange(320, 360));
+      }
+      expect(button.center.dy, adjacent.center.dy);
+      expect(adjacent.left - button.right, Workspace.related);
+      expect(find.text('Ctrl K'), findsOneWidget);
+      await tester.tap(search);
+      expect(searched, 1);
+      expect(tester.takeException(), isNull);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('рендерит заголовок, поиск с Ctrl K, язык RU, Power', (
     tester,
   ) async {

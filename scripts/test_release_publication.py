@@ -84,7 +84,7 @@ class PublicationTests(unittest.TestCase):
         for name in PACKAGES + SIGNATURES + ["openapi.json", "unrelated.zip.sig"]:
             (self.root / name).write_bytes(b"fixture")
 
-    def sign(self, algorithm):
+    def sign(self, algorithm, repository="Example/Tsundoku"):
         (self.root / "result").unlink(missing_ok=True)
         script = workflow_script("Sign release packages when a release key is provisioned")
         # Only disposable keys generated inside this test shell enter the signing step.
@@ -95,7 +95,8 @@ class PublicationTests(unittest.TestCase):
         result = subprocess.run(
             [BASH, "-c", setup + script], cwd=self.root, capture_output=True, text=True,
             env=dict(os.environ, SIGNING_KEY="", TMPDIR=".", GITHUB_OUTPUT="result",
-                     RELEASE_TAG="v1.2.3", GITHUB_REPOSITORY="Example/Tsundoku"),
+                     RELEASE_TAG="v1.2.3", GITHUB_REPOSITORY=repository,
+                     GITHUB_WORKSPACE=WORKFLOW.parents[2].as_posix()),
         )
         if algorithm:
             self.assertTrue((self.root / "fixture.pub").is_file(), result.stderr)
@@ -142,6 +143,14 @@ class PublicationTests(unittest.TestCase):
         result = self.sign("")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.outputs()["signed"], "false")
+
+    def test_production_requires_the_embedded_identity(self):
+        for algorithm in ("", RSA):
+            with self.subTest(algorithm=algorithm):
+                result = self.sign(algorithm, "Mai-kun/Tsundoku")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("production signing identity", result.stdout)
+                self.assertFalse((self.root / "result").exists())
 
     def publish(self, signed, *, existing="", failure=0):
         script = workflow_script("Create release with all validated assets")

@@ -296,7 +296,12 @@ jobs:
             checksum="$(sha256sum -- "$@" | sha256sum | cut -d ' ' -f1)"
             echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
           }
+          repository="${GITHUB_REPOSITORY,,}"
           if [[ -z "$SIGNING_KEY" ]]; then
+            if [[ "$repository" == "mai-kun/tsundoku" ]]; then
+              echo "::error::Missing production signing identity."
+              exit 1
+            fi
             echo "::warning::Release signing key is absent. In-app installation will be unavailable."
             record_assets "${packages[@]}" openapi.json
             echo "signed=false" >> "$GITHUB_OUTPUT"
@@ -315,7 +320,13 @@ jobs:
             echo "::error::Release signing requires an RSA key of at least 3072 bits."
             exit 1
           fi
-          repository="${GITHUB_REPOSITORY,,}"
+          if [[ "$repository" == "mai-kun/tsundoku" ]]; then
+            anchor="$GITHUB_WORKSPACE/MediaTracker.Server/Resources/release-public.pem"
+            if ! openssl pkey -pubin -in "$anchor" -pubout | cmp -s - "$key.pub"; then
+              echo "::error::The production signing identity differs from the embedded public key."
+              exit 1
+            fi
+          fi
           for asset in "${packages[@]}"; do
             digest="$(sha256sum -- "$asset" | cut -d ' ' -f1)"
             printf 'tsundoku-release-v1\n%s\n%s\n%s\n%s\n' \

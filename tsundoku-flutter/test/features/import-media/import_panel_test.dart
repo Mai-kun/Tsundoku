@@ -242,6 +242,8 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({
           'provider': provider,
+          if (provider == 'steam' && options.data is Map)
+            'steamId64': (options.data as Map)['steamId'],
           'items': items,
           'totalCount': items.length,
           'newCount': items.length - existingCount - probableCount,
@@ -845,6 +847,71 @@ void main() {
     });
     expect(find.text('Предпросмотр импорта'), findsOneWidget);
   });
+
+  testWidgets(
+    'Steam import applies key consent, playtime and achievement choices',
+    (tester) async {
+      const id = '76561198000000001';
+      const synthetic = 'fixture-only';
+      final adapter = _CapturingAdapter()
+        ..previewItemsOverride = [
+          {
+            'previewId': 'steam-1',
+            'title': 'Fixture Game',
+            'type': 'game',
+            'status': 1,
+            'platform': 'PC',
+            'externalId': '42',
+            'externalSource': 'steam',
+          },
+        ];
+      await _pumpSubject(tester, adapter: adapter);
+      Future<void> tap(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('Steam');
+      final fields = find.descendant(
+        of: find.byType(TsundokuTextField),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, id);
+      final secret = find.byWidgetPredicate(
+        (w) => w is TextField && w.obscureText,
+      );
+      await tester.enterText(secret, synthetic);
+      await tester.pumpAndSettle();
+      final saved = adapter.requests.where(
+        (r) => r.method == 'PUT' && r.path.endsWith('/sources/steam/key'),
+      );
+      await tap('Сохранить ключ в настройках');
+      await tap('Пропускать игры с временем менее 2 часов');
+      await tap('Подтянуть выбитые достижения из Steam профиля');
+      expect(saved, isEmpty);
+      await tap('Начать импорт');
+      expect(adapter.lastPreviewBody, {
+        'provider': 'steam',
+        'steamId': id,
+        'steamApiKey': synthetic,
+      });
+      expect(saved.single.data, {'apiKey': synthetic});
+      expect(adapter.lastCommitRequest, isNull);
+      await tap('Импортировать (1)');
+      final commit = adapter.lastCommitBody! as Map;
+      expect(commit['syncSteamPlayer'], isFalse);
+      expect(commit['steamId64'], id);
+      expect(commit['steamApiKey'], synthetic);
+      expect(
+        (commit['items'] as List).single,
+        containsPair('title', 'Fixture Game'),
+      );
+      expect(find.text('Импорт завершён'), findsOneWidget);
+    },
+  );
 
   testWidgets('toggles addToList and shows new list text field', (
     tester,

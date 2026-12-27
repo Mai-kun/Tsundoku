@@ -32,7 +32,7 @@ class ProgressLayout extends StatelessWidget {
         final width = constraints.maxWidth;
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         // Reserve room for the count and a full row of adjustment buttons.
-        final summaryWidth = 160 * scale;
+        final summaryWidth = 176 * scale;
         final remaining = width - summaryWidth - Workspace.group;
         final stacked = remaining < 240 * scale;
         return Wrap(
@@ -49,7 +49,16 @@ class ProgressLayout extends StatelessWidget {
                 children: [?ring, summary],
               ),
             ),
-            SizedBox(width: stacked ? width : remaining, child: details),
+            SizedBox(
+              width: stacked ? width : remaining,
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 520 * scale),
+                  child: details,
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -67,7 +76,7 @@ class CompletionRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final style = Theme.of(context).textTheme.titleMedium;
+    final style = Theme.of(context).textTheme.titleLarge;
     final fontSize = style?.fontSize ?? 14;
     final scale = MediaQuery.textScalerOf(context).scale(fontSize) / fontSize;
     final fraction = percent / 100;
@@ -81,7 +90,7 @@ class CompletionRing extends StatelessWidget {
     );
 
     return SizedBox.square(
-      dimension: 96 * scale,
+      dimension: 112 * scale,
       child: Stack(
         fit: StackFit.expand,
         children: [

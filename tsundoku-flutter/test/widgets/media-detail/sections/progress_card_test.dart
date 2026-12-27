@@ -87,7 +87,8 @@ void main() {
     final geometry = buttons.map(tester.getRect).toList();
     final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
     final ring = tester.getRect(find.byType(CircularProgressIndicator));
-    expect(ring.width, inInclusiveRange(88, 112));
+    expect(ring.width, 112);
+    expect(bar.width, lessThanOrEqualTo(520));
     expect(ring.height, ring.width);
     expect(geometry.first.left, closeTo(bar.left, .01));
     expect(bar.left, greaterThan(ring.right));

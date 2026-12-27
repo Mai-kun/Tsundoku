@@ -180,8 +180,6 @@ void main() {
   testWidgets('splitter accessibility actions resize in both directions', (
     tester,
   ) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     final container = await pumpRecords(tester);
     final control = find.bySemanticsLabel('Изменить ширину цитат и заметок');
     Future<void> adjust(ui.SemanticsAction action) async {

@@ -763,8 +763,9 @@ class _HomeViewState extends ConsumerState<HomeView>
       if (!isCurrentServerData ||
           _selection == null ||
           _loadError != null ||
-          _requestedScope != null)
+          _requestedScope != null) {
         return;
+      }
       setState(() {
         if (_loading || _searching) {
           _requestedScope = (key: key, clear: value == true);

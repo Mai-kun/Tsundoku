@@ -196,111 +196,107 @@ void main() {
     });
   }
 
-  testWidgets(
-    'selection hover keeps the poster, title and progress visible',
-    (tester) async {
-      const frame = ValueKey('selection-frame');
-      // Seed the grid thumbnail locally with a two-tone cover.
-      const cover = '/media-assets/art/cover/thumb.webp';
-      final recorder = ui.PictureRecorder();
-      ui.Canvas(recorder)
-        ..drawColor(Colors.white, ui.BlendMode.src)
-        ..drawRect(const Rect.fromLTWH(0, 0, 10, 30), ui.Paint());
-      final picture = recorder.endRecording();
-      final bitmap = picture.toImageSync(20, 30);
-      picture.dispose();
-      final key = await ResizeImage(
-        const NetworkImage(cover),
-        width: 360,
-      ).obtainKey(ImageConfiguration.empty);
-      final cache = PaintingBinding.instance.imageCache;
-      cache.putIfAbsent(
-        key,
-        () => OneFrameImageStreamCompleter(
-          Future.value(ImageInfo(image: bitmap)),
-        ),
-      );
-      addTearDown(() => cache.evict(key));
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: buildTsundokuTheme(),
-            home: Scaffold(
-              body: RepaintBoundary(
-                key: frame,
-                child: CustomScrollView(
-                  slivers: [
-                    MediaGrid(
-                      items: [
-                        item('book').copyWithFields(
-                          currentPage: 3,
-                          totalPages: 12,
-                        ),
-                        item('art').copyWithFields(coverUrl: cover),
-                      ],
-                      selectedIds: const {'art'},
-                      onToggleSelection: (_) {},
-                    ),
-                  ],
-                ),
+  testWidgets('selection hover keeps the poster, title and progress visible', (
+    tester,
+  ) async {
+    const frame = ValueKey('selection-frame');
+    // Seed the grid thumbnail locally with a two-tone cover.
+    const cover = '/media-assets/art/cover/thumb.webp';
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder)
+      ..drawColor(Colors.white, ui.BlendMode.src)
+      ..drawRect(const Rect.fromLTWH(0, 0, 10, 30), ui.Paint());
+    final picture = recorder.endRecording();
+    final bitmap = picture.toImageSync(20, 30);
+    picture.dispose();
+    final key = await ResizeImage(
+      const NetworkImage(cover),
+      width: 360,
+    ).obtainKey(ImageConfiguration.empty);
+    final cache = PaintingBinding.instance.imageCache;
+    cache.putIfAbsent(
+      key,
+      () =>
+          OneFrameImageStreamCompleter(Future.value(ImageInfo(image: bitmap))),
+    );
+    addTearDown(() => cache.evict(key));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Scaffold(
+            body: RepaintBoundary(
+              key: frame,
+              child: CustomScrollView(
+                slivers: [
+                  MediaGrid(
+                    items: [
+                      item('book')
+                          .copyWithFields(currentPage: 3, totalPages: 12),
+                      item('art').copyWithFields(coverUrl: cover),
+                    ],
+                    selectedIds: const {'art'},
+                    onToggleSelection: (_) {},
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+    final poster = find.byType(MediaPoster).first;
+    final art = find.byType(MediaPoster).last;
+    final title = find.text('Тайтл book');
+    final progress = find.byType(LinearProgressIndicator);
+    final origin = tester.getTopLeft(find.byKey(frame));
+    final regions = {
+      'poster': tester.getRect(poster).deflate(Workspace.touch),
+      'art': tester.getRect(art).deflate(Workspace.touch),
+      'title': tester.getRect(title),
+      'progress': tester.getRect(progress),
+    };
+    // An opaque ink layer can hide the child even when it stays mounted.
+    Future<void> checkContent() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(frame),
       );
-      final poster = find.byType(MediaPoster).first;
-      final art = find.byType(MediaPoster).last;
-      final title = find.text('Тайтл book');
-      final progress = find.byType(LinearProgressIndicator);
-      final origin = tester.getTopLeft(find.byKey(frame));
-      final regions = {
-        'poster': tester.getRect(poster).deflate(Workspace.touch),
-        'art': tester.getRect(art).deflate(Workspace.touch),
-        'title': tester.getRect(title),
-        'progress': tester.getRect(progress),
-      };
-      // An opaque ink layer can hide the child even when it stays mounted.
-      Future<void> checkContent() async {
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(frame),
-        );
-        await tester.runAsync(() async {
-          final image = await boundary.toImage();
-          try {
-            final pixels = (await image.toByteData(
-              format: ui.ImageByteFormat.rawRgba,
-            ))!;
-            for (final region in regions.entries) {
-              final box = region.value.shift(-origin);
-              final colors = <int>{};
-              for (var y = box.top.ceil(); y < box.bottom.floor(); y++) {
-                for (var x = box.left.ceil(); x < box.right.floor(); x++) {
-                  colors.add(pixels.getUint32(4 * (y * image.width + x)));
-                }
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final pixels = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          for (final region in regions.entries) {
+            final box = region.value.shift(-origin);
+            final colors = <int>{};
+            for (var y = box.top.ceil(); y < box.bottom.floor(); y++) {
+              for (var x = box.left.ceil(); x < box.right.floor(); x++) {
+                colors.add(pixels.getUint32(4 * (y * image.width + x)));
               }
-              expect(colors.length, greaterThan(1), reason: region.key);
             }
-          } finally {
-            image.dispose();
+            expect(colors.length, greaterThan(1), reason: region.key);
           }
-        });
-      }
+        } finally {
+          image.dispose();
+        }
+      });
+    }
 
-      await tester.pumpAndSettle();
-      await checkContent();
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: tester.getCenter(poster));
-      await tester.pumpAndSettle();
-      await checkContent();
-      await mouse.moveTo(tester.getCenter(art));
-      await tester.pumpAndSettle();
-      await checkContent();
-      expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
-      await mouse.removePointer();
-      await tester.pumpAndSettle();
-      await checkContent();
-    },
-  );
+    await tester.pumpAndSettle();
+    await checkContent();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(poster));
+    await tester.pumpAndSettle();
+    await checkContent();
+    await mouse.moveTo(tester.getCenter(art));
+    await tester.pumpAndSettle();
+    await checkContent();
+    expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+    await checkContent();
+  });
 
   testWidgets(
     'selection replaces per-card actions with a single identity-bound checkbox',
@@ -346,9 +342,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(toggled, ['m0']);
       await tester.tap(find.byIcon(LucideIcons.squareCheck));
-      await tester.tap(find.text('Тайтл m1'));
+      await tester.tapAt(tester.getCenter(find.text('Тайтл m1')));
       await tester.tap(find.byIcon(LucideIcons.lock));
-      await tester.tap(find.text('Тайтл group'));
+      await tester.tapAt(tester.getCenter(find.text('Тайтл group')));
       expect(toggled, ['m0', 'm0', 'm1']);
       expect(opened, isEmpty);
       final position = tester
